@@ -2,7 +2,7 @@
 
 **Open-source AI agent projects for New York City.**
 
-Build what you like. Each group works on its own branch, and changes reach `main` through a reviewed pull request.
+Build what you like. Each team works on its own branch, and changes reach `main` through a reviewed pull request.
 
 ## Rules
 
@@ -15,19 +15,19 @@ Everything else is your call.
 
 ## Get started
 
-Your branch is `group-1`, `group-2`, `group-3` or `group-4`.
+Each team has one [branch](../../branches). Replace `your-team-branch` below with yours. Branch names are working names and may change.
 
 ```bash
 git clone https://github.com/Alred-79/nyc-module-kit.git
 cd nyc-module-kit
-git checkout group-1                      # your number
-cp specs/TEMPLATE.md specs/group-1.md     # fill this in
-git add specs/group-1.md
-git commit -m "Add group 1 spec"
+git checkout your-team-branch
+cp specs/TEMPLATE.md specs/your-team-branch.md     # fill this in
+git add specs/your-team-branch.md
+git commit -m "Add our team spec"
 git push
 ```
 
-1. **Send your spec.** Open a pull request into `main` with only that file. Merged means approved.
+1. **Send your spec.** Open a pull request into `main` with only that file. Merged means approved. That file is the official version of your idea: to change the idea, change it with another pull request.
 2. **Build.** Run `git fetch && git merge origin/main`, then work in `modules/your-module-name/`, using the name from your spec. Add a `README.md`. To start from existing code, copy [`modules/agent-starter`](modules/agent-starter/README.md) and rename `module` in its `manifest.json`.
 3. **Ship.** Run the checks, push, and open a pull request.
    ```bash
@@ -39,7 +39,7 @@ Checks on GitHub install no packages and have no API keys, so tests need to run 
 
 ## Protection and bots
 
-| | `main` | Your group branch |
+| | `main` | Your team branch |
 |---|---|---|
 | Push directly | No | Yes |
 | Force push or delete | No | No |
@@ -47,9 +47,13 @@ Checks on GitHub install no packages and have no API keys, so tests need to run 
 
 - New commits need a new approval. Admins can override these rules only through a pull request.
 - Collaborators cannot create other branches.
-- A bot **blocks** pull requests that lack an approved spec or change files outside the group's folder.
-- It also **reports** merge conflicts and overlapping ideas, and tracks each group on the **Progress board** issue.
-- Anyone with write access can push to any group branch, so stick to yours.
+- A bot **blocks** pull requests that lack an approved spec or change files outside the team's folder.
+- It also **reports** merge conflicts and overlapping ideas, and tracks each team on the **Progress board** issue.
+- Anyone with write access can push to any team branch, so stick to yours.
+
+## Presenting
+
+See [how to present your project](PRESENTING.md) and the [Git expectations](CONTRIBUTING.md#git-expectations).
 
 ## Helpful extras
 

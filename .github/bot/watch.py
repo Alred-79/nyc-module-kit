@@ -85,7 +85,7 @@ def guard(group_names, members, maintainers, author, same_repo, branch, files, a
     if author in maintainers:
         return []
     if not same_repo or branch not in group_names:
-        return ["Open the pull request from your group branch in this repository (group-1 to group-4)."]
+        return ["Open the pull request from your team branch in this repository."]
     errors = []
     listed = [m.lower() for m in members.get(branch, [])]
     if listed and author.lower() not in listed:
