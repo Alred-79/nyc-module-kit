@@ -17,8 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RESERVED = {"_template", "agent-starter", "tree-card"}
-SECTIONS = ["who it is for", "what they finish with it", "sponsor tools", "data sources",
-            "personal data", "out of scope"]
+SECTIONS = ["what we are building", "sponsor tools"]
 # Each sponsor tool needs its own line saying what it does: "- Gemini: ..."
 SPONSORS = {"LangChain Deep Agents": r"(?:LangChain )?Deep ?Agents", "Gemini": r"(?:Google )?Gemini",
             "E2B": r"E2B", "AWS": r"AWS"}
@@ -117,8 +116,7 @@ def guard(group_names, members, maintainers, author, same_repo, branch, files, a
 
 
 def words(spec):
-    text = " ".join(spec["sections"].get(h, "") for h in ("who it is for", "what they finish with it",
-                                                           "what it offers other groups"))
+    text = spec["sections"].get("what we are building", "")
     return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in COMMON}
 
 

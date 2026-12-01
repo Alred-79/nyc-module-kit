@@ -82,16 +82,13 @@ class Manifest(unittest.TestCase):
     def test_example_passes(self):
         self.assertEqual(manifest.validate(EXAMPLE, "tree-card")[0], [])
 
-    def test_unsafe_or_incomplete_manifest_fails(self):
-        safety = {"personal_data": "collected", "acts_without_approval": True}
-        errors = manifest.validate(dict(EXAMPLE, safety=safety, does=""), "tree-card")[0]
-        for word in ("personal_data", "acts_without_approval", "does"):
+    def test_name_and_description_are_required(self):
+        errors = manifest.validate({"module": "Other Name"}, "x-app")[0]
+        for word in ("does", "kebab", "folder"):
             self.assertTrue(any(word in e for e in errors), word)
 
-    def test_shared_parts_are_optional_and_consent_is_allowed(self):
-        small = {"module": "x-app", "version": "0.1.0", "does": "d", "for": "f",
-                 "safety": {"personal_data": "with-consent", "acts_without_approval": False}}
-        errors, warnings = manifest.validate(small, "x-app")
+    def test_everything_else_is_optional(self):
+        errors, warnings = manifest.validate({"module": "x-app", "does": "d"}, "x-app")
         self.assertEqual(errors, [])
         self.assertEqual(len(warnings), 4)
 

@@ -1,29 +1,5 @@
 {
   "module": "your-module-name",
-  "version": "0.1.0",
-  "does": "What it does or makes for a person",
-  "for": "Who that person is",
-  "works_alone": "What the person still gets if every other module is offline",
-  "sponsors": {"deepagents": "", "gemini": "", "e2b": "", "aws": ""},
-  "sources": [
-    {
-      "id": "short-source-id",
-      "name": "Source name",
-      "url": "https://",
-      "access": "how you get it",
-      "terms_checked_on": "YYYY-MM-DD",
-      "changes": "how often it updates"
-    }
-  ],
-  "place_keys": ["bbl"],
-  "fact_fields": ["kind", "place", "value", "source", "valid_from", "valid_to", "known_at", "fetched_at", "raw_hash"],
-  "exposes": [
-    {
-      "function": "my_function",
-      "input": {"bbl": "string"},
-      "output": ["answer or UNKNOWN", "reason", "as_of", "evidence"]
-    }
-  ],
-  "calls": [],
-  "safety": {"personal_data": "none", "acts_without_approval": false}
+  "does": "What it does for a person",
+  "sponsors": {"deepagents": "", "gemini": "", "e2b": "", "aws": ""}
 }

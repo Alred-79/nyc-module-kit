@@ -15,4 +15,3 @@ jobs:
           python-version: "3.12"
       - run: python scripts/check_modules.py
       - run: python scripts/test.py
-      - run: python guide/build.py && git diff --exit-code docs/index.html

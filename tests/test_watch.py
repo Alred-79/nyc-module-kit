@@ -10,12 +10,10 @@ import watch  # noqa: E402
 GROUPS = ["group-1", "group-2"]
 
 
-def spec(module="tree-help", who="renters with broken heat", done="a signed repair letter",
-         sources="https://example.org/a abcd-1234", offers="letter text"):
+def spec(module="tree-help", idea="renters with broken heat get a signed repair letter",
+         sources="https://example.org/a abcd-1234"):
     tools = "- LangChain Deep Agents: agent\n- Gemini: model\n- E2B: sandbox\n- AWS: hosting"
-    values = [who, done, tools, sources, "none", "nothing else"]
-    body = "".join("## %s\n%s\n" % (h.title(), v) for h, v in zip(watch.SECTIONS, values))
-    body += "## What It Offers Other Groups\n%s\n" % offers
+    body = "## What We Are Building\n%s\n## Sponsor Tools\n%s\n## Data Sources\n%s\n" % (idea, tools, sources)
     return watch.parse_spec("# Spec\n\nModule: %s\n\n%s" % (module, body))
 
 
@@ -92,8 +90,8 @@ class OverlapTest(unittest.TestCase):
         self.assertEqual(len(found), 2)
 
     def test_different_specs_are_quiet(self):
-        other = spec("b-two", "cyclists crossing bridges", "an accessible route map",
-                     "https://example.net/b wxyz-9876", "route geometry")
+        other = spec("b-two", "cyclists crossing bridges plan an accessible route",
+                     "https://example.net/b wxyz-9876")
         self.assertEqual(watch.overlaps({"group-1 (approved)": spec("a-one"), "group-2 (approved)": other}), [])
 
     def test_comment_text_cannot_mention(self):

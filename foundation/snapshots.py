@@ -53,7 +53,7 @@ def fetch(url, timeout=30):
         if isinstance(problem.reason, ssl.SSLCertVerificationError):
             raise RuntimeError(
                 "Python could not verify this site's certificate. "
-                "See 'Certificate errors' in README.md."
+                "See 'Certificate errors' in STACK.md."
             ) from problem
         raise
 
