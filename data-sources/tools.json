@@ -1,0 +1,67 @@
+[
+ {
+  "name": "sodapy",
+  "gives": "Python client for Socrata datasets",
+  "link": "https://github.com/xmunoz/sodapy"
+ },
+ {
+  "name": "nycOpenData for R",
+  "gives": "R package for city data",
+  "link": "https://github.com/ropensci/nycOpenData"
+ },
+ {
+  "name": "DuckDB-Wasm",
+  "gives": "SQL over large files in the browser",
+  "link": "https://github.com/duckdb/duckdb-wasm"
+ },
+ {
+  "name": "MapLibre",
+  "gives": "Open map drawing library",
+  "link": "https://maplibre.org/"
+ },
+ {
+  "name": "OpenFreeMap",
+  "gives": "Free base map tiles",
+  "link": "https://openfreemap.org/"
+ },
+ {
+  "name": "nyc-open-data-monitor",
+  "gives": "Tracks new and changed city datasets (last scrape was months old)",
+  "link": "https://github.com/palewire/nyc-open-data-monitor"
+ },
+ {
+  "name": "nyc_open_data warehouse",
+  "gives": "Copies city datasets into a database",
+  "link": "https://github.com/dgonzdev/nyc_open_data"
+ },
+ {
+  "name": "labs-streets",
+  "gives": "City Planning street map project",
+  "link": "https://github.com/NYCPlanning/labs-streets"
+ },
+ {
+  "name": "OneMTA",
+  "gives": "Java wrapper for MTA bus and subway data",
+  "link": "https://github.com/KatsuteDev/OneMTA"
+ },
+ {
+  "name": "SubwayCrowds",
+  "gives": "Estimates subway crowding (little recent activity)",
+  "link": "https://github.com/tsdataclinic/SubwayCrowds"
+ },
+ {
+  "name": "Train Jazz",
+  "gives": "Turns live subway movement into music",
+  "link": "https://trainjazz.com/"
+ },
+ {
+  "name": "Living Lots NYC",
+  "gives": "Vacant lots and how to use them",
+  "link": "https://livinglotsnyc.org/"
+ },
+ {
+  "name": "NYC Crash Mapper",
+  "gives": "Map of traffic crashes",
+  "link": "https://crashmapper.org/"
+ }
+]

@@ -3,10 +3,12 @@
 
     python3 data-sources/check.py
 
-Updates apis.json and rebuilds the source table in SOURCES.md. "ok" means the address
+Updates apis.json and rebuilds SOURCES.md (short table) and MASTER_LIST.md (full details). "ok" means the address
 answered with data today, not that the data is fresh or that its terms allow your use.
 """
+import csv
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -53,12 +55,73 @@ def table(sources):
     return "\n".join(lines)
 
 
+def descriptions():
+    """Dataset descriptions and update dates from the catalog files, by dataset ID."""
+    found = {}
+    for path in sorted((HERE / "catalog").glob("*.csv")):
+        with path.open(newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                found.setdefault(row["id"], row)
+    return found
+
+
+def link(url):
+    return url.replace("(", "%28").replace(")", "%29").replace(" ", "%20")
+
+
+def plain(text):
+    """Keep portal text from turning into Markdown or HTML."""
+    return re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", str(text))
+
+
+def master(sources, tools):
+    datasets = descriptions()
+    categories = sorted({s["category"] for s in sources})
+    keyless = sum(s["auth"] == "none" for s in sources)
+    answered = sum(s["status"] == "ok" for s in sources)
+    lines = [
+        "# Master list of data sources and tools", "",
+        f"{len(sources)} sources ({keyless} need no key; {answered} answered a live check) and {len(tools)} tools.",
+        "Built by `check.py`. **ok** means the example answered on the date shown, not that the data is current",
+        "or that its terms allow your use. See [AVOID.md](AVOID.md) first.", "",
+        "## Topics", "",
+    ]
+    for category in categories:
+        count = sum(s["category"] == category for s in sources)
+        anchor = re.sub(r"[^a-z0-9 -]", "", category.lower()).replace(" ", "-")
+        lines.append(f"- [{category}](#{anchor}) ({count})")
+    lines.append("- [Tools and community projects](#tools-and-community-projects)")
+    for category in categories:
+        lines += ["", f"## {category}"]
+        for s in sorted((x for x in sources if x["category"] == category), key=lambda x: x["name"].lower()):
+            lines += ["", f"### {plain(s['name'])}", ""]
+            match = re.search(r"/resource/([a-z0-9]{4}-[a-z0-9]{4})\.json", s["example"])
+            row = datasets.get(match.group(1)) if match else None
+            lines.append(f"- **Gives:** {plain(s['gives'])}")
+            if row and row.get("description"):
+                lines.append(f"- **About:** {plain(row['description'])}")
+            if row:
+                lines.append(f"- **Dataset ID:** {row['id']}; last data update in the catalog: {row['data_updated'] or 'unknown'}")
+            lines.append(f"- **Key:** {s['auth']}")
+            lines.append(f"- **Documentation:** <{link(s['docs'])}>")
+            if s["example"] and s["example"] != s["docs"]:
+                lines.append(f"- **Example request:** <{link(s['example'])}>")
+            status = f"{s['status']} ({s['checked_on']})" if s["checked_on"] else s["status"]
+            lines.append(f"- **Checked:** {status}")
+            if s["notes"]:
+                lines.append(f"- **Notes:** {plain(s['notes'])}")
+    lines += ["", "## Tools and community projects", ""]
+    lines += [f"- [{t['name']}]({link(t['link'])}): {t['gives']}" for t in tools]
+    return "\n".join(lines) + "\n"
+
+
 def main():
     path = HERE / "apis.json"
     sources = json.loads(path.read_text(encoding="utf-8"))
     for source in sources:
         if source["auth"] != "none" or not source["example"]:
-            source["status"], source["checked_on"] = "needs key, not checked", ""
+            reason = "restricted, not checked" if source["auth"] == "restricted" else "needs key, not checked"
+            source["status"], source["checked_on"] = reason, ""
             continue
         source["status"] = check(source["example"])
         source["checked_on"] = date.today().isoformat()
@@ -66,6 +129,8 @@ def main():
         time.sleep(0.6)
     path.write_text(json.dumps(sources, indent=1) + "\n", encoding="utf-8")
     (HERE / "SOURCES.md").write_text(table(sources), encoding="utf-8")
+    tools = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
+    (HERE / "MASTER_LIST.md").write_text(master(sources, tools), encoding="utf-8")
     print(Counter(s["status"].split(":")[0] for s in sources))
 
 

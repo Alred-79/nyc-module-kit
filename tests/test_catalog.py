@@ -15,7 +15,7 @@ class Catalog(unittest.TestCase):
             bad = start + "cmd|x"
             item = {
                 "resource": {"id": "abcd-1234", "name": bad, "type": bad, "provenance": bad,
-                             "attribution": bad, "data_updated_at": bad},
+                             "attribution": bad, "data_updated_at": bad, "description": bad},
                 "classification": {"domain_category": bad},
                 "permalink": bad,
             }
@@ -35,7 +35,8 @@ class Catalog(unittest.TestCase):
         for path in CATALOG.glob("*.csv"):
             with path.open(newline="", encoding="utf-8") as handle:
                 ids = [row["id"] for row in csv.DictReader(handle)]
-            self.assertTrue(all(build_catalog.ID_SHAPE.fullmatch(i) for i in ids), path.name)
+            if not path.name.startswith("gis_"):  # map layers use a different ID format
+                self.assertTrue(all(build_catalog.ID_SHAPE.fullmatch(i) for i in ids), path.name)
             self.assertEqual(len(ids), len(set(ids)), path.name)
 
     def test_committed_files_are_safe(self):

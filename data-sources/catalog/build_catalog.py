@@ -2,7 +2,7 @@
 """Rebuild the catalog CSVs from the public Socrata catalog API.
 
 Standard library only. Run:  python3 build_catalog.py
-Writes nyc_open_data.csv and ny_state_open_data.csv next to this file.
+Writes one CSV per portal next to this file.
 """
 import csv
 import datetime
@@ -16,13 +16,17 @@ import urllib.request
 PORTALS = [
     ("data.cityofnewyork.us", "nyc_open_data.csv"),
     ("data.ny.gov", "ny_state_open_data.csv"),
+    ("health.data.ny.gov", "ny_state_health_data.csv"),
+    ("data.nj.gov", "new_jersey_open_data.csv"),
+    ("data.transportation.gov", "us_transportation_data.csv"),
+    ("data.cdc.gov", "us_cdc_health_data.csv"),
 ]
 API = "https://api.us.socrata.com/api/catalog/v1"
 PAGE = 500
 # Types that answer row queries at /resource/<id>.json
 ROW_TYPES = {"dataset", "filter"}
 COLUMNS = ["id", "name", "category", "agency", "type", "provenance",
-           "data_updated", "page_url", "api_url"]
+           "data_updated", "page_url", "api_url", "description"]
 USER_AGENT = "open-data-catalog-client/1.0"
 ID_SHAPE = re.compile(r"[a-z0-9]{4}-[a-z0-9]{4}")
 FORMULA_STARTS = ("=", "+", "-", "@", "＝", "＋", "－", "＠")
@@ -70,6 +74,7 @@ def to_row(domain, item):
         "data_updated": (res.get("data_updated_at") or "")[:10],
         "page_url": item.get("permalink") or item.get("link"),
         "api_url": api_url,
+        "description": " ".join(str(res.get("description") or "").split())[:300],
     }
     # Every other field comes from the portal, so each is cleaned. The ID is checked
     # above and kept exactly, so cleaning can never merge two records.
