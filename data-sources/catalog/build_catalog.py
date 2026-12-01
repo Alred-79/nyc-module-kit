@@ -8,6 +8,7 @@ import csv
 import datetime
 import json
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -23,6 +24,7 @@ ROW_TYPES = {"dataset", "filter"}
 COLUMNS = ["id", "name", "category", "agency", "type", "provenance",
            "data_updated", "page_url", "api_url"]
 USER_AGENT = "open-data-catalog-client/1.0"
+ID_SHAPE = re.compile(r"[a-z0-9]{4}-[a-z0-9]{4}")
 FORMULA_STARTS = ("=", "+", "-", "@", "＝", "＋", "－", "＠")
 
 
@@ -47,17 +49,19 @@ def clean(value):
 
 
 def to_row(domain, item):
+    """One catalog row, or None if the item has no well-formed dataset ID."""
     res = item["resource"]
+    uid = str(res.get("id") or "")
+    if not ID_SHAPE.fullmatch(uid):
+        return None
     cls = item.get("classification", {})
     meta = {m.get("key"): m.get("value") for m in cls.get("domain_metadata", [])}
     agency = next((v for k, v in meta.items()
                    if k and k.lower().endswith("_agency")), None)
-    uid = res["id"]
     api_url = ""
     if res.get("type") in ROW_TYPES:
         api_url = "https://%s/resource/%s.json" % (domain, uid)
     row = {
-        "id": uid,
         "name": res.get("name"),
         "category": cls.get("domain_category"),
         "agency": agency or res.get("attribution"),
@@ -67,8 +71,9 @@ def to_row(domain, item):
         "page_url": item.get("permalink") or item.get("link"),
         "api_url": api_url,
     }
-    # Every field comes from the portal, so every field is cleaned.
-    return {key: clean(value) for key, value in row.items()}
+    # Every other field comes from the portal, so each is cleaned. The ID is checked
+    # above and kept exactly, so cleaning can never merge two records.
+    return {"id": uid, **{key: clean(value) for key, value in row.items()}}
 
 
 def fetch_portal(domain):
@@ -83,6 +88,9 @@ def fetch_portal(domain):
             break
         for item in data["results"]:
             row = to_row(domain, item)
+            if row is None:
+                print("%s: skipped an item with a malformed ID" % domain)
+                continue
             rows[row["id"]] = row
         offset += PAGE
         time.sleep(0.6)
