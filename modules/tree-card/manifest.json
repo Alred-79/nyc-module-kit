@@ -1,0 +1,28 @@
+{
+  "module": "tree-card",
+  "version": "0.1.0",
+  "does": "Makes a printable card about street trees at an address",
+  "for": "A resident curious about their block",
+  "works_alone": "Looks up the address and builds the card itself",
+  "sources": [
+    {
+      "id": "tree-census-2015",
+      "name": "2015 Street Tree Census, NYC Open Data",
+      "url": "https://data.cityofnewyork.us/d/uvpi-gqnh",
+      "access": "official public API, no key",
+      "terms_checked_on": "not checked",
+      "changes": "fixed 2015 survey"
+    }
+  ],
+  "place_keys": ["bin", "bbl"],
+  "fact_fields": ["kind", "place", "value", "source", "valid_from", "valid_to", "known_at", "fetched_at", "raw_hash"],
+  "exposes": [
+    {
+      "function": "trees_near",
+      "input": {"bbl": "string"},
+      "output": ["answer or UNKNOWN", "reason", "as_of", "evidence"]
+    }
+  ],
+  "calls": [],
+  "safety": {"personal_data": "none", "acts_without_approval": false, "public_push_alerts": false}
+}

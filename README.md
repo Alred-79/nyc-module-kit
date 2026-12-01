@@ -1,0 +1,52 @@
+# NYC Module Kit
+
+**Build anything that helps someone in New York get something done about a place.**
+
+Each group builds its own module. Shared place IDs, dated data and one connection format let the modules add up to one open-source project.
+
+## Is your idea in?
+
+It must pass all three:
+
+1. **A person.** You can name who it is for and what they finish with it.
+2. **A place.** Its information ties to an address, building, street or station using shared IDs.
+3. **A hand-off.** It is useful alone, and offers at least one thing another module can use.
+
+## Start working
+
+Needs Python 3.10 or newer. No packages to install.
+
+1. Read [RULES.md](RULES.md).
+2. Open a **Claim a module** issue so two groups don't build the same thing.
+3. Copy the starter folder and make a branch:
+   ```bash
+   git checkout -b module/your-module-name
+   cp -r modules/_template modules/your-module-name
+   ```
+4. Fill in `manifest.json`, then write your code and tests in that folder.
+5. Check it, then open a pull request:
+   ```bash
+   python3 scripts/check_modules.py
+   python3 scripts/test.py
+   ```
+
+See a working module first:
+
+```bash
+python3 modules/tree-card/card.py "108-05 70 Avenue, Queens"
+```
+
+## What's here
+
+| Folder | What it holds |
+|---|---|
+| `modules/` | One folder per group. `_template` is the starter, `tree-card` the worked example. |
+| `foundation/` | Small shared code: dated snapshots, address to place ID, stamped facts, manifest check. |
+| `guide/` and `docs/` | The visual guide: ideas, template projects, planner, scorecard, glossary. Open `docs/index.html` in a browser. |
+| `scripts/`, `tests/` | Checks run on every pull request. |
+
+The foundation is a starting version. Change it through a pull request that other groups can discuss.
+
+## License
+
+MIT for this repository. See [CONTRIBUTING.md](CONTRIBUTING.md) before reusing code from another project.

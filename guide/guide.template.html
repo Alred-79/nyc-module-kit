@@ -1,0 +1,456 @@
+<title>NYC Module Kit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800&family=Public+Sans:wght@400;600;700&family=IBM+Plex+Mono&display=swap">
+<style>
+/* Layout: one left-aligned column; street-sign plates head each section; the diagram is modules plugged into a foundation slab. */
+:root{--bg:#edf0ed;--panel:#fff;--fg:#14211d;--muted:#4a5954;--line:#bcc8c2;--sign:#00634a;--on-sign:#fff;--link:#00634a;--permit:#9a3d00;--permit-bg:#ffeedd;--code:#f2f5f3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1513;--panel:#17221f;--fg:#e6eeea;--muted:#a3b4ae;--line:#34453f;--sign:#0b6e53;--on-sign:#fff;--link:#6fd6b4;--permit:#ffb478;--permit-bg:#35220f;--code:#101917;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1513;--panel:#17221f;--fg:#e6eeea;--muted:#a3b4ae;--line:#34453f;--sign:#0b6e53;--on-sign:#fff;--link:#6fd6b4;--permit:#ffb478;--permit-bg:#35220f;--code:#101917;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 "Public Sans",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--panel);z-index:10}
+.wrap{max-width:1060px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+nav{position:sticky;top:env(safe-area-inset-top,0px);background:var(--panel);border-bottom:1px solid var(--line);z-index:9}
+nav .wrap{display:flex;gap:18px;overflow-x:auto;padding-block:10px;white-space:nowrap;font-size:14px;font-weight:600}
+a{color:var(--link)}
+h1,h2,h3{font-family:Overpass,"Public Sans",sans-serif;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(30px,6vw,50px);font-weight:800;margin:36px 0 12px}
+h2{display:inline-block;background:var(--sign);color:var(--on-sign);font-size:22px;padding:7px 16px;margin:0 0 14px;border-radius:6px;box-shadow:inset 0 0 0 2px var(--sign),inset 0 0 0 3px var(--on-sign)}
+h3{font-size:18px;margin:22px 0 8px}
+section{padding-top:56px;scroll-margin-top:36px}
+p{max-width:68ch;margin:0 0 12px}
+.lead{font-size:19px}
+.purpose{background:var(--panel);border:2px solid var(--sign);border-radius:10px;padding:18px 20px;margin:0 0 20px}
+.purpose-line{font:800 clamp(21px,3.4vw,28px)/1.25 Overpass,"Public Sans",sans-serif;margin:0 0 12px;max-width:34ch;text-wrap:balance}
+.tests{margin-bottom:8px}
+.purpose p:last-child{margin-bottom:0}
+.muted{color:var(--muted)}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 7px;border:1px solid var(--line);vertical-align:1px;white-space:nowrap}
+.tag.rule{background:var(--sign);color:var(--on-sign);border-color:var(--sign)}
+.tag.prop{background:var(--permit-bg);color:var(--permit);border:1px dashed var(--permit)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px;font-weight:600}
+button.primary{background:var(--sign);color:var(--on-sign);border-color:var(--sign)}
+:focus-visible{outline:3px solid var(--permit);outline-offset:2px}
+input[type=text],select,textarea{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+textarea{min-height:68px;resize:vertical}
+.diagram{margin-top:20px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.diagram button{text-align:left;width:100%;min-height:56px;line-height:1.3}
+.mods button{border:2px solid var(--sign);border-radius:10px 10px 0 0}
+.plug{display:flex;justify-content:space-around;height:18px}
+.plug i{width:6px;background:var(--sign)}
+.bus{background:var(--permit-bg);border:2px dashed var(--permit)!important;text-align:center!important}
+.slab{background:var(--sign);color:var(--on-sign);padding:12px;border-radius:0 0 12px 12px;margin-top:10px}
+.slab strong{display:block;margin-bottom:8px;font-family:Overpass,sans-serif}
+.slab button{color:var(--fg)}
+.diagram button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)!important}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+#detail{margin-top:14px;min-height:150px}
+#detail dt{font-weight:700}
+#detail dd{margin:0 0 8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px;align-items:start}
+.two>*{min-width:0}
+ul,ol{padding-left:22px;margin:0 0 12px}
+li{margin-bottom:8px;max-width:68ch}
+.filters{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.filters label{flex:1 1 170px;font-size:13px;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
+details.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.card summary{cursor:pointer;padding:14px;list-style-position:inside}
+.card summary b{font-family:Overpass,sans-serif;font-size:18px}
+.card summary span.what{display:block;margin:6px 0}
+.card .body{padding:0 14px 14px;border-top:1px solid var(--line);padding-top:12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+ol.steps>li{margin-bottom:14px}
+.codebox{position:relative;min-width:0}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto;font:13px/1.5 "IBM Plex Mono",ui-monospace,monospace;margin:8px 0 0;max-width:100%}
+fieldset{border:0;padding:0;margin:0 0 14px;min-width:0}
+legend{font-weight:700;margin-bottom:4px;padding:0}
+.field{display:block;margin-bottom:12px;font-weight:700}
+.field input,.field select,.field textarea{font-weight:400;margin-top:4px}
+.check{display:flex;gap:9px;align-items:flex-start;margin:5px 0}
+.check input{margin-top:5px;flex:none}
+#checklist{list-style:none;padding:0}
+#checklist li{display:flex;gap:10px;margin-bottom:6px}
+#checklist .s{flex:none;width:56px;text-align:center;align-self:flex-start}
+#brief{white-space:pre-wrap;overflow-wrap:anywhere}
+.warn{background:var(--permit-bg);color:var(--permit);border-radius:6px;padding:8px 12px;margin:0 0 8px}
+.tablebox{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;background:var(--panel);font-size:15px}
+th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}
+td select{min-width:110px}
+#total{font:800 26px Overpass,sans-serif;font-variant-numeric:tabular-nums}
+dl.gloss{columns:2 320px;column-gap:28px}
+dl.gloss div{break-inside:avoid;margin-bottom:12px}
+dl.gloss dt{font-weight:700}
+dl.gloss dd{margin:0}
+footer{padding-block:48px 32px}
+</style>
+
+<nav aria-label="Sections"><div class="wrap">
+<a href="#what">What it is</a><a href="#build">Build anything</a><a href="#gallery">Templates</a><a href="#fit">Make it fit</a><a href="#plan">Plan yours</a><a href="#score">Scorecard</a><a href="#words">Glossary</a>
+</div></nav>
+<main class="wrap">
+
+<section id="what" style="padding-top:0">
+<h1>Many group projects, one open New York City</h1>
+<div class="purpose">
+<p class="purpose-line">Build anything that helps someone in New York get something done about a place.</p>
+<ol class="tests">
+<li><b>A person.</b> You can name who it is for and what they finish with it.</li>
+<li><b>A place.</b> Its information ties to an address, building, street or station using the same IDs as everyone else.</li>
+<li><b>A hand-off.</b> It is useful alone, and offers at least one thing another project can use.</li>
+</ol>
+<p class="muted">Pass all three and you are in, whatever the topic. A shared tool counts when it helps other projects pass them. <span class="tag prop">Proposed rule</span></p>
+</div>
+<p class="lead">This is a guide for student groups who each build their own open-source project (code that anyone may read and reuse under its license) about New York City. Each group builds whatever it wants, as long as it does or makes something useful for a person. A small shared foundation of common place IDs, dated copies of data, source labels and one way of connecting lets the separate projects add up to one.</p>
+<p class="muted">A <b>module</b> is one group's project. <span class="tag rule">Rule</span> marks something every module follows. <span class="tag prop">Proposed rule</span> marks a suggestion from the authors of this guide that groups can discuss and change. The repository holds a small starting version of the foundation (dated snapshots, address lookup, fact stamps and a manifest check); the rest is a design to build together. Select any part below.</p>
+<div class="diagram" aria-label="Diagram of group modules plugged into a shared foundation">
+<div class="row mods" id="d-mods"></div>
+<div class="plug" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div id="d-bus"></div>
+<div class="slab"><strong>Shared foundation</strong><div class="row" id="d-base"></div></div>
+</div>
+<div class="panel" id="detail" aria-live="polite"></div>
+</section>
+
+<section id="build">
+<h2>Build anything</h2>
+<div class="two">
+<div>
+<h3>Yours to choose</h3>
+<ul>
+<li>Any topic: housing, transit, streets, safety, climate, daily life, maps, data plumbing, AI agents (software where an AI model picks and runs steps toward a goal), or something else.</li>
+<li>Any programming language, tools, size and look.</li>
+<li>Start from scratch, start from a template, or borrow an idea.</li>
+<li>Many features are welcome when they serve one coherent whole. Split large work so each part is useful alone.</li>
+<li>A 3D map is welcome, as one way to view what modules know.</li>
+<li>People may add their own sources and mix them with shared city feeds.</li>
+</ul>
+<h3>Where the depth should go</h3>
+<p>Put your hardest engineering into <b>AI agent engineering</b> (making an agent reliable: clear tools, limits, honest "I don't know") and <b>data engineering</b> (collecting, saving, cleaning and joining data so it can be trusted). Aim for a use nobody offers yet, and look for existing ones before claiming yours is new.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">The non-negotiables</h3>
+<ul id="rules"></ul>
+</div>
+</div>
+</section>
+
+<section id="gallery">
+<h2>Template gallery</h2>
+<p>Existing projects to start from or learn from. <b>Template</b>: a starting point you may copy and adapt within its license (the legal terms for reuse). <b>Ideas only</b>: learn from it and write your own code. Check the license and data terms yourself before reusing anything. A listing is not an endorsement, and these projects are not required to meet the rules above, so your version must. <b>Licenses differ:</b> MIT and Apache-2.0 allow broad reuse with notices kept. GPL-3.0 and AGPL-3.0 generally require work built from their code to be shared under the same license (AGPL also when it runs as a web service), so keep such a module separate and confirm before mixing code. A <b>repo</b> is a project's code folder, <b>stars</b> are bookmarks by other users, and the <b>last commit</b> is the latest saved code change.</p>
+<div class="filters" id="filters">
+<label for="f-category">Category<select id="f-category"></select></label>
+<label for="f-use">Template or ideas<select id="f-use"></select></label>
+<label for="f-effort">Effort<select id="f-effort"></select></label>
+</div>
+<p class="muted" id="count" aria-live="polite"></p>
+<div class="cards" id="cards"></div>
+</section>
+
+<section id="fit">
+<h2>Make your project fit</h2>
+<p>Your <b>manifest</b> is a short file, written in JSON (a plain text format for structured data), that tells other groups what your module is, what it uses and what it offers. Follow these steps in order. The steps and field names are a <span class="tag prop">Proposed rule</span> unless a step says otherwise.</p>
+<ol class="steps">
+<li><b>Name the person and the job.</b> Say who it is for and what it does or makes. <span class="tag rule">Rule</span></li>
+<li><b>Declare every source.</b> Give its link, how you access it, its terms and how often it changes. Use only free, permitted access. <span class="tag rule">Rule</span></li>
+<li><b>Save dated snapshots.</b> Many NYC datasets are overwritten in place, so yesterday's values disappear. Save each download with its fetch time and a hash (a short fingerprint of the file). Add new copies and never edit old ones. History you did not save cannot be rebuilt.</li>
+<li><b>Use shared place IDs.</b> A building is identified by its <b>BIN</b> (Building Identification Number) and its tax lot by <b>BBL</b> (Borough, Block and Lot). These are the join keys that connect modules. NYC Planning <a href="https://geosearch.planninglabs.nyc/">GeoSearch</a> turns an address into them (geocoding). For things that are not buildings, state which ID you use, such as a street segment ID, subway station complex ID or neighborhood code (NTA). If a match is unsure, say so and do not guess.</li>
+<li><b>Stamp every fact.</b> Each fact carries its source, when it was true in the world (<code>valid_from</code>, <code>valid_to</code>), when your module learned it (<code>known_at</code>), when it was downloaded (<code>fetched_at</code>) and the snapshot hash (<code>raw_hash</code>).</li>
+<li><b>Expose at least one function.</b> A function is a named request with set inputs and outputs that people, other modules or agents can use. Every reply includes the answer or <code>UNKNOWN</code>, a reason, an <code>as_of</code> date and the facts used as evidence.</li>
+<li><b>Call others only through their functions.</b> Never read another module's database directly. For each call, write what happens if the other module is missing. Raise your version number when an input or output changes in a way that breaks callers.</li>
+<li><b>Guard what comes in.</b> Treat outside text, including other modules' free text, as data and never as instructions to your agent. If an agent acts for someone, it recommends first and a person approves. Check arithmetic with ordinary code.</li>
+<li><b>Show it works alone.</b> A person must get something useful even if every other module is offline.</li>
+</ol>
+<h3>Worked example: a printable street tree card</h3>
+<p>A made-up, deliberately small module that shows the format only. Type an address, get a one-page card about nearby street trees. Check the dataset and its terms yourself before using it.</p>
+<div class="two">
+<div class="codebox"><button type="button" data-copy="manifest">Copy manifest</button><pre id="manifest" tabindex="0">{
+  "module": "tree-card",
+  "version": "0.1.0",
+  "does": "Makes a printable card about street trees near an address",
+  "for": "A resident curious about their block",
+  "works_alone": "Looks up the address and builds the card itself",
+  "sources": [{
+    "id": "tree-census-2015",
+    "name": "2015 Street Tree Census, NYC Open Data",
+    "url": "https://data.cityofnewyork.us/d/uvpi-gqnh",
+    "access": "official public download",
+    "terms_checked_on": "YYYY-MM-DD",
+    "changes": "fixed 2015 survey",
+    "snapshots": "dated copy with sha256 hash"
+  }],
+  "place_keys": ["bin", "bbl"],
+  "fact_fields": ["kind", "place", "value", "source",
+    "valid_from", "valid_to", "known_at",
+    "fetched_at", "raw_hash"],
+  "exposes": [{
+    "function": "trees_near",
+    "input": {"bbl": "string", "as_of": "date"},
+    "output": ["answer or UNKNOWN", "reason",
+      "as_of", "evidence"]
+  }],
+  "calls": [{
+    "module": "any address lookup module",
+    "function": "resolve_address",
+    "if_missing": "use NYC Planning GeoSearch"
+  }],
+  "safety": {
+    "personal_data": "none",
+    "acts_without_approval": false,
+    "public_push_alerts": false
+  }
+}</pre></div>
+<div>
+<p><b>One fact it stores</b></p>
+<pre tabindex="0">{
+  "kind": "street_tree",
+  "place": {"bin": "&lt;7 digits&gt;",
+            "bbl": "&lt;10 digits&gt;"},
+  "value": {"species": "&lt;from source&gt;"},
+  "source": "tree-census-2015",
+  "valid_from": "&lt;survey date&gt;",
+  "valid_to": null,
+  "known_at": "2026-01-15T14:00:00Z",
+  "fetched_at": "2026-01-15T14:00:00Z",
+  "raw_hash": "sha256:&lt;hash&gt;"
+}</pre>
+<p style="margin-top:14px"><b>One honest reply to a caller</b></p>
+<pre tabindex="0">{
+  "answer": "UNKNOWN",
+  "reason": "No saved record for this lot",
+  "as_of": "2026-01-15",
+  "evidence": []
+}</pre>
+</div>
+</div>
+<h3>Maps and photos</h3>
+<ul>
+<li>For maps, use <a href="https://maplibre.org/">MapLibre</a> (open-source map drawing software) with open city building footprints (building outlines). Google Maps terms make it unfit for the shared core. A time slider that replays saved snapshots is a good fit.</li>
+<li>NYC DOT traffic camera terms are restrictive. Read them before any use, and expect that many ideas are not allowed.</li>
+<li>If people contribute photos, let them upload through a link with no install or account.</li>
+<li><span class="tag prop">Proposed rule</span> Keep original photos private. Publish a photo only with the contributor's consent, after automatic blurring of faces and personal details, with a way to have it taken down.</li>
+</ul>
+</section>
+
+<section id="plan">
+<h2>Plan your module</h2>
+<p>The form starts filled with the tree card example. Replace it with your idea, or clear it. The checklist updates as you type. It checks what you wrote and ticked; it cannot verify that it is true. Your draft stays in this browser only.</p>
+<div class="two">
+<form id="form" class="panel">
+<label class="field" for="p-start">Starting point<select id="p-start" name="start"></select></label>
+<p class="muted" id="startnote"></p>
+<label class="field" for="p-name">Module name<input type="text" id="p-name" name="name"></label>
+<label class="field" for="p-who">Who is it for?<input type="text" id="p-who" name="who"></label>
+<label class="field" for="p-does">What does it do or make for them?<textarea id="p-does" name="does"></textarea></label>
+<label class="field" for="p-new">What is new about this use?<textarea id="p-new" name="fresh"></textarea></label>
+<label class="field" for="p-sources">Data sources, one per line, with how you access each<textarea id="p-sources" name="sources"></textarea></label>
+<fieldset id="keys"><legend>Place IDs used</legend></fieldset>
+<label class="field" for="p-expose">Functions others can call<textarea id="p-expose" name="exposes"></textarea></label>
+<label class="field" for="p-calls">Calls to other modules, and what happens if they are missing (optional)<textarea id="p-calls" name="calls"></textarea></label>
+<label class="field" for="p-alone">What the person still gets when everything else is offline<textarea id="p-alone" name="alone"></textarea></label>
+<fieldset id="promises"><legend>Confirm each one that is true</legend></fieldset>
+<button type="button" id="clear">Clear form</button>
+<button type="button" id="example">Load example</button>
+</form>
+<div>
+<div class="panel">
+<h3 style="margin-top:0" id="fitcount" aria-live="polite"></h3>
+<div id="warns"></div>
+<ul id="checklist"></ul>
+</div>
+<h3>Your one-page brief</h3>
+<button type="button" class="primary" data-copy="brief">Copy brief</button>
+<pre id="brief" tabindex="0"></pre>
+</div>
+</div>
+</section>
+
+<section id="score">
+<h2>Judge a project</h2>
+<p><span class="tag prop">Proposed rule</span> The rows, weights and levels below are suggestions. First apply the gate: if a project breaks any non-negotiable marked Rule, fix that before scoring. Then try the project yourself and score only what you saw: <b>0</b> missing, <b>1</b> partly works, <b>2</b> works and you saw proof.</p>
+<label class="check" for="gate"><input type="checkbox" id="gate"> I found no broken rule.</label>
+<div class="tablebox"><table><thead><tr><th>Question</th><th>What a 2 looks like</th><th>Weight</th><th>Score</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p style="margin-top:14px"><span id="total"></span></p>
+<p class="muted">Use the score to decide what to improve next. Compare notes row by row; a total alone hides the reason.</p>
+</section>
+
+<section id="words">
+<h2>Glossary</h2>
+<dl class="gloss" id="gloss"></dl>
+</section>
+<footer class="muted">Rules and dataset terms can change. When a source's terms and this page disagree, follow the source's terms.</footer>
+</main>
+
+<script type="application/json" id="project-data">__PROJECTS_JSON__</script>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+function el(tag,attrs){
+  var n=document.createElement(tag),i,c;
+  for(var k in (attrs||{})){ if(k==="class")n.className=attrs[k]; else n.setAttribute(k,attrs[k]); }
+  for(i=2;i<arguments.length;i++){c=arguments[i]; if(c===null||c===undefined||c==="")continue; n.appendChild(typeof c==="object"?c:document.createTextNode(String(c)));}
+  return n;
+}
+function tag(kind){return el("span",{"class":"tag "+(kind==="p"?"prop":"rule")},kind==="p"?"Proposed rule":"Rule")}
+
+/* 1. diagram */
+var parts=[
+["mods","Your module","Anything your group builds that does or makes something for a person.","A useful result for a person, plus functions other modules can call.","A manifest, permitted sources, place IDs and a way to work alone.","r"],
+["mods","Another group's module","A separate project with its own owners, tools and release pace.","Its own functions and stamped facts.","It reaches you only through your functions, and you reach it only through its.","p"],
+["mods","A map view","One way to see what modules know, in 2D or 3D, with an optional time slider.","A visual place to explore and compare dates.","Place IDs, dated facts, MapLibre and open building footprints. Modules must not depend on it.","p"],
+["mods","More modules","Room for as many groups as join.","Coverage and new uses.","The same manifest. The foundation never depends on any one group.","p"],
+["bus","Fit contract: the plug","The manifest, fact stamps and function rules that connect a module.","A predictable way to find, call and trust each other.","Each group to declare what it uses, offers and calls.","p"],
+["base","Source list","A shared register of each data source, its link, access method, terms and update pace.","One place to check whether a source is allowed.","A person to read the terms and approve each entry. An agent may draft it.","p"],
+["base","Dated snapshots","Saved copies of data as it looked on a given day, because many NYC datasets are overwritten in place.","History, replay and proof of what a source said.","Fetch time, file hash, storage, and an early start.","p"],
+["base","Place IDs","BIN for buildings and BBL for tax lots, with other IDs for streets, stations and neighborhoods.","A way to join facts from different modules about the same place.","NYC Planning GeoSearch for address matching, and honesty about unsure matches.","p"],
+["base","Stamped facts","Every fact carries its source and times.","Answers that can be traced and checked.","Each module to fill in the stamps and never drop them.","p"],
+["base","Trust gate","Shared checks for personal details and for untrusted outside text.","Redacted (blacked out or blurred) content and warnings before anything is published or read by an agent.","Modules to pass content through it. It never replaces the rules.","p"]];
+function show(i,btn){
+  var p=parts[i],d=$("detail"),dl=el("dl",{});
+  d.textContent="";
+  [["What it is",p[2]],["What it gives",p[3]],["What it needs",p[4]]].forEach(function(r){dl.appendChild(el("dt",{},r[0]));dl.appendChild(el("dd",{},r[1]))});
+  d.appendChild(el("h3",{style:"margin-top:0"},p[1]+" ",p[5]==="p"?tag("p"):null));
+  d.appendChild(dl);
+  document.querySelectorAll(".diagram button").forEach(function(b){b.setAttribute("aria-pressed",String(b===btn))});
+}
+parts.forEach(function(p,i){
+  var b=el("button",{type:"button","aria-pressed":"false"},p[1]);
+  if(p[0]==="bus")b.className="bus";
+  b.addEventListener("click",function(){show(i,b)});
+  $("d-"+p[0]).appendChild(b);
+  if(i===0)show(0,b);
+});
+
+/* 2. rules */
+[["r","Do or make something for a person. A checker, scoreboard or dashboard is never the headline."],
+["r","Each group's part stands alone as a finished deliverable and fits the whole."],
+["r","Use free, permitted data and follow each source's terms."],
+["r","Never get around a CAPTCHA (a test meant to stop automated visitors) or any other access block."],
+["r","No tracking of people, faces or license plates."],
+["r","No personal report data (records that identify someone who filed or is named in a report)."],
+["r","No claims about buildings with fewer than 6 units (homes)."],
+["r","No pages that name someone as a bad actor."],
+["r","No push alerts (unrequested notifications) to the general public."],
+["r","The project works without social media sources."],
+["p","Ask for written consent before touching anyone's private data."],
+["p","Agents that act for someone start in recommend-only mode: they suggest, a person decides."]
+].forEach(function(r){$("rules").appendChild(el("li",{},r[1]+" ",tag(r[0])))});
+
+/* 3. gallery */
+var raw=$("project-data").textContent,items=[];
+try{var parsed=JSON.parse(raw);if(parsed&&!Array.isArray(parsed))parsed=parsed.projects;if(Array.isArray(parsed))items=parsed.filter(function(x){return x&&typeof x==="object"&&x.name})}catch(e){}
+function str(v){return v===null||v===undefined?"":String(v).trim()}
+function list(v){return (Array.isArray(v)?v:[v]).map(str).filter(Boolean)}
+function link(url,label){return /^https?:\/\//i.test(str(url))?el("a",{href:str(url),target:"_blank",rel:"noopener noreferrer"},label):null}
+function fill(sel,values,all){sel.textContent="";sel.appendChild(el("option",{value:""},all));values.forEach(function(v){sel.appendChild(el("option",{value:v},v))})}
+function uniq(key,order){var seen=order.slice();items.forEach(function(x){var v=str(x[key]);if(v&&seen.indexOf(v)<0)seen.push(v)});return seen.filter(function(v){return items.some(function(x){return str(x[key])===v})})}
+var filters=[["category","All categories",["Housing","Transit","Streets","Safety","Climate","Daily life","Maps & 3D","Data plumbing","AI agents"]],["use","Both",["template","ideas only"]],["effort","Any effort",["starter","medium","advanced"]]];
+filters.forEach(function(f){fill($("f-"+f[0]),uniq(f[0],f[2]),f[1]);$("f-"+f[0]).addEventListener("change",render)});
+function bullets(title,values){if(!values.length)return null;var u=el("ul",{});values.forEach(function(v){u.appendChild(el("li",{},v))});return el("div",{},el("b",{},title),u)}
+function para(label,v){return str(v)?el("p",{},el("b",{},label+": "),str(v)):null}
+function card(x,i){
+  var chips=el("span",{"class":"tags"});
+  [x.category,x.use,str(x.effort)?"effort: "+x.effort:"",x.kind].forEach(function(v){if(str(v))chips.appendChild(el("span",{"class":"tag"},str(v)))});
+  var links=el("p",{"class":"tags",style:"gap:16px"},link(x.repo,"Code repo"),link(x.live,"Live site"));
+  var btn=el("button",{type:"button","class":"primary"},"Plan a module from this");
+  btn.addEventListener("click",function(){useTemplate(i)});
+  var stars=typeof x.stars==="number"?x.stars.toLocaleString("en-US"):"";
+  return el("details",{"class":"card"},
+    el("summary",{},el("b",{},str(x.name)),el("span",{"class":"what"},str(x.what)),chips),
+    el("div",{"class":"body"},para("Why look at it",x.why),links.childNodes.length?links:el("p",{"class":"muted"},"No link listed."),
+      para("License",str(x.license)||"Not listed. Treat as ideas only until you confirm reuse is allowed."),para("Stars",stars),para("Last commit",x.last_commit),
+      bullets("Data it uses (check terms)",list(x.data)),bullets("Remix ideas",list(x.remix)),btn));
+}
+function render(){
+  var box=$("cards");box.textContent="";
+  if(!items.length){$("filters").hidden=true;$("count").textContent="";box.appendChild(el("div",{"class":"panel"},"The project list is missing or could not be read, so no templates can be shown. Everything else on this page works, and you can plan a module from scratch below."));return}
+  var shown=0;
+  items.forEach(function(x,i){if(filters.every(function(f){var w=$("f-"+f[0]).value;return !w||str(x[f[0]])===w})){box.appendChild(card(x,i));shown++}});
+  $("count").textContent="Showing "+shown+" of "+items.length+" projects. Open one for details.";
+  if(!shown)box.appendChild(el("p",{},"No project matches these filters. Set one back to show all, or plan from scratch."));
+}
+
+/* 5. planner */
+var form=$("form"),KEY="nyc-module-kit-draft";
+var keyNames=["BIN","BBL","Street segment ID","Station complex ID","Neighborhood code (NTA)","Other ID (named in sources)"];
+var promises=[["terms","I read each source's terms; access is free and permitted, with no CAPTCHA or block bypass."],["snap","I save dated snapshots with a hash."],["stamp","Every fact carries its source and time stamps."],["people","No tracking of people, faces or plates, and no personal report data."],["claims","No claims about buildings under 6 units, and no named bad-actor pages."],["push","No push alerts to the general public, and it works without social media."]];
+function box(parent,name,value,label){var id="c-"+parent+"-"+$(parent).querySelectorAll("input").length;$(parent).appendChild(el("label",{"class":"check","for":id},el("input",{type:"checkbox",id:id,name:name,value:value}),label))}
+keyNames.forEach(function(k){box("keys","key",k,k)});
+promises.forEach(function(p){box("promises",p[0],"yes",p[1])});
+var start=$("p-start");
+start.appendChild(el("option",{value:""},"From scratch"));
+items.forEach(function(x,i){start.appendChild(el("option",{value:String(i)},str(x.name)+" ("+(str(x.use)||"use not listed")+")"))});
+var textNames=["name","who","does","fresh","sources","exposes","calls","alone"];
+var EX={name:"Tree Card",who:"A resident curious about their block",does:"Type an address and get a printable one-page card about nearby street trees.",fresh:"",sources:"2015 Street Tree Census, NYC Open Data: official public download\nNYC Planning GeoSearch: public address lookup",exposes:"trees_near(bbl, as_of) returns an answer or UNKNOWN, with reason and evidence",calls:"",alone:"The full card, using GeoSearch directly.",key:["BIN","BBL"],checks:[],start:""};
+function read(){var s={key:[],checks:[],start:start.value};textNames.forEach(function(n){s[n]=form.elements[n].value});form.querySelectorAll("input[type=checkbox]").forEach(function(c){if(c.checked){if(c.name==="key")s.key.push(c.value);else s.checks.push(c.name)}});return s}
+function write(s){textNames.forEach(function(n){form.elements[n].value=str(s&&s[n])});form.querySelectorAll("input[type=checkbox]").forEach(function(c){c.checked=!!s&&(c.name==="key"?(s.key||[]).indexOf(c.value)>=0:(s.checks||[]).indexOf(c.name)>=0)});var v=str(s&&s.start);start.value=items[v]?v:""}
+function chosen(){return start.value===""?null:items[+start.value]}
+function update(){
+  var s=read(),t=chosen(),has=function(n){return s[n].trim().length>0},ok=function(n){return s.checks.indexOf(n)>=0};
+  $("startnote").textContent=t?(t.use==="template"?"Template: copy and adapt only as its license allows. ":"Ideas only: write your own code. ")+"License: "+(str(t.license)||"not listed")+".":"Starting fresh.";
+  var rows=[[has("name")&&has("who"),"Names the module and the person"],[has("does"),"Does or makes something"],[has("fresh"),"Says what is new"],[has("sources"),"Declares data sources"],[s.key.length>0,"Uses a shared place ID"],[has("exposes"),"Exposes a function others can call"],[has("alone"),"Works alone"]].concat(promises.map(function(p){return[ok(p[0]),p[1]]}));
+  var u=$("checklist"),done=0;u.textContent="";
+  rows.forEach(function(r){if(r[0])done++;u.appendChild(el("li",{},el("span",{"class":"s tag "+(r[0]?"rule":"prop")},r[0]?"Done":"To do"),el("span",{},r[1])))});
+  $("fitcount").textContent="Fit check: "+done+" of "+rows.length+(done===rows.length?" done. Ready to share.":" done");
+  var w=$("warns"),src=s.sources+" "+s.does;w.textContent="";
+  function warn(m){w.appendChild(el("p",{"class":"warn"},m))}
+  if(/google\s*maps?/i.test(src))warn("You mention Google Maps. Its terms are unfit for the shared core. Consider MapLibre with open building footprints.");
+  if(/camera|webcam/i.test(src))warn("You mention cameras. NYC DOT camera terms are restrictive, and tracking people, faces or plates is never allowed.");
+  if(/dashboard|scoreboard|leaderboard|rating|ranking|evaluat/i.test(s.does))warn("Your description sounds like a dashboard or evaluation. Say what a person gets done or made.");
+  if(/captcha|scrap/i.test(src))warn("Check that this access is permitted. Never get around a CAPTCHA or block.");
+  var v=function(n){return s[n].trim()||"(to do)"},missing=rows.filter(function(r){return !r[0]}).map(function(r){return"- "+r[1]});
+  $("brief").textContent=["MODULE BRIEF: "+v("name"),"Starting point: "+(t?str(t.name)+" ("+(str(t.use)||"use not listed")+")"+(str(t.repo)?" "+t.repo:""):"from scratch"),"","For: "+v("who"),"Does or makes: "+v("does"),"What is new: "+v("fresh"),"","Data sources:",v("sources"),"Place IDs: "+(s.key.join(", ")||"(to do)"),"","Functions offered:",v("exposes"),"Calls to other modules: "+(s.calls.trim()||"none"),"Works alone: "+v("alone"),"","Fit check: "+done+" of "+rows.length,missing.length?"Still to do:\n"+missing.join("\n"):"Nothing left to do on this checklist."].join("\n");
+  try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}
+}
+function useTemplate(i){
+  var s=read();
+  if(s.name===EX.name&&s.does===EX.does)s={key:[],checks:[]};
+  s.start=String(i);if(!str(s.sources))s.sources=list(items[i].data).join("\n");
+  write(s);update();$("plan").scrollIntoView();start.focus({preventScroll:true});
+}
+form.addEventListener("input",update);form.addEventListener("change",update);
+form.addEventListener("submit",function(e){e.preventDefault()});
+$("clear").addEventListener("click",function(){write(null);update()});
+$("example").addEventListener("click",function(){write(EX);update()});
+var saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+write(saved||EX);update();
+
+/* copy buttons */
+document.querySelectorAll("[data-copy]").forEach(function(b){
+  var label=b.textContent;
+  b.addEventListener("click",function(){
+    var node=$(b.getAttribute("data-copy"));
+    function say(m){b.textContent=m;setTimeout(function(){b.textContent=label},2500)}
+    function select(){var r=document.createRange();r.selectNodeContents(node);var s=getSelection();s.removeAllRanges();s.addRange(r);say("Selected. Press copy keys.")}
+    try{navigator.clipboard.writeText(node.textContent).then(function(){say("Copied")}).catch(select)}catch(e){select()}
+  });
+});
+
+/* 6. scorecard */
+var score=[["Does the job","A person with a real need finishes it end to end.",3],["Data engineering","Dated snapshots, place IDs, stamped facts; survives missing or changed data.",3],["AI agent engineering","Clear tools and limits, says UNKNOWN, resists outside instructions, a person approves actions.",3],["New use","The group looked for existing options and can show what is different.",2],["Fits the whole","The manifest matches reality, another module can call it, and it works alone.",2],["Clear to a stranger","Someone with no context can use it and understand its limits.",1]];
+score.forEach(function(r,i){
+  var s=el("select",{id:"s-"+i,"aria-label":"Score for "+r[0],"data-w":r[2]});
+  (i===2?["0","1","2","No agent"]:["0","1","2"]).forEach(function(o){s.appendChild(el("option",{value:o},o))});
+  s.addEventListener("change",total);
+  $("rows").appendChild(el("tr",{},el("td",{},el("b",{},r[0])),el("td",{},r[1]),el("td",{},"x"+r[2]),el("td",{},s)));
+});
+function total(){
+  var got=0,max=0;
+  $("rows").querySelectorAll("select").forEach(function(s){if(s.value==="No agent")return;var w=+s.getAttribute("data-w");got+=w*+s.value;max+=w*2});
+  $("total").textContent=$("gate").checked?"Score: "+got+" of "+max:"Confirm the rule gate to see a score.";
+}
+$("gate").addEventListener("change",total);total();
+
+/* 7. glossary */
+[["Access block","Anything a site does to stop or limit your access, such as a login wall, rate limit or CAPTCHA."],["AI agent","Software in which an AI model chooses and runs steps toward a goal, using tools you give it."],["AI agent engineering","Making agents dependable: tools, limits, checks, memory of what happened and honest uncertainty."],["API","A way for one program to ask another for data or actions."],["as_of","The date an answer is meant to be true for."],["BBL","Borough, Block and Lot: the 10-digit number of a NYC tax lot."],["BIN","Building Identification Number: the 7-digit number of a NYC building."],["Building footprint","The outline of a building seen from above."],["CAPTCHA","A test meant to tell people apart from automated visitors."],["Commit","One saved change to a project's code."],["Consent","Clear agreement from a person before you use what is theirs."],["Dashboard","A screen of charts and numbers."],["Data engineering","Collecting, saving, cleaning and joining data so others can rely on it."],["Data plumbing","The category for tools that move, store or clean data for other projects."],["Dataset","A collection of records published together."],["Evaluation","A test or score of how well something performs."],["fetched_at","When a copy of the data was downloaded."],["Function","A named request a module offers, with set inputs and outputs."],["Geocoding","Turning an address into a location or place ID."],["GeoSearch","NYC Planning's address lookup service."],["Hackathon","A short event where teams build projects. A hackathon entry may be unfinished or unmaintained."],["Hash (raw_hash)","A short fingerprint of a file; it changes if the file changes."],["JSON","A plain text format for structured data."],["Join key","A shared ID used to connect records from different sources."],["known_at","When your module first learned a fact."],["License","The legal terms that say whether and how you may reuse code or data."],["Manifest","The file that declares what a module uses, offers and calls."],["MapLibre","Open-source software for drawing interactive maps."],["Module","One group's project, plugged into the shared whole."],["NTA","Neighborhood Tabulation Area: a city code for a neighborhood-sized zone."],["NYC DOT","The New York City Department of Transportation."],["NYC Open Data","The city's public website of datasets."],["NYC Planning","The city's Department of City Planning."],["Open source","Code published so others may read and reuse it under its license."],["Overwritten in place","New values replace old ones, so history is lost unless someone saved it."],["Place ID","A standard number or code for a building, lot, street, station or area."],["Provenance","The trail showing where a fact came from."],["Redaction","Blacking out or blurring private details."],["Repo (repository)","A project's code folder with its history."],["Shared foundation","The common parts and formats every module can rely on."],["Snapshot","A saved, dated copy of data as it was."],["Stars","Bookmarks on a code hosting site; a rough sign of attention, not quality."],["Station complex ID","The transit agency's ID for a group of connected subway stations."],["Street segment ID","A city ID for one stretch of street."],["Template","A project you may start from by copying and adapting it within its license."],["Terms of use","A source's rules for what you may do with it."],["Trust gate","Shared checks that redact private details and flag unsafe outside text."],["UNKNOWN","The reply a module gives when it cannot answer from its evidence."],["Untrusted text","Text from outside your control, which may contain wrong facts or hidden instructions for an agent."],["valid_from, valid_to","The period when a fact was true in the world."]
+].forEach(function(g){$("gloss").appendChild(el("div",{},el("dt",{},g[0]),el("dd",{},g[1])))});
+
+render();
+})();
+</script>
