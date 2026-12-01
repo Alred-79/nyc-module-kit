@@ -57,6 +57,18 @@ class GuardTest(unittest.TestCase):
         self.assertTrue(run(["specs/group-1.md"], proposed=spec("tree-card")))
         self.assertTrue(run(["specs/group-1.md"], proposed=None))
 
+    def test_cannot_take_an_existing_folder(self):
+        taken = watch.guard(GROUPS, {}, [], "student", True, "group-1", [("added", "specs/group-1.md")],
+                            {}, spec(), {"tree-help"})
+        self.assertTrue(taken)
+        own = watch.guard(GROUPS, {}, [], "student", True, "group-1", [("modified", "specs/group-1.md")],
+                          {"group-1": spec()}, spec(), {"tree-help"})
+        self.assertEqual(own, [])
+
+    def test_duplicate_names_on_main_block_code(self):
+        approved = {"group-1": spec(), "group-2": spec()}
+        self.assertTrue(run(["modules/tree-help/a.py"], approved=approved))
+
     def test_maintainer_passes(self):
         self.assertEqual(run(["foundation/facts.py"], author="boss", branch="fix"), [])
 

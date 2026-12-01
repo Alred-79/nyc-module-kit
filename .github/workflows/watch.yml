@@ -27,6 +27,15 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: .watch-state
+          key: watch-state-${{ github.run_id }}
+          restore-keys: watch-state-
       - run: python3 .github/bot/watch.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/cache/save@v4
+        with:
+          path: .watch-state
+          key: watch-state-${{ github.run_id }}-${{ github.run_attempt }}
