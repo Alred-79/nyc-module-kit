@@ -29,19 +29,28 @@ Start from [`modules/agent-starter`](modules/agent-starter/README.md).
 
 The shared code and checks need Python 3.10 or newer and no packages. Agent modules need Python 3.11 or newer and their own requirements.
 
-1. Read [RULES.md](RULES.md).
-2. Open a **Claim a module** issue so two groups don't build the same thing.
-3. Copy the starter folder and make a branch:
+Each group has **one branch**: `group-1`, `group-2`, `group-3` or `group-4`. Everything reaches `main` through a pull request that a maintainer approves.
+
+1. Accept your GitHub invitation and read [RULES.md](RULES.md).
+2. Switch to your group branch:
    ```bash
-   git checkout -b module/your-module-name
+   git clone https://github.com/Alred-79/nyc-module-kit.git
+   cd nyc-module-kit
+   git checkout group-1   # your number
+   ```
+3. **Send your spec first.** Follow [specs/README.md](specs/README.md). No code is accepted until it is merged.
+4. Copy a starter into your folder, named as in your spec:
+   ```bash
    cp -r modules/agent-starter modules/your-module-name   # or modules/_template for non-agent work
    ```
-4. Fill in `manifest.json`, then write your code and tests in that folder.
-5. Check it, then open a pull request:
+5. Fill in `manifest.json`, write your code and tests in that folder, then check it:
    ```bash
    python3 scripts/check_modules.py
    python3 scripts/test.py
    ```
+6. Push your branch and open a pull request into `main`.
+
+Progress for all groups is on the **Progress board** issue. Branch rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 See a working module first:
 
@@ -62,6 +71,7 @@ export SSL_CERT_FILE=~/macos-roots.pem
 
 | Folder | What it holds |
 |---|---|
+| [`specs/`](specs/README.md) | One approved spec per group. |
 | `modules/` | One folder per group. `_template` is the starter, `tree-card` the worked example. |
 | `foundation/` | Small shared code: dated snapshots, address to place ID, stamped facts, manifest check. |
 | `guide/` and `docs/` | The visual guide: ideas, template projects, planner, scorecard, glossary. Open `docs/index.html` in a browser. |

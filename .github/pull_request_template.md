@@ -1,4 +1,4 @@
-**Module and claim issue:**
+**Group and module (spec-only pull requests change just `specs/group-N.md`):**
 
 **What a person can now do:**
 

@@ -1,0 +1,32 @@
+name: watch
+on:
+  # pull_request_target runs the copy of this workflow and the bot that live on main.
+  # Never check out or run pull request code here.
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, closed, ready_for_review]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+concurrency:
+  group: watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 .github/bot/watch.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
