@@ -13,7 +13,16 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 USER_AGENT = "nyc-module-kit"
-SECRET_PARAM = re.compile(r"token|key|secret|password|signature|auth", re.IGNORECASE)
+# Only these query values are logged, and only in these shapes. Everything else is left
+# out, so a key under an unexpected name cannot reach the log. Never put keys in a URL path.
+SAFE_PARAMS = {
+    "bbl": r"\d{10}",
+    "bin": r"\d{7}",
+    "$limit": r"\d+",
+    "$offset": r"\d+",
+    "$order": r"[A-Za-z0-9_:, ]+",
+    "$select": r"[A-Za-z0-9_:, ()*]+",
+}
 
 
 def now():
@@ -50,14 +59,18 @@ def fetch(url, timeout=30):
 
 
 def redact(url):
-    """The URL as it is safe to log: no user name, and no secret query values."""
+    """The URL as it is safe to log: no user name, and only known-safe query values."""
     parts = urlsplit(url)
-    query = [
-        (name, "REDACTED" if SECRET_PARAM.search(name) else value)
-        for name, value in parse_qsl(parts.query, keep_blank_values=True)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    kept = [
+        (name, value) for name, value in pairs
+        if name in SAFE_PARAMS and re.fullmatch(SAFE_PARAMS[name], value)
     ]
+    query = urlencode(kept, safe="$,:()*")
+    if parts.query and (not pairs or len(kept) < len(pairs)):
+        query = "&".join(filter(None, [query, "redacted"]))
     host = parts.netloc.rsplit("@", 1)[-1]
-    return urlunsplit((parts.scheme, host, parts.path, urlencode(query, safe="$,:()'"), ""))
+    return urlunsplit((parts.scheme, host, parts.path, query, ""))
 
 
 def save(source_id, url, root="data/snapshots", fetcher=fetch):

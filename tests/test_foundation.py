@@ -36,6 +36,13 @@ class Snapshots(unittest.TestCase):
             self.assertNotIn(secret, log)
         self.assertIn("bbl=4022210001", log)
 
+    def test_only_known_safe_query_values_are_logged(self):
+        for query in ("sig=zzz9", "pwd=zzz9", "zzz9", "bbl=4022210001;api_key=zzz9",
+                      "$where=token%3Dzzz9", "$select=a%26k%3Dzzz9"):
+            self.assertNotIn("zzz9", snapshots.redact("https://example.org/d.json?" + query), query)
+        safe = "https://example.org/d.json?bbl=4022210001&$order=tree_id&$limit=500"
+        self.assertEqual(snapshots.redact(safe), safe)
+
     def test_plain_http_is_refused_first_and_after_redirects(self):
         with self.assertRaises(ValueError):
             snapshots.fetch("http://example.org/")
