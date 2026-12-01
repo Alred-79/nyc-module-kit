@@ -1,0 +1,5 @@
+deepagents==0.7.43
+langchain-google-genai==4.5.3
+e2b-code-interpreter==2.11.14
+# for AWS (S3 storage, deployment)
+boto3

@@ -12,16 +12,29 @@ It must pass all three:
 2. **A place.** Its information ties to an address, building, street or station using shared IDs.
 3. **A hand-off.** It is useful alone, and offers at least one thing another module can use.
 
+## The stack
+
+Every agent module uses these. Details and setup are in [STACK.md](STACK.md).
+
+| Part | Use |
+|---|---|
+| LangChain Deep Agents | The agent framework |
+| Gemini | The model |
+| E2B sandboxes | The only place model-written code runs |
+| AWS | Hosting and storage |
+
+Start from [`modules/agent-starter`](modules/agent-starter/README.md).
+
 ## Start working
 
-Needs Python 3.10 or newer. No packages to install.
+The shared code and checks need Python 3.10 or newer and no packages. Agent modules need Python 3.11 or newer and their own requirements.
 
 1. Read [RULES.md](RULES.md).
 2. Open a **Claim a module** issue so two groups don't build the same thing.
 3. Copy the starter folder and make a branch:
    ```bash
    git checkout -b module/your-module-name
-   cp -r modules/_template modules/your-module-name
+   cp -r modules/agent-starter modules/your-module-name   # or modules/_template for non-agent work
    ```
 4. Fill in `manifest.json`, then write your code and tests in that folder.
 5. Check it, then open a pull request:
