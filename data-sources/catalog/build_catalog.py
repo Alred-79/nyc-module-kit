@@ -23,6 +23,7 @@ ROW_TYPES = {"dataset", "filter"}
 COLUMNS = ["id", "name", "category", "agency", "type", "provenance",
            "data_updated", "page_url", "api_url"]
 USER_AGENT = "open-data-catalog-client/1.0"
+FORMULA_STARTS = ("=", "+", "-", "@", "＝", "＋", "－", "＠")
 
 
 def get_json(url):
@@ -38,9 +39,11 @@ def get_json(url):
 
 
 def clean(value):
-    text = " ".join(str(value or "").split())
-    # Stop spreadsheet programs from treating a cell as a formula.
-    return "'" + text if text[:1] in ("=", "+", "@") else text
+    """One line of printable text that a spreadsheet will not run as a formula."""
+    text = "".join(c if c.isprintable() else " " for c in str(value or ""))
+    text = " ".join(text.split())
+    # Spreadsheets can treat these first characters (and full-width forms) as a formula.
+    return "'" + text if text.startswith(FORMULA_STARTS) else text
 
 
 def to_row(domain, item):
@@ -53,17 +56,19 @@ def to_row(domain, item):
     api_url = ""
     if res.get("type") in ROW_TYPES:
         api_url = "https://%s/resource/%s.json" % (domain, uid)
-    return {
+    row = {
         "id": uid,
-        "name": clean(res.get("name")),
-        "category": clean(cls.get("domain_category")),
-        "agency": clean(agency or res.get("attribution")),
-        "type": res.get("type", ""),
-        "provenance": res.get("provenance") or "",
+        "name": res.get("name"),
+        "category": cls.get("domain_category"),
+        "agency": agency or res.get("attribution"),
+        "type": res.get("type"),
+        "provenance": res.get("provenance"),
         "data_updated": (res.get("data_updated_at") or "")[:10],
-        "page_url": item.get("permalink") or item.get("link") or "",
+        "page_url": item.get("permalink") or item.get("link"),
         "api_url": api_url,
     }
+    # Every field comes from the portal, so every field is cleaned.
+    return {key: clean(value) for key, value in row.items()}
 
 
 def fetch_portal(domain):
