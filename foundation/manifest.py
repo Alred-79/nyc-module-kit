@@ -4,7 +4,7 @@ Only the name and a short description are required. Add any other fields you fin
 """
 import re
 
-SPONSORS = ("deepagents", "gemini", "e2b", "aws")
+SPONSORS = ("deepagents", "e2b", "aws")
 KEBAB = r"[a-z0-9]+(-[a-z0-9]+)*"
 
 
@@ -27,7 +27,7 @@ def validate(manifest, folder=None):
         errors.append(f"'module' ({name}) must match the folder name ({folder})")
 
     sponsors = manifest.get("sponsors")
-    for tool in SPONSORS:
-        if not isinstance(sponsors, dict) or not _text(sponsors.get(tool)):
-            warnings.append(f"sponsors.{tool}: say what it does here")
+    used = [t for t in SPONSORS if isinstance(sponsors, dict) and _text(sponsors.get(t))]
+    if len(used) < 2:
+        warnings.append("sponsors: say how you use at least two of " + ", ".join(SPONSORS))
     return errors, warnings

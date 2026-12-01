@@ -3,7 +3,7 @@
 | Tool | Package | Key |
 |---|---|---|
 | LangChain Deep Agents | `deepagents` | |
-| Gemini | `langchain-google-genai` | `GOOGLE_API_KEY` |
+| Gemini (optional; the starter's model) | `langchain-google-genai` | `GOOGLE_API_KEY` |
 | E2B | `e2b-code-interpreter` | `E2B_API_KEY` |
 | AWS | `boto3` | Your AWS credentials |
 

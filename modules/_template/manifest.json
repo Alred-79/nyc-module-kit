@@ -1,5 +1,5 @@
 {
   "module": "your-module-name",
   "does": "What it does for a person",
-  "sponsors": {"deepagents": "", "gemini": "", "e2b": "", "aws": ""}
+  "sponsors": {"deepagents": "", "e2b": "", "aws": ""}
 }

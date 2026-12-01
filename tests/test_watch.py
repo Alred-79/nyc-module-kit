@@ -30,13 +30,13 @@ class GuardTest(unittest.TestCase):
         blank = watch.parse_spec((ROOT / "specs" / "TEMPLATE.md").read_text())
         self.assertTrue(run(["specs/group-1.md"], proposed=blank))
 
-    def test_every_sponsor_tool_needs_a_use(self):
-        for line in ("- AWS:", "- **AWS**:", ""):
+    def test_two_sponsor_tools_are_enough(self):
+        for text, passes in (("- E2B: sandbox\n- AWS: hosting", True), ("- AWS: hosting", False),
+                             ("- E2B:\n- AWS: hosting", False), ("- Gemini: model\n- AWS: hosting", False)):
             partial = spec()
-            partial["sections"]["sponsor tools"] = partial["sections"]["sponsor tools"].replace("- AWS: hosting", line)
+            partial["sections"]["sponsor tools"] = text
             errors = run(["specs/group-1.md"], proposed=partial)
-            self.assertEqual(len(errors), 1, line)
-            self.assertIn("AWS", errors[0])
+            self.assertEqual(not errors, passes, text)
         filled = (ROOT / "specs" / "TEMPLATE.md").read_text().replace(":\n", ": used\n")
         found = run(["specs/group-1.md"], proposed=watch.parse_spec(filled))
         self.assertFalse([e for e in found if "Sponsor tools" in e])

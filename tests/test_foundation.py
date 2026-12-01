@@ -90,7 +90,7 @@ class Manifest(unittest.TestCase):
     def test_everything_else_is_optional(self):
         errors, warnings = manifest.validate({"module": "x-app", "does": "d"}, "x-app")
         self.assertEqual(errors, [])
-        self.assertEqual(len(warnings), 4)
+        self.assertEqual(len(warnings), 1)
 
 
 if __name__ == "__main__":

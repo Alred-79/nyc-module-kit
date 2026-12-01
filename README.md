@@ -2,11 +2,11 @@
 
 **Open-source AI agent projects for New York City.**
 
-Build what you like. Each team works on its own branch, and changes reach `main` through a reviewed pull request.
+Build what you like. Each team works on its own branch, and team changes reach `main` through a reviewed pull request.
 
 ## Rules
 
-1. **Use the sponsor tools:** [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview), [Gemini](https://ai.google.dev/gemini-api/docs), [E2B](https://e2b.dev/docs) and [AWS](https://docs.aws.amazon.com).
+1. **Use at least two sponsor tools:** [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview), [E2B](https://e2b.dev/docs) and [AWS](https://docs.aws.amazon.com).
 2. **Ask first** before using someone's personal data or acting on their behalf.
 3. **Use only data you are allowed to use.**
 4. **Never commit keys or personal data.**
@@ -45,7 +45,7 @@ Checks on GitHub install no packages and have no API keys, so tests need to run 
 | Force push or delete | No | No |
 | To merge | Maintainer approval, passing checks, up to date, comments resolved | |
 
-- New commits need a new approval. Admins can override these rules only through a pull request.
+- These `main` rules apply to teams, and new commits need a new approval. Maintainers can update `main` directly.
 - Collaborators cannot create other branches.
 - A bot **blocks** pull requests that lack an approved spec or change files outside the team's folder.
 - It also **reports** merge conflicts and overlapping ideas, and tracks each team on the **Progress board** issue.

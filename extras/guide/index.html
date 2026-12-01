@@ -109,11 +109,11 @@ footer{padding-block:48px 32px}
 <p class="purpose-line">Build AI agents that help people in New York City.</p>
 <ol class="tests">
 <li><b>Your idea.</b> The topic, design and features are your choice.</li>
-<li><b>The sponsor stack.</b> LangChain Deep Agents, Gemini, E2B and AWS, each with a clear job.</li>
+<li><b>Sponsor tools.</b> At least two of LangChain Deep Agents, E2B and AWS.</li>
 <li><b>Basic care.</b> Consent for personal data, a person in control, and fair use of data.</li>
 </ol>
 </div>
-<p class="lead">This is a guide for student groups who each build their own open-source project (code that anyone may read and reuse under its license) about New York City. Each group builds whatever it wants with the sponsor stack. An optional shared foundation of place IDs, dated copies of data, source labels and one way of connecting helps projects reuse each other's work.</p>
+<p class="lead">This is a guide for student groups who each build their own open-source project (code that anyone may read and reuse under its license) about New York City. Each group builds whatever it wants with at least two sponsor tools. An optional shared foundation of place IDs, dated copies of data, source labels and one way of connecting helps projects reuse each other's work.</p>
 <p class="muted">A <b>module</b> is one group's project. <span class="tag rule">Rule</span> marks something every module follows. <span class="tag prop">Proposed rule</span> marks a suggestion from the authors of this guide that groups can discuss and change. The repository holds a small starting version of the foundation (dated snapshots, address lookup, fact stamps and a manifest check); the rest is a design to build together. Select any part below.</p>
 <div class="diagram" aria-label="Diagram of group modules plugged into a shared foundation">
 <div class="row mods" id="d-mods"></div>
@@ -131,7 +131,7 @@ footer{padding-block:48px 32px}
 <h3>Yours to choose</h3>
 <ul>
 <li>Any topic: housing, transit, streets, safety, climate, daily life, maps, data plumbing, AI agents (software where an AI model picks and runs steps toward a goal), or something else.</li>
-<li>Any size and look, plus any other tools alongside the sponsor stack.</li>
+<li>Any size and look, plus any other tools alongside the sponsor tools.</li>
 <li>Start from scratch, start from a template, or borrow an idea.</li>
 <li>Many features are welcome when they serve one coherent whole. Split large work so each part is useful alone.</li>
 <li>A 3D map is welcome, as one way to view what modules know.</li>
@@ -191,7 +191,7 @@ footer{padding-block:48px 32px}
     "changes": "fixed 2015 survey",
     "snapshots": "dated copy with sha256 hash"
   }],
-  "sponsors": {"deepagents": "...", "gemini": "...",
+  "sponsors": {"deepagents": "...", 
     "e2b": "...", "aws": "..."},
   "place_keys": ["bin", "bbl"],
   "fact_fields": ["kind", "place", "value", "source",
@@ -309,7 +309,7 @@ function tag(kind){return el("span",{"class":"tag "+(kind==="p"?"prop":"rule")},
 
 /* 1. diagram */
 var parts=[
-["mods","Your module","Anything your group builds that does or makes something for a person.","A useful result for a person, and anything it chooses to share.","The sponsor stack, a manifest and permitted sources.","r"],
+["mods","Your module","Anything your group builds that does or makes something for a person.","A useful result for a person, and anything it chooses to share.","Sponsor tools, a manifest and permitted sources.","r"],
 ["mods","Another group's module","A separate project with its own owners, tools and release pace.","Its own functions and stamped facts.","It reaches you only through your functions, and you reach it only through its.","p"],
 ["mods","A map view","One way to see what modules know, in 2D or 3D, with an optional time slider.","A visual place to explore and compare dates.","Place IDs, dated facts, MapLibre and open building footprints. Modules must not depend on it.","p"],
 ["mods","More modules","Room for as many groups as join.","Coverage and new uses.","The same manifest. The foundation never depends on any one group.","p"],
@@ -336,7 +336,7 @@ parts.forEach(function(p,i){
 });
 
 /* 2. rules */
-[["r","Use the sponsor tools: LangChain Deep Agents, Gemini, E2B and AWS."],
+[["r","Use at least two sponsor tools: LangChain Deep Agents, E2B and AWS."],
 ["r","Ask first before using someone's personal data or acting on their behalf."],
 ["r","Use only data you are allowed to use."],
 ["r","Never commit keys or personal data."]
@@ -379,7 +379,7 @@ function render(){
 /* 5. planner */
 var form=$("form"),KEY="nyc-module-kit-draft";
 var keyNames=["BIN","BBL","Street segment ID","Station complex ID","Neighborhood code (NTA)","Other ID (named in sources)"];
-var promises=[["stack","I use Deep Agents, Gemini, E2B and AWS."],["consent","I ask first before using personal data or acting for someone."],["terms","I am allowed to use my data sources."],["clean","No keys or personal data are committed."]];
+var promises=[["stack","I use at least two of Deep Agents, E2B and AWS."],["consent","I ask first before using personal data or acting for someone."],["terms","I am allowed to use my data sources."],["clean","No keys or personal data are committed."]];
 function box(parent,name,value,label){var id="c-"+parent+"-"+$(parent).querySelectorAll("input").length;$(parent).appendChild(el("label",{"class":"check","for":id},el("input",{type:"checkbox",id:id,name:name,value:value}),label))}
 keyNames.forEach(function(k){box("keys","key",k,k)});
 promises.forEach(function(p){box("promises",p[0],"yes",p[1])});
