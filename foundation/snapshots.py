@@ -5,39 +5,59 @@ Many NYC datasets are overwritten in place. Save what you fetched so it can be r
 import hashlib
 import json
 import re
-import shutil
 import ssl
-import subprocess
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 USER_AGENT = "nyc-module-kit"
+SECRET_PARAM = re.compile(r"token|key|secret|password|signature|auth", re.IGNORECASE)
 
 
 def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _require_https(url):
+    if urlsplit(url).scheme != "https":
+        raise ValueError("only https sources are fetched, including after redirects")
+
+
+class _HttpsRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _require_https(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = urllib.request.build_opener(_HttpsRedirects)
+
+
 def fetch(url, timeout=30):
-    if not url.startswith("https://"):
-        raise ValueError("only https sources are fetched")
+    _require_https(url)
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with OPENER.open(request, timeout=timeout) as response:
             return response.read()
     except urllib.error.URLError as problem:
-        if not isinstance(problem.reason, ssl.SSLCertVerificationError) or not shutil.which("curl"):
-            raise
-    # Some Python installs lack a root certificate that city sites use.
-    # curl checks against the system's certificate store; verification stays on.
-    command = [
-        "curl", "--fail", "--silent", "--show-error", "--location",
-        "--proto", "=https", "--proto-redir", "=https",
-        "--max-time", str(timeout), "--user-agent", USER_AGENT, url,
+        if isinstance(problem.reason, ssl.SSLCertVerificationError):
+            raise RuntimeError(
+                "Python could not verify this site's certificate. "
+                "See 'Certificate errors' in README.md."
+            ) from problem
+        raise
+
+
+def redact(url):
+    """The URL as it is safe to log: no user name, and no secret query values."""
+    parts = urlsplit(url)
+    query = [
+        (name, "REDACTED" if SECRET_PARAM.search(name) else value)
+        for name, value in parse_qsl(parts.query, keep_blank_values=True)
     ]
-    return subprocess.run(command, check=True, capture_output=True).stdout
+    host = parts.netloc.rsplit("@", 1)[-1]
+    return urlunsplit((parts.scheme, host, parts.path, urlencode(query, safe="$,:()'"), ""))
 
 
 def save(source_id, url, root="data/snapshots", fetcher=fetch):
@@ -66,7 +86,7 @@ def save(source_id, url, root="data/snapshots", fetcher=fetch):
                 break
     record = {
         "source": source_id,
-        "url": url,
+        "url": redact(url),
         "fetched_at": fetched_at,
         "first_seen": first_seen,
         "raw_hash": digest,

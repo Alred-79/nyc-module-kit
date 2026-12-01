@@ -36,6 +36,15 @@ See a working module first:
 python3 modules/tree-card/card.py "108-05 70 Avenue, Queens"
 ```
 
+## Certificate errors
+
+Some Python installs lack a root certificate that city sites use, so a download fails with a certificate error. Certificate checking stays on; point Python at a certificate list that includes it. On macOS:
+
+```bash
+security find-certificate -a -p /System/Library/Keychains/SystemRootCertificates.keychain > ~/macos-roots.pem
+export SSL_CERT_FILE=~/macos-roots.pem
+```
+
 ## What's here
 
 | Folder | What it holds |

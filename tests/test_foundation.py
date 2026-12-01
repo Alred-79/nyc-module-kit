@@ -27,6 +27,22 @@ class Snapshots(unittest.TestCase):
         self.assertEqual(len(log), 2)
         self.assertEqual(second["first_seen"], first["fetched_at"])
 
+    def test_secrets_are_not_logged(self):
+        url = "https://user:pw@example.org/d.json?$$app_token=abc123&api_key=def456&bbl=4022210001"
+        with tempfile.TemporaryDirectory() as root:
+            snapshots.save("demo", url, root=root, fetcher=lambda u: b"[]")
+            log = (Path(root) / "demo" / "index.jsonl").read_text()
+        for secret in ("abc123", "def456", "pw@"):
+            self.assertNotIn(secret, log)
+        self.assertIn("bbl=4022210001", log)
+
+    def test_plain_http_is_refused_first_and_after_redirects(self):
+        with self.assertRaises(ValueError):
+            snapshots.fetch("http://example.org/")
+        handler = snapshots._HttpsRedirects()
+        with self.assertRaises(ValueError):
+            handler.redirect_request(None, None, 302, "", {}, "http://example.org/")
+
     def test_unsafe_source_id_is_refused(self):
         with self.assertRaises(ValueError):
             snapshots.save("../x", "u", fetcher=lambda u: b"")
