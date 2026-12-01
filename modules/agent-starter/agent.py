@@ -39,9 +39,17 @@ def trees_at(bbl: str) -> dict:
     return facts.reply(len(evidence) or None, "From the 2015 survey", evidence, snapshot["fetched_at"])
 
 
+REVIEW_LIMIT = 4000
+
+
+def rendered(code):
+    """Every line of the code, with hidden and control characters made visible."""
+    return "\n".join(repr(line) for line in code.split("\n"))
+
+
 def approved(code):
     """Show model-written code to the person. Anything but "y" means no."""
-    print("\nThe agent wants to run this code in a sandbox:\n" + repr(code)[:4000])
+    print("\nThe agent wants to run this code in a sandbox:\n" + rendered(code))
     try:
         return input("Run it? [y/N] ").strip().lower() == "y"
     except EOFError:
@@ -50,8 +58,9 @@ def approved(code):
 
 def run_python(code: str) -> str:
     """Run Python in a fresh E2B sandbox with no internet, after the person approves it."""
-    if len(code) > 3000:
-        return "not run: keep code under 3000 characters"
+    # Never truncate the review: what cannot be shown in full is not run.
+    if len(rendered(code)) > REVIEW_LIMIT:
+        return "not run: the code is too long to review; send something shorter"
     if not approved(code):
         return "not run: the person did not approve this code"
     from e2b_code_interpreter import Sandbox
