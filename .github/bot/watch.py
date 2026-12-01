@@ -120,6 +120,16 @@ def words(spec):
     return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in COMMON}
 
 
+def sources(spec):
+    """Dataset IDs and hosts named anywhere in a spec, apart from the sponsor tool lines."""
+    listed = spec["sections"].get("data sources", "").lower()
+    other = " ".join(body for heading, body in spec["sections"].items()
+                     if heading not in ("data sources", "sponsor tools")).lower()
+    # Outside the data section, require a digit so words like "real-time" are not read as IDs.
+    ids = set(DATASET.findall(listed)) | {i for i in DATASET.findall(other) if re.search(r"[0-9]", i)}
+    return ids, set(HOST.findall(listed + " " + other)) - COMMON_HOSTS
+
+
 def overlaps(specs):
     """specs: {label: parsed spec}. Returns plain sentences about likely overlap."""
     found = []
@@ -135,9 +145,8 @@ def overlaps(specs):
                 shared = ", ".join(sorted(first & second)[:6])
                 found.append("%s and %s may overlap in concept (%d%% shared words: %s)."
                              % (a, b, round(score * 100), shared))
-        texts = [s["sections"].get("data sources", "").lower() for s in (one, two)]
-        data = set(DATASET.findall(texts[0])) & set(DATASET.findall(texts[1]))
-        hosts = (set(HOST.findall(texts[0])) & set(HOST.findall(texts[1]))) - COMMON_HOSTS
+        (ids_one, hosts_one), (ids_two, hosts_two) = sources(one), sources(two)
+        data, hosts = ids_one & ids_two, hosts_one & hosts_two
         if data or hosts:
             found.append("%s and %s share data sources: %s." % (a, b, ", ".join(sorted(data | hosts)[:6])))
     return found

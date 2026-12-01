@@ -94,6 +94,14 @@ class OverlapTest(unittest.TestCase):
                      "https://example.net/b wxyz-9876")
         self.assertEqual(watch.overlaps({"group-1 (approved)": spec("a-one"), "group-2 (approved)": other}), [])
 
+    def test_sources_named_in_the_description_are_found(self):
+        one = spec("a-one", "vendors pick a corner using abcd-1234 in real-time", "")
+        two = spec("b-two", "cyclists plan routes in real-time from abcd-1234", "")
+        found = watch.overlaps({"group-1 (approved)": one, "group-2 (approved)": two})
+        self.assertEqual(len(found), 1)
+        self.assertIn("abcd-1234", found[0])
+        self.assertNotIn("real-time", found[0].split("data sources:")[1])
+
     def test_comment_text_cannot_mention(self):
         self.assertNotIn("@", watch.safe("modules/@someone/x"))
 
