@@ -18,6 +18,12 @@ python3 modules/agent-starter/agent.py "How many red maples are at BBL 402221000
 
 Set `GEMINI_MODEL` to use a different model. Never commit keys.
 
+## Safety
+
+- Your question and the tool results are sent to Gemini.
+- Code the model writes is shown to you and runs only if you type `y`, in an E2B sandbox with internet off and none of your keys.
+- Text from data sources could try to steer the model, so read the code before approving it.
+
 ## Limits
 
 The tree data is a 2015 survey, and its terms have not been checked. This example does not deploy anything to AWS.

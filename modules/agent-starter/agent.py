@@ -39,8 +39,21 @@ def trees_at(bbl: str) -> dict:
     return facts.reply(len(evidence) or None, "From the 2015 survey", evidence, snapshot["fetched_at"])
 
 
+def approved(code):
+    """Show model-written code to the person. Anything but "y" means no."""
+    print("\nThe agent wants to run this code in a sandbox:\n" + repr(code)[:4000])
+    try:
+        return input("Run it? [y/N] ").strip().lower() == "y"
+    except EOFError:
+        return False
+
+
 def run_python(code: str) -> str:
-    """Run Python in a fresh, isolated E2B sandbox with no internet. Returns what it printed."""
+    """Run Python in a fresh E2B sandbox with no internet, after the person approves it."""
+    if len(code) > 3000:
+        return "not run: keep code under 3000 characters"
+    if not approved(code):
+        return "not run: the person did not approve this code"
     from e2b_code_interpreter import Sandbox
 
     sandbox = Sandbox.create(timeout=60, allow_internet_access=False)

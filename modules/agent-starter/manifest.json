@@ -43,7 +43,18 @@
       ]
     }
   ],
-  "calls": [],
+  "calls": [
+    {
+      "module": "external: Gemini API",
+      "function": "generate (receives the question and tool results)",
+      "if_missing": "the agent does not run; trees_at still works"
+    },
+    {
+      "module": "external: E2B sandbox",
+      "function": "run_code (model-written code, only after the person approves, internet off)",
+      "if_missing": "no code is run"
+    }
+  ],
   "safety": {
     "personal_data": "none",
     "acts_without_approval": false,
