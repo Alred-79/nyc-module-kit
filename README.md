@@ -52,6 +52,8 @@ export SSL_CERT_FILE=~/macos-roots.pem
 | `modules/` | One folder per group. `_template` is the starter, `tree-card` the worked example. |
 | `foundation/` | Small shared code: dated snapshots, address to place ID, stamped facts, manifest check. |
 | `guide/` and `docs/` | The visual guide: ideas, template projects, planner, scorecard, glossary. Open `docs/index.html` in a browser. |
+| [`data-sources/`](data-sources/README.md) | Free data and APIs: a hand-picked list with live checks, the full city and state catalogs, and what to avoid. |
+| [`examples/`](examples/README.md) | Niche project ideas that other people have built, to spark your own. |
 | `scripts/`, `tests/` | Checks run on every pull request. |
 
 The foundation is a starting version. Change it through a pull request that other groups can discuss.
