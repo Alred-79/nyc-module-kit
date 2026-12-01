@@ -29,14 +29,32 @@ COLUMNS = ["id", "name", "category", "agency", "type", "provenance",
            "data_updated", "page_url", "api_url", "description"]
 USER_AGENT = "open-data-catalog-client/1.0"
 ID_SHAPE = re.compile(r"[a-z0-9]{4}-[a-z0-9]{4}")
+# The only places the catalog scripts may fetch from, including after redirects.
+ALLOWED_HOSTS = {"api.us.socrata.com", "data.gis.ny.gov", "www.arcgis.com"}
 FORMULA_STARTS = ("=", "+", "-", "@", "＝", "＋", "－", "＠")
 
 
+def check_url(url):
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.netloc not in ALLOWED_HOSTS:
+        raise ValueError("catalog requests go only to the listed https hosts")
+
+
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = urllib.request.build_opener(_CheckedRedirects)
+
+
 def get_json(url):
+    check_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with OPENER.open(req, timeout=60) as resp:
                 return json.load(resp)
         except Exception:
             if attempt == 3:

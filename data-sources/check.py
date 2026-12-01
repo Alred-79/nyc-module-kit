@@ -16,10 +16,13 @@ import urllib.request
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE / "catalog"))
 
+from build_catalog import PORTALS  # noqa: E402
 from foundation import snapshots  # noqa: E402
 
 
@@ -56,13 +59,23 @@ def table(sources):
 
 
 def descriptions():
-    """Dataset descriptions and update dates from the catalog files, by dataset ID."""
+    """Catalog rows by (portal domain, dataset ID). IDs are only unique within a portal."""
     found = {}
-    for path in sorted((HERE / "catalog").glob("*.csv")):
+    for domain, filename in PORTALS:
+        path = HERE / "catalog" / filename
+        if not path.exists():
+            continue
         with path.open(newline="", encoding="utf-8") as handle:
             for row in csv.DictReader(handle):
-                found.setdefault(row["id"], row)
+                found[domain, row["id"]] = row
     return found
+
+
+def dataset_row(datasets, url):
+    """The catalog row for an example request, only if both portal and ID match."""
+    parts = urlsplit(url)
+    match = re.fullmatch(r"/resource/([a-z0-9]{4}-[a-z0-9]{4})\.json", parts.path)
+    return datasets.get((parts.netloc, match.group(1))) if match else None
 
 
 def link(url):
@@ -95,8 +108,7 @@ def master(sources, tools):
         lines += ["", f"## {category}"]
         for s in sorted((x for x in sources if x["category"] == category), key=lambda x: x["name"].lower()):
             lines += ["", f"### {plain(s['name'])}", ""]
-            match = re.search(r"/resource/([a-z0-9]{4}-[a-z0-9]{4})\.json", s["example"])
-            row = datasets.get(match.group(1)) if match else None
+            row = dataset_row(datasets, s["example"])
             lines.append(f"- **Gives:** {plain(s['gives'])}")
             if row and row.get("description"):
                 lines.append(f"- **About:** {plain(row['description'])}")

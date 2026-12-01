@@ -48,8 +48,8 @@ def state_layers():
                        p.get("url"))
             if made:
                 rows[made["id"]] = made
-        url = next((l["href"] for l in data.get("links", [])
-                    if l.get("rel") == "next" and l.get("href", "").startswith("https://data.gis.ny.gov/")), None)
+        # get_json refuses any next link that leaves the allowed https hosts.
+        url = next((l.get("href") for l in data.get("links", []) if l.get("rel") == "next"), None)
         time.sleep(0.6)
     return list(rows.values())
 

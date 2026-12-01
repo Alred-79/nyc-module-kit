@@ -1,5 +1,6 @@
 import csv
 import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
@@ -38,6 +39,22 @@ class Catalog(unittest.TestCase):
             if not path.name.startswith("gis_"):  # map layers use a different ID format
                 self.assertTrue(all(build_catalog.ID_SHAPE.fullmatch(i) for i in ids), path.name)
             self.assertEqual(len(ids), len(set(ids)), path.name)
+
+    def test_requests_stay_on_listed_https_hosts(self):
+        for url in ("http://api.us.socrata.com/x", "https://example.org/x", "file:///etc/passwd",
+                    "https://data.gis.ny.gov.example.org/x", "https://data.gis.ny.gov@example.org/x"):
+            with self.assertRaises(ValueError, msg=url):
+                build_catalog.get_json(url)
+            with self.assertRaises(ValueError, msg=url):
+                build_catalog._CheckedRedirects().redirect_request(None, None, 302, "", {}, url)
+        build_catalog.check_url("https://data.gis.ny.gov/api/search")
+
+    def test_descriptions_need_the_same_portal_and_id(self):
+        sys.path.insert(0, str(CATALOG.parent))
+        import check
+        rows = {("data.ny.gov", "abcd-1234"): {"id": "abcd-1234"}}
+        self.assertIsNotNone(check.dataset_row(rows, "https://data.ny.gov/resource/abcd-1234.json?$limit=1"))
+        self.assertIsNone(check.dataset_row(rows, "https://data.cdc.gov/resource/abcd-1234.json?$limit=1"))
 
     def test_committed_files_are_safe(self):
         for path in CATALOG.glob("*.csv"):
