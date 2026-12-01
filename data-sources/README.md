@@ -51,4 +51,4 @@ python3 data-sources/catalog/build_gis.py
 python3 data-sources/check.py
 ```
 
-If a check fails with a certificate error, see "Certificate errors" in the [main README](../README.md).
+If a check fails with a certificate error, see "Certificate errors" in the [setup notes](../STACK.md).

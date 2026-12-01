@@ -1,6 +1,6 @@
 # agent-starter
 
-The required stack in one small agent. Copy it to start your own module.
+A small agent using Deep Agents, Gemini and E2B. Copy it to start your own module.
 
 - **Person:** a resident asking about street trees at their lot.
 - **Place:** tax lot (BBL).

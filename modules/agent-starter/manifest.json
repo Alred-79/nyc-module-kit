@@ -4,6 +4,7 @@
   "does": "Answers a question about street trees at a tax lot",
   "for": "A resident asking about their lot",
   "works_alone": "Fetches the data and answers by itself",
+  "sponsors": {"deepagents": "runs the agent", "gemini": "answers the question", "e2b": "runs approved model-written code"},
   "sources": [
     {
       "id": "tree-census-2015",
@@ -57,7 +58,6 @@
   ],
   "safety": {
     "personal_data": "none",
-    "acts_without_approval": false,
-    "public_push_alerts": false
+    "acts_without_approval": false
   }
 }

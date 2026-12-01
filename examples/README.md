@@ -7,7 +7,7 @@
 - Hackathon entries are described from the teams' own project pages. Their claims were not tested, and many of these projects may be unfinished or no longer running.
 - Code without a license is not reusable. Read it for ideas, but do not copy it. Where a license is listed, check its terms in the repository before building on it.
 - Awards and event names are as stated on the project pages.
-- These projects were not screened against our [rules](../RULES.md). Some handle personal details or similar things the rules forbid, so check before borrowing an idea.
+- These projects were not screened against our [rules](../README.md#rules). Some use personal details without asking, so check before borrowing an idea.
 - The same list with more fields (audience, data used, why it is interesting, last commit) is in [projects.json](projects.json).
 
 ## Top 10 to look at first

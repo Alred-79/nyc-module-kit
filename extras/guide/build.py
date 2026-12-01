@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build docs/index.html from guide.template.html and projects.json."""
+"""Build index.html from guide.template.html and projects.json."""
 import json
 import sys
 from pathlib import Path
@@ -21,8 +21,7 @@ def main():
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
         "<style>body{margin:0}</style>\n" + head + "</head>\n<body>\n<nav" + body + "</body>\n</html>\n"
     )
-    out = HERE.parent / "docs" / "index.html"
-    out.parent.mkdir(exist_ok=True)
+    out = HERE / "index.html"
     out.write_text(page, encoding="utf-8")
     print(f"wrote {out.name} with {len(projects)} projects")
 

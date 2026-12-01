@@ -82,11 +82,15 @@ class Manifest(unittest.TestCase):
     def test_example_passes(self):
         self.assertEqual(manifest.validate(EXAMPLE, "tree-card")[0], [])
 
-    def test_unsafe_or_incomplete_manifest_fails(self):
-        bad = dict(EXAMPLE, safety=dict(EXAMPLE["safety"], public_push_alerts=True), sources=[])
-        errors = manifest.validate(bad, "tree-card")[0]
-        self.assertTrue(any("push" in e for e in errors))
-        self.assertTrue(any("sources" in e for e in errors))
+    def test_name_and_description_are_required(self):
+        errors = manifest.validate({"module": "Other Name"}, "x-app")[0]
+        for word in ("does", "kebab", "folder"):
+            self.assertTrue(any(word in e for e in errors), word)
+
+    def test_everything_else_is_optional(self):
+        errors, warnings = manifest.validate({"module": "x-app", "does": "d"}, "x-app")
+        self.assertEqual(errors, [])
+        self.assertEqual(len(warnings), 1)
 
 
 if __name__ == "__main__":

@@ -1,86 +1,72 @@
 # NYC Module Kit
 
-**Build anything that helps someone in New York get something done about a place.**
+**Open-source AI agent projects for New York City.**
 
-Each group builds its own module. Shared place IDs, dated data and one connection format let the modules add up to one open-source project.
+Build what you like. Each team works on its own branch, and team changes reach `main` through a reviewed pull request.
 
-## Is your idea in?
+## Rules
 
-It must pass all three:
+1. **Use at least two sponsor tools:** [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview), [E2B](https://e2b.dev/docs) and [AWS](https://docs.aws.amazon.com).
+2. **Ask first** before using someone's personal data or acting on their behalf.
+3. **Use only data you are allowed to use.**
+4. **Never commit keys or personal data.**
 
-1. **A person.** You can name who it is for and what they finish with it.
-2. **A place.** Its information ties to an address, building, street or station using shared IDs.
-3. **A hand-off.** It is useful alone, and offers at least one thing another module can use.
+Everything else is your call.
 
-## The stack
+## Get started
 
-Every agent module uses these. Details and setup are in [STACK.md](STACK.md).
+Each team has one [branch](../../branches). Replace `your-team-branch` below with yours. Branch names are working names and may change.
 
-| Part | Use |
-|---|---|
-| LangChain Deep Agents | The agent framework |
-| Gemini | The model |
-| E2B sandboxes | The only place model-written code runs |
-| AWS | Hosting and storage |
+```bash
+git clone https://github.com/Alred-79/nyc-module-kit.git
+cd nyc-module-kit
+git checkout your-team-branch
+cp specs/TEMPLATE.md specs/your-team-branch.md     # fill this in
+git add specs/your-team-branch.md
+git commit -m "Add our team spec"
+git push
+```
 
-Start from [`modules/agent-starter`](modules/agent-starter/README.md).
-
-## Start working
-
-The shared code and checks need Python 3.10 or newer and no packages. Agent modules need Python 3.11 or newer and their own requirements.
-
-Each group has **one branch**: `group-1`, `group-2`, `group-3` or `group-4`. Everything reaches `main` through a pull request that a maintainer approves.
-
-1. Accept your GitHub invitation and read [RULES.md](RULES.md).
-2. Switch to your group branch:
-   ```bash
-   git clone https://github.com/Alred-79/nyc-module-kit.git
-   cd nyc-module-kit
-   git checkout group-1   # your number
-   ```
-3. **Send your spec first.** Follow [specs/README.md](specs/README.md). No code is accepted until it is merged.
-4. Copy a starter into your folder, named as in your spec:
-   ```bash
-   cp -r modules/agent-starter modules/your-module-name   # or modules/_template for non-agent work
-   ```
-5. Fill in `manifest.json`, write your code and tests in that folder, then check it:
+1. **Send your spec.** Open a pull request into `main` with only that file. Merged means approved. That file is the official version of your idea: to change the idea, change it with another pull request.
+2. **Build.** Run `git fetch && git merge origin/main`, then work in `modules/your-module-name/`, using the name from your spec. Add a `README.md`. To start from existing code, copy [`modules/agent-starter`](modules/agent-starter/README.md) and rename `module` in its `manifest.json`.
+3. **Ship.** Run the checks, push, and open a pull request.
    ```bash
    python3 scripts/check_modules.py
    python3 scripts/test.py
    ```
-6. Push your branch and open a pull request into `main`.
 
-Progress for all groups is on the **Progress board** issue. Branch rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Checks on GitHub install no packages and have no API keys, so tests need to run without them.
 
-See a working module first:
+## Protection and bots
 
-```bash
-python3 modules/tree-card/card.py "108-05 70 Avenue, Queens"
-```
+| | `main` | Your team branch |
+|---|---|---|
+| Push directly | No | Yes |
+| Force push or delete | No | No |
+| To merge | Maintainer approval, passing checks, up to date, comments resolved | |
 
-## Certificate errors
+- These `main` rules apply to teams, and new commits need a new approval. Maintainers can update `main` directly.
+- Collaborators cannot create other branches.
+- A bot **blocks** pull requests that lack an approved spec or change files outside the team's folder.
+- It also **reports** merge conflicts and overlapping ideas, and tracks each team on the **Progress board** issue.
+- Anyone with write access can push to any team branch, so stick to yours.
 
-Some Python installs lack a root certificate that city sites use, so a download fails with a certificate error. Certificate checking stays on; point Python at a certificate list that includes it. On macOS:
+## Presenting
 
-```bash
-security find-certificate -a -p /System/Library/Keychains/SystemRootCertificates.keychain > ~/macos-roots.pem
-export SSL_CERT_FILE=~/macos-roots.pem
-```
+See [how to present your project](PRESENTING.md) and the [Git expectations](CONTRIBUTING.md#git-expectations).
 
-## What's here
+## Helpful extras
 
-| Folder | What it holds |
+All optional.
+
+| | |
 |---|---|
-| [`specs/`](specs/README.md) | One approved spec per group. |
-| `modules/` | One folder per group. `_template` is the starter, `tree-card` the worked example. |
-| `foundation/` | Small shared code: dated snapshots, address to place ID, stamped facts, manifest check. |
-| `guide/` and `docs/` | The visual guide: ideas, template projects, planner, scorecard, glossary. Open `docs/index.html` in a browser. |
-| [`data-sources/`](data-sources/README.md) | Free data and APIs: a hand-picked list with live checks, the full city and state catalogs, and what to avoid. |
-| [`examples/`](examples/README.md) | Niche project ideas that other people have built, to spark your own. |
-| `scripts/`, `tests/` | Checks run on every pull request. |
-
-The foundation is a starting version. Change it through a pull request that other groups can discuss.
+| [Setup notes](STACK.md) | Sponsor tool keys, habits and common errors |
+| [Data sources](data-sources/README.md) | Free data and APIs |
+| [Examples](examples/README.md) | Projects other people have built |
+| `foundation/` | Shared code for NYC addresses and dated data |
+| [`extras/`](extras/) | A visual guide |
 
 ## License
 
-MIT for this repository. See [CONTRIBUTING.md](CONTRIBUTING.md) before reusing code from another project.
+[MIT](LICENSE). Check [reuse notes](CONTRIBUTING.md) before copying code from elsewhere.

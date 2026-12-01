@@ -1,10 +1,9 @@
 # Specs
 
-One file per group. **A group cannot add code until its spec is merged into `main`.**
+One short file per team. Send it before your code.
 
-1. On your group branch, copy `TEMPLATE.md` to `specs/group-N.md` (your number) and fill it in.
-2. Open a pull request into `main` that changes **only that file**.
-3. A maintainer reviews it. Merged means approved.
-4. After that, your code pull requests may change only `modules/<your Module name>/`.
+1. On your team branch, copy `TEMPLATE.md` to `specs/your-team-branch.md` (named exactly like your branch) and fill it in.
+2. Open a pull request into `main` that changes **only that file**. Merged means approved.
+3. Your later pull requests change only `modules/<your Module name>/`.
 
-To change an approved spec, send another spec-only pull request.
+The spec in `main` is the official version of your idea. Plans change: send another spec pull request any time.

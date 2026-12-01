@@ -10,8 +10,8 @@ Terms change. Read the current terms before you rely on any source.
 | Unsecured or private camera listings | Private footage and people's privacy. |
 | Google Maps data in the shared core | Its terms do not fit: they limit caching, use with other maps and some data uses. |
 | Citizen, scanner audio services and Waze data | Their terms restrict this kind of reuse. |
-| Personal or identifying report data | Against the project rules. |
-| License plate lookup services (for example How's My Driving) | Plate tracking is against the project rules. |
+| Personal or identifying report data | The people named have not agreed to your use. |
+| License plate lookup services (for example How's My Driving) | Tracking vehicles invades people's privacy. |
 | Data pulled from Google Street View imagery | Google's terms. |
 
 ## Handle with care

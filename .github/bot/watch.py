@@ -17,8 +17,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RESERVED = {"_template", "agent-starter", "tree-card"}
-SECTIONS = ["who it is for", "what they finish with it", "place keys", "data sources",
-            "what it offers other modules", "out of scope"]
+SECTIONS = ["what we are building", "sponsor tools"]
+# A tool counts when it has its own line saying what it does: "- E2B: ..."
+NEEDED = 2
+SPONSORS = {"LangChain Deep Agents": r"(?:LangChain )?Deep ?Agents", "E2B": r"E2B",
+            "AWS": r"AWS"}
 MODULE_NAME = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
 DATASET = re.compile(r"\b[a-z0-9]{4}-[a-z0-9]{4}\b")
 HOST = re.compile(r"https?://([A-Za-z0-9.-]+)")
@@ -32,7 +35,8 @@ SIMILAR = 0.25
 BOARD_TITLE = "Progress board"
 BOT = "github-actions[bot]"
 COMMENT_MARK = "<!-- watch:pr -->"
-ALERT_MARK = re.compile(r"<!-- alerts:([0-9a-f,]*) -->")
+# Kept in the Actions cache of main, which workflows on other branches cannot write.
+STATE = ROOT / ".watch-state" / "seen.txt"
 
 
 # ---------- rules (no network) ----------
@@ -46,23 +50,35 @@ def parse_spec(text):
     return {"module": module.group(1).strip() if module else "", "sections": sections}
 
 
-def spec_errors(group, spec, others):
-    """others: {group: parsed spec} already approved on main."""
-    errors = []
-    name = spec["module"]
+def name_errors(group, name, approved):
+    """Reasons this group may not own modules/<name>/. approved: {group: parsed spec} on main."""
     if not MODULE_NAME.fullmatch(name):
-        errors.append("The spec needs a `Module:` line in lowercase letters, numbers and dashes.")
-    elif name in RESERVED or name == "your-module-name":
-        errors.append("Pick your own module name; that one is reserved.")
-    elif any(other["module"] == name for g, other in others.items() if g != group):
-        errors.append("Another group already has that module name.")
+        return ["The spec needs a `Module:` line in lowercase letters, numbers and dashes."]
+    if name in RESERVED or name == "your-module-name":
+        return ["Pick your own module name; that one is reserved."]
+    if any(other["module"] == name for g, other in approved.items() if g != group):
+        return ["Another group already has that module name."]
+    return []
+
+
+def spec_errors(group, spec, approved, existing=()):
+    """existing: module folders already on main."""
+    name = spec["module"]
+    errors = name_errors(group, name, approved)
+    if not errors and name in existing and approved.get(group, {}).get("module") != name:
+        errors.append("A module folder with that name already exists.")
     for heading in SECTIONS:
         if not spec["sections"].get(heading):
             errors.append("The spec section '%s' is missing or empty." % heading)
+    tools = spec["sections"].get("sponsor tools", "")
+    used = [tool for tool, pattern in SPONSORS.items()
+            if re.search(r"^[-* \t]*%s\b[^:\n]*:[* \t]*[^* \t\n]" % pattern, tools, re.M | re.I)]
+    if len(used) < NEEDED:
+        errors.append("Under 'Sponsor tools', say how you use at least two of: %s." % ", ".join(SPONSORS))
     return errors
 
 
-def guard(group_names, members, maintainers, author, same_repo, branch, files, approved, proposed):
+def guard(group_names, members, maintainers, author, same_repo, branch, files, approved, proposed, existing=()):
     """Return reasons this pull request may not merge. Empty means it passes.
 
     files: [(status, path)] including both sides of a rename.
@@ -71,7 +87,7 @@ def guard(group_names, members, maintainers, author, same_repo, branch, files, a
     if author in maintainers:
         return []
     if not same_repo or branch not in group_names:
-        return ["Open the pull request from your group branch in this repository (group-1 to group-4)."]
+        return ["Open the pull request from your team branch in this repository."]
     errors = []
     listed = [m.lower() for m in members.get(branch, [])]
     if listed and author.lower() not in listed:
@@ -86,11 +102,15 @@ def guard(group_names, members, maintainers, author, same_repo, branch, files, a
         if proposed is None:
             errors.append("A group may not delete or move its spec.")
         else:
-            errors += spec_errors(branch, proposed, approved)
+            errors += spec_errors(branch, proposed, approved, existing)
         return errors
     if branch not in approved:
         return errors + ["No approved spec yet. Merge %s into main first." % spec_path]
-    folder = "modules/%s/" % approved[branch]["module"]
+    name = approved[branch]["module"]
+    refused = name_errors(branch, name, approved)
+    if refused:
+        return errors + refused
+    folder = "modules/%s/" % name
     outside = sorted({p for p in paths if not p.startswith(folder)})
     if outside:
         errors.append("Only %s may change. Outside it: %s" % (folder, ", ".join(safe(p) for p in outside[:8])))
@@ -98,9 +118,18 @@ def guard(group_names, members, maintainers, author, same_repo, branch, files, a
 
 
 def words(spec):
-    text = " ".join(spec["sections"].get(h, "") for h in ("who it is for", "what they finish with it",
-                                                           "what it offers other modules"))
+    text = spec["sections"].get("what we are building", "")
     return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in COMMON}
+
+
+def sources(spec):
+    """Dataset IDs and hosts named anywhere in a spec, apart from the sponsor tool lines."""
+    listed = spec["sections"].get("data sources", "").lower()
+    other = " ".join(body for heading, body in spec["sections"].items()
+                     if heading not in ("data sources", "sponsor tools")).lower()
+    # Outside the data section, require a digit so words like "real-time" are not read as IDs.
+    ids = set(DATASET.findall(listed)) | {i for i in DATASET.findall(other) if re.search(r"[0-9]", i)}
+    return ids, set(HOST.findall(listed + " " + other)) - COMMON_HOSTS
 
 
 def overlaps(specs):
@@ -118,9 +147,8 @@ def overlaps(specs):
                 shared = ", ".join(sorted(first & second)[:6])
                 found.append("%s and %s may overlap in concept (%d%% shared words: %s)."
                              % (a, b, round(score * 100), shared))
-        texts = [s["sections"].get("data sources", "").lower() for s in (one, two)]
-        data = set(DATASET.findall(texts[0])) & set(DATASET.findall(texts[1]))
-        hosts = (set(HOST.findall(texts[0])) & set(HOST.findall(texts[1]))) - COMMON_HOSTS
+        (ids_one, hosts_one), (ids_two, hosts_two) = sources(one), sources(two)
+        data, hosts = ids_one & ids_two, hosts_one & hosts_two
         if data or hosts:
             found.append("%s and %s share data sources: %s." % (a, b, ", ".join(sorted(data | hosts)[:6])))
     return found
@@ -205,6 +233,8 @@ def main():
         if path.is_file() and not path.is_symlink():
             approved[group] = parse_spec(path.read_text(encoding="utf-8", errors="replace"))
 
+    existing = {p.name for p in (ROOT / "modules").iterdir() if p.is_dir()}
+
     alerts, open_prs, specs = [], {}, {g + " (approved)": s for g, s in approved.items()}
     pulls = list(api.pages("/pulls?state=open&base=main"))
     checked = []
@@ -226,7 +256,7 @@ def main():
                     proposed = parse_spec(text)
                     specs["%s (in review, #%d)" % (branch, number)] = proposed
         errors = guard(groups, members, maintainers, pull["user"]["login"], same_repo, branch, files,
-                       approved, proposed)
+                       approved, proposed, existing)
         if len(files) >= 3000:
             errors.append("Too many files to check. Split the pull request.")
         if api.call("/pulls/%d" % number)["head"]["sha"] != sha:
@@ -240,6 +270,8 @@ def main():
             "description": (errors[0] if errors else "Follows the repository rules")[:140]})
         lines = [COMMENT_MARK, "**Guard: %s**" % ("blocked" if errors else "passed")]
         lines += ["- " + e for e in errors]
+        if same_repo and branch in groups and not members[branch]:
+            lines += ["", "**Reviewer:** no members are listed for %s, so the author was not checked." % branch]
         mine = [f for f in found if "#%d)" % number in f]
         if mine:
             lines += ["", "**Possible overlap, for the reviewer:**"] + ["- " + f for f in mine]
@@ -286,20 +318,21 @@ def main():
             "| Group | Spec | Commits not in main | Last commit | Open PRs | Merged PRs |",
             "|---|---|---|---|---|---|"] + rows + ["", "## Needs attention", ""]
     body += ["- " + a for a in alerts] or ["Nothing right now."]
-    marker = "<!-- alerts:%s -->" % ",".join(digest(a) for a in alerts)
-    body = "\n".join(body + ["", marker])
+    body = "\n".join(body)
 
     board = next((i for i in api.pages("/issues?state=all&creator=github-actions%5Bbot%5D")
                   if i["title"] == BOARD_TITLE and "pull_request" not in i), None)
     if board is None:
         board = api.call("/issues", "POST", {"title": BOARD_TITLE, "body": "Starting."})
-    previous = ALERT_MARK.search(board["body"] or "")
-    seen = set(previous.group(1).split(",")) if previous else set()
+    seen = set(STATE.read_text().split()) if STATE.is_file() else set()
     fresh = [a for a in alerts if digest(a) not in seen]
     if fresh:
         mention = " ".join("@" + m for m in maintainers)
         api.call("/issues/%d/comments" % board["number"], "POST",
                  {"body": "%s new items need attention:\n\n%s" % (mention, "\n".join("- " + a for a in fresh))})
+    # Saved only after the mention went out. A lost file means repeating alerts, never hiding them.
+    STATE.parent.mkdir(exist_ok=True)
+    STATE.write_text("\n".join(digest(a) for a in alerts))
     if body != board["body"]:
         api.call("/issues/%d" % board["number"], "PATCH", {"body": body})
     print("%d open pull request(s), %d alert(s)" % (len(pulls), len(alerts)))

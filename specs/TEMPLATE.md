@@ -2,20 +2,14 @@
 
 Module: your-module-name
 
-## Who it is for
-<!-- One named kind of person. -->
+## What we are building
+<!-- Who it is for and what they can do with it. A few sentences is enough. -->
 
-## What they finish with it
-<!-- The thing they have at the end. -->
-
-## Place keys
-<!-- BBL, BIN, address, station ID... -->
+## Sponsor tools
+<!-- Use at least two. After each one you use, say what it does in your project. -->
+- LangChain Deep Agents:
+- E2B:
+- AWS:
 
 ## Data sources
-<!-- One per line, with the link or dataset ID. All free and permitted. -->
-
-## What it offers other modules
-<!-- At least one function or file another group can use. -->
-
-## Out of scope
-<!-- What you will not build. -->
+<!-- Optional. Links or dataset IDs. -->
