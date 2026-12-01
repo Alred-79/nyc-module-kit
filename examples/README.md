@@ -1,6 +1,6 @@
 # NYC project examples
 
-39 small, specific projects about New York City, picked to spark ideas for student groups. Each one does or makes something for a particular person.
+43 small, specific projects about New York City, picked to spark ideas for student groups. Each one does or makes something for a particular person.
 
 ## Read this first
 
@@ -47,6 +47,7 @@
 - [VidaSegura](https://devpost.com/software/vidasegura) - A person can answer a few questions and be matched with a nearby PrEP, PEP or HIV testing clinic without giving immigration status.
 - [First Session](https://devpost.com/software/first-session) - A parent can look for therapists who accept Medicaid and take on teenagers.
 - [Second Beat](https://devpost.com/software/second-beat) - A phone coaches CPR rhythm and shows registered defibrillators around New York City. [Code](https://github.com/mogzz2008/second-beat) (ideas only: no license found)
+- [NYC Public Swimming Pools directory](https://github.com/seankelliher/nyc-public-pools) - Find a public pool by name, borough, indoor or outdoor setting, or swim type. (MIT license; last change 2026-09-14)
 
 ## Gardens, trees and green space
 
@@ -72,12 +73,14 @@
 - [Julia's Time Machine](https://devpost.com/software/julia-s-time-machine) - Stand on a spot, take a phone panorama and look around the same place as it might have appeared in an earlier era. [Code](https://github.com/kzfsg/museum) (ideas only: no license found)
 - [chair](https://devpost.com/software/sair) - See active film permits near you and get a narrated walking loop through the most-filmed blocks. [Code](https://github.com/riavadhavkar/chair) (ideas only: no license found)
 - [Frame One](https://devpost.com/software/frame-one-78e1gs) - Photograph a familiar-looking spot in your neighborhood and say which film you think it is, as part of a block-by-block discovery game. [Code](https://github.com/dominicddl/frame-one) (ideas only: no license found)
+- [OldNYC](https://github.com/danvk/oldnyc) - Browse a map and see old photographs of the city at the spot where you are curious. (Apache-2.0 license; last change 2026-03-14)
 
 ## Games and exploring
 
 - [PAC-MANhattan](https://devpost.com/software/pac-manhattan) - Play a flipped chase game as the ghost on 3D New York streets and solve a riddle to find a real place. [Code](https://github.com/candpixie/columbia-divhacks) (ideas only: no license found)
 - [NYC Life](https://devpost.com/software/nyc-life) - Play a pixel-art life simulation where you arrive in the city with twenty dollars and one day to get through. [Code](https://github.com/fensz/nyc-life) (ideas only: no license found)
 - [Sloth in the City](https://devpost.com/software/sloth-in-the-city) - Travel as a sloth from Central Park to the Bronx Zoo while collecting a field guide about the city and its animals. [Code](https://github.com/alexandriax/slothinthecity) (ideas only: no license found)
+- [NYPL Building Inspector](https://github.com/nypl-spacetime/building-inspector) - Spend a few spare minutes checking and fixing building outlines taken from old library maps. (Apache-2.0 license; last change 2017-08-26)
 
 ## Newcomers and immigrants
 
@@ -88,6 +91,7 @@
 
 - [ResourceNYC](https://devpost.com/software/resourcenyc) - Describe your situation in plain words, in any language, and get matched to city programs you may qualify for. [Code](https://github.com/AJUNNYC/resourcenyc) (ideas only: no license found)
 - [Homeward](https://devpost.com/software/homeward-cgd1on) - A caseworker can see which shelters a client is eligible for tonight and prepare the intake and housing paperwork.
+- [Heat Seek](https://github.com/heatseeknyc/heatseeknyc) - Record apartment temperatures with sensors so a tenant has evidence when the heat is not on. (MIT license; last change 2023-04-14)
 
 ## Animals and wildlife
 
