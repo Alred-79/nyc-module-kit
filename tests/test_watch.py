@@ -98,9 +98,8 @@ class OverlapTest(unittest.TestCase):
         one = spec("a-one", "vendors pick a corner using abcd-1234 in real-time", "")
         two = spec("b-two", "cyclists plan routes in real-time from abcd-1234", "")
         found = watch.overlaps({"group-1 (approved)": one, "group-2 (approved)": two})
-        self.assertEqual(len(found), 1)
-        self.assertIn("abcd-1234", found[0])
-        self.assertNotIn("real-time", found[0].split("data sources:")[1])
+        shared = [f.split("data sources:")[1] for f in found if "data sources:" in f]
+        self.assertEqual(shared, [" abcd-1234."])
 
     def test_comment_text_cannot_mention(self):
         self.assertNotIn("@", watch.safe("modules/@someone/x"))
