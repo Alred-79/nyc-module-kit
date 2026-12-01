@@ -6,16 +6,23 @@ Module: your-module-name
 <!-- One named kind of person. -->
 
 ## What they finish with it
-<!-- The thing they have at the end. -->
+<!-- The thing they have or can do at the end. -->
 
-## Place keys
-<!-- BBL, BIN, address, station ID... -->
+## Sponsor tools
+<!-- Say what each one does in your project, after the colon. -->
+- LangChain Deep Agents:
+- Gemini:
+- E2B:
+- AWS:
 
 ## Data sources
-<!-- One per line, with the link or dataset ID. All free and permitted. -->
+<!-- One per line, with the link or dataset ID. Write "none" if you use none. -->
 
-## What it offers other modules
-<!-- At least one function or file another group can use. -->
+## Personal data
+<!-- What you collect, how you ask, and how people delete it. Write "none" if none. -->
 
 ## Out of scope
 <!-- What you will not build. -->
+
+## What it offers other groups
+<!-- Optional: anything another project could reuse. -->

@@ -1,8 +1,9 @@
 # your-module-name
 
-- **Person:** who it is for.
-- **Place:** which shared place ID it uses.
-- **Hand-off:** what another module can ask it for.
+- **For:** who it is for.
+- **Does:** what they can do with it.
+- **Sponsor tools:** what Deep Agents, Gemini, E2B and AWS each do here.
+- **Personal data:** what is collected, how people agree and how they delete it.
 
 ## Run it
 

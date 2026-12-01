@@ -1,86 +1,140 @@
 # NYC Module Kit
 
-**Build anything that helps someone in New York get something done about a place.**
+**Open-source AI agent projects for New York City, built side by side in one repository.**
 
-Each group builds its own module. Shared place IDs, dated data and one connection format let the modules add up to one open-source project.
+Each group designs and ships its own project. The repository supplies a common agent stack, optional data tools, and protected branches so that every change to `main` is reviewed.
 
-## Is your idea in?
+[How to use it](#how-to-use-this-repository) · [Rules](#rules) · [Protection and automation](#protection-and-automation) · [What is inside](#what-is-inside)
 
-It must pass all three:
+## Sponsor stack
 
-1. **A person.** You can name who it is for and what they finish with it.
-2. **A place.** Its information ties to an address, building, street or station using shared IDs.
-3. **A hand-off.** It is useful alone, and offers at least one thing another module can use.
+Every project uses all four. Setup and good habits are in [STACK.md](STACK.md).
 
-## The stack
-
-Every agent module uses these. Details and setup are in [STACK.md](STACK.md).
-
-| Part | Use |
+| Tool | Role in your project |
 |---|---|
-| LangChain Deep Agents | The agent framework |
-| Gemini | The model |
-| E2B sandboxes | The only place model-written code runs |
-| AWS | Hosting and storage |
+| [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) | The agent framework |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs) | The model |
+| [E2B](https://e2b.dev/docs) | The sandbox for any code the model writes |
+| [AWS](https://docs.aws.amazon.com) | Hosting and storage |
 
-Start from [`modules/agent-starter`](modules/agent-starter/README.md).
+[`modules/agent-starter`](modules/agent-starter/README.md) is a starter agent built on Deep Agents, Gemini and E2B. It does not deploy to AWS, and it has not been tested with live API keys.
 
-## Start working
+## Rules
 
-The shared code and checks need Python 3.10 or newer and no packages. Agent modules need Python 3.11 or newer and their own requirements.
+What you build is up to you. A few basics apply to everyone:
 
-Each group has **one branch**: `group-1`, `group-2`, `group-3` or `group-4`. Everything reaches `main` through a pull request that a maintainer approves.
+1. **Use the sponsor stack.** All four tools, each with a clear job.
+2. **Respect people.** Ask before collecting personal data, collect only what you need, and let people delete it.
+3. **Keep people in control.** A person confirms before an agent spends money, sends a message or shares their information.
+4. **Be honest.** Say what you do not know. Never present a guess as a fact.
+5. **Use data fairly.** Follow each source's terms and never get around an access block.
+6. **Keep the repository clean.** No keys, personal information or downloaded datasets.
 
-1. Accept your GitHub invitation and read [RULES.md](RULES.md).
-2. Switch to your group branch:
-   ```bash
-   git clone https://github.com/Alred-79/nyc-module-kit.git
-   cd nyc-module-kit
-   git checkout group-1   # your number
-   ```
-3. **Send your spec first.** Follow [specs/README.md](specs/README.md). No code is accepted until it is merged.
-4. Copy a starter into your folder, named as in your spec:
-   ```bash
-   cp -r modules/agent-starter modules/your-module-name   # or modules/_template for non-agent work
-   ```
-5. Fill in `manifest.json`, write your code and tests in that folder, then check it:
-   ```bash
-   python3 scripts/check_modules.py
-   python3 scripts/test.py
-   ```
-6. Push your branch and open a pull request into `main`.
+The full text is in [RULES.md](RULES.md).
 
-Progress for all groups is on the **Progress board** issue. Branch rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
+## How to use this repository
 
-See a working module first:
+Each group has **one branch**: `group-1`, `group-2`, `group-3` or `group-4`.
+
+**1. Join.** Accept your GitHub invitation, then clone and switch to your branch:
+
+```bash
+git clone https://github.com/Alred-79/nyc-module-kit.git
+cd nyc-module-kit
+git checkout group-1   # your number
+```
+
+**2. Get your spec approved.** Copy [`specs/TEMPLATE.md`](specs/TEMPLATE.md) to `specs/group-N.md`, fill it in, push, and open a pull request into `main` that changes only that file. Merged means approved. Details are in [specs/README.md](specs/README.md).
+
+```bash
+cp specs/TEMPLATE.md specs/group-1.md
+git add specs/group-1.md
+git commit -m "Add group 1 spec"
+git push
+```
+
+**3. Build.** After your spec is merged, bring `main` into your branch and create your folder, named exactly as the `Module:` line in your spec:
+
+```bash
+git fetch origin
+git merge origin/main
+cp -r modules/agent-starter modules/your-module-name
+```
+
+Update `manifest.json`, `README.md` and the tests in that folder. Your code pull requests may change only that folder.
+
+**4. Check your work.**
+
+```bash
+python3 scripts/check_modules.py
+python3 scripts/test.py
+```
+
+The checks on GitHub install no packages and hold no API keys. Write tests that run without either; the starter does this by importing sponsor libraries only when the agent runs.
+
+**5. Open a pull request** from your branch into `main`. Once the checks pass and a maintainer approves, it is merged.
+
+Need a change outside your folder, such as in `foundation/`? Open an issue and a maintainer will make it.
+
+## Protection and automation
+
+### Branch rules
+
+| Rule | `main` | Group branches |
+|---|---|---|
+| Direct pushes | Blocked | Allowed |
+| Force pushes and deletion | Blocked | Blocked |
+| Pull request and maintainer approval | Required | |
+| `check` and `guard` pass, branch up to date | Required | |
+| Fresh approval after new commits | Required | |
+| Review comments resolved | Required | |
+
+Collaborators cannot create other branches. Repository admins can override the `main` rules when merging a pull request, but cannot push to `main` directly.
+
+### The repository bot
+
+The bot runs on GitHub Actions: on every pull request, on every change to `main`, and on a schedule of about every 30 minutes (GitHub may delay scheduled runs).
+
+| It does | Detail |
+|---|---|
+| Guards pull requests | Blocks pull requests from outside the group branches, code without an approved spec, changes outside the group's folder, and module names already taken |
+| Finds conflicts | Between group branches, and between each branch and `main` |
+| Flags overlap | Specs with similar wording or shared data sources, for a person to judge |
+| Tracks progress | Keeps the **Progress board** issue current and notifies maintainers of new problems |
+
+**Limits.** Anyone with write access can push to any group branch, so push only to your own. Once group members are listed in `.github/groups.json`, the bot blocks pull requests from non-members and reports their commits. The automated checks support review; they do not replace it.
+
+## Try the examples
+
+An address in, a printable street tree card out. Needs Python 3.10 or newer and no packages:
 
 ```bash
 python3 modules/tree-card/card.py "108-05 70 Avenue, Queens"
 ```
 
+The [agent starter](modules/agent-starter/README.md) needs Python 3.11 or newer and Gemini and E2B keys.
+
+## What is inside
+
+| Path | Contents |
+|---|---|
+| [`specs/`](specs/README.md) | One approved spec per group |
+| `modules/` | One folder per project, plus a blank template and two examples |
+| `foundation/` | Optional shared code: dated data copies, NYC address lookup, source-stamped facts, manifest check |
+| [`data-sources/`](data-sources/README.md) | Free data and APIs with live check results, open data catalogs and sources to avoid |
+| [`examples/`](examples/README.md) | Projects others have built, for inspiration |
+| `guide/`, `docs/` | A visual guide; open `docs/index.html` in a browser |
+| `.github/` | Checks, the bot and ownership settings |
+
 ## Certificate errors
 
-Some Python installs lack a root certificate that city sites use, so a download fails with a certificate error. Certificate checking stays on; point Python at a certificate list that includes it. On macOS:
+Some Python installs lack a root certificate that city sites use, so a download fails with a certificate error. Keep certificate checking on and point Python at a certificate list that includes it. On macOS:
 
 ```bash
 security find-certificate -a -p /System/Library/Keychains/SystemRootCertificates.keychain > ~/macos-roots.pem
 export SSL_CERT_FILE=~/macos-roots.pem
 ```
 
-## What's here
-
-| Folder | What it holds |
-|---|---|
-| [`specs/`](specs/README.md) | One approved spec per group. |
-| `modules/` | One folder per group. `_template` is the starter, `tree-card` the worked example. |
-| `foundation/` | Small shared code: dated snapshots, address to place ID, stamped facts, manifest check. |
-| `guide/` and `docs/` | The visual guide: ideas, template projects, planner, scorecard, glossary. Open `docs/index.html` in a browser. |
-| [`data-sources/`](data-sources/README.md) | Free data and APIs: a hand-picked list with live checks, the full city and state catalogs, and what to avoid. |
-| [`examples/`](examples/README.md) | Niche project ideas that other people have built, to spark your own. |
-| `scripts/`, `tests/` | Checks run on every pull request. |
-
-The foundation is a starting version. Change it through a pull request that other groups can discuss.
-
 ## License
 
-MIT for this repository. See [CONTRIBUTING.md](CONTRIBUTING.md) before reusing code from another project.
+[MIT](LICENSE). Read [CONTRIBUTING.md](CONTRIBUTING.md) before reusing code from another project.

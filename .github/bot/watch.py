@@ -17,8 +17,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RESERVED = {"_template", "agent-starter", "tree-card"}
-SECTIONS = ["who it is for", "what they finish with it", "place keys", "data sources",
-            "what it offers other modules", "out of scope"]
+SECTIONS = ["who it is for", "what they finish with it", "sponsor tools", "data sources",
+            "personal data", "out of scope"]
+# Each sponsor tool needs its own line saying what it does: "- Gemini: ..."
+SPONSORS = {"LangChain Deep Agents": r"(?:LangChain )?Deep ?Agents", "Gemini": r"(?:Google )?Gemini",
+            "E2B": r"E2B", "AWS": r"AWS"}
 MODULE_NAME = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
 DATASET = re.compile(r"\b[a-z0-9]{4}-[a-z0-9]{4}\b")
 HOST = re.compile(r"https?://([A-Za-z0-9.-]+)")
@@ -67,6 +70,10 @@ def spec_errors(group, spec, approved, existing=()):
     for heading in SECTIONS:
         if not spec["sections"].get(heading):
             errors.append("The spec section '%s' is missing or empty." % heading)
+    tools = spec["sections"].get("sponsor tools", "")
+    for tool, pattern in SPONSORS.items():
+        if not re.search(r"^[-* \t]*%s\b[^:\n]*:[* \t]*[^* \t\n]" % pattern, tools, re.M | re.I):
+            errors.append("Under 'Sponsor tools', say what %s does in your project." % tool)
     return errors
 
 
@@ -111,7 +118,7 @@ def guard(group_names, members, maintainers, author, same_repo, branch, files, a
 
 def words(spec):
     text = " ".join(spec["sections"].get(h, "") for h in ("who it is for", "what they finish with it",
-                                                           "what it offers other modules"))
+                                                           "what it offers other groups"))
     return {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in COMMON}
 
 

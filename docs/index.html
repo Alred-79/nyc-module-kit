@@ -106,15 +106,14 @@ footer{padding-block:48px 32px}
 <section id="what" style="padding-top:0">
 <h1>Many group projects, one open New York City</h1>
 <div class="purpose">
-<p class="purpose-line">Build anything that helps someone in New York get something done about a place.</p>
+<p class="purpose-line">Build AI agents that help people in New York City.</p>
 <ol class="tests">
-<li><b>A person.</b> You can name who it is for and what they finish with it.</li>
-<li><b>A place.</b> Its information ties to an address, building, street or station using the same IDs as everyone else.</li>
-<li><b>A hand-off.</b> It is useful alone, and offers at least one thing another project can use.</li>
+<li><b>Your idea.</b> The topic, design and features are your choice.</li>
+<li><b>The sponsor stack.</b> LangChain Deep Agents, Gemini, E2B and AWS, each with a clear job.</li>
+<li><b>Basic care.</b> Consent for personal data, a person in control, and fair use of data.</li>
 </ol>
-<p class="muted">Pass all three and you are in, whatever the topic. A shared tool counts when it helps other projects pass them. <span class="tag prop">Proposed rule</span></p>
 </div>
-<p class="lead">This is a guide for student groups who each build their own open-source project (code that anyone may read and reuse under its license) about New York City. Each group builds whatever it wants, as long as it does or makes something useful for a person. A small shared foundation of common place IDs, dated copies of data, source labels and one way of connecting lets the separate projects add up to one.</p>
+<p class="lead">This is a guide for student groups who each build their own open-source project (code that anyone may read and reuse under its license) about New York City. Each group builds whatever it wants with the sponsor stack. An optional shared foundation of place IDs, dated copies of data, source labels and one way of connecting helps projects reuse each other's work.</p>
 <p class="muted">A <b>module</b> is one group's project. <span class="tag rule">Rule</span> marks something every module follows. <span class="tag prop">Proposed rule</span> marks a suggestion from the authors of this guide that groups can discuss and change. The repository holds a small starting version of the foundation (dated snapshots, address lookup, fact stamps and a manifest check); the rest is a design to build together. Select any part below.</p>
 <div class="diagram" aria-label="Diagram of group modules plugged into a shared foundation">
 <div class="row mods" id="d-mods"></div>
@@ -132,7 +131,7 @@ footer{padding-block:48px 32px}
 <h3>Yours to choose</h3>
 <ul>
 <li>Any topic: housing, transit, streets, safety, climate, daily life, maps, data plumbing, AI agents (software where an AI model picks and runs steps toward a goal), or something else.</li>
-<li>Any programming language, tools, size and look.</li>
+<li>Any size and look, plus any other tools alongside the sponsor stack.</li>
 <li>Start from scratch, start from a template, or borrow an idea.</li>
 <li>Many features are welcome when they serve one coherent whole. Split large work so each part is useful alone.</li>
 <li>A 3D map is welcome, as one way to view what modules know.</li>
@@ -142,7 +141,7 @@ footer{padding-block:48px 32px}
 <p>Put your hardest engineering into <b>AI agent engineering</b> (making an agent reliable: clear tools, limits, honest "I don't know") and <b>data engineering</b> (collecting, saving, cleaning and joining data so it can be trusted). Aim for a use nobody offers yet, and look for existing ones before claiming yours is new.</p>
 </div>
 <div class="panel">
-<h3 style="margin-top:0">The non-negotiables</h3>
+<h3 style="margin-top:0">Basic rules</h3>
 <ul id="rules"></ul>
 </div>
 </div>
@@ -162,17 +161,17 @@ footer{padding-block:48px 32px}
 
 <section id="fit">
 <h2>Make your project fit</h2>
-<p>Your <b>manifest</b> is a short file, written in JSON (a plain text format for structured data), that tells other groups what your module is, what it uses and what it offers. Follow these steps in order. The steps and field names are a <span class="tag prop">Proposed rule</span> unless a step says otherwise.</p>
+<p>Your <b>manifest</b> is a short file, written in JSON (a plain text format for structured data), that tells other groups what your module is, what it uses and what it offers. Follow these steps in order. Steps marked <span class="tag rule">Rule</span> apply to everyone. The rest help your project connect with others and are optional.</p>
 <ol class="steps">
 <li><b>Name the person and the job.</b> Say who it is for and what it does or makes. <span class="tag rule">Rule</span></li>
-<li><b>Declare every source.</b> Give its link, how you access it, its terms and how often it changes. Use only free, permitted access. <span class="tag rule">Rule</span></li>
+<li><b>Declare every source.</b> Give its link, how you access it, its terms and how often it changes. Use only permitted access. <span class="tag rule">Rule</span></li>
 <li><b>Save dated snapshots.</b> Many NYC datasets are overwritten in place, so yesterday's values disappear. Save each download with its fetch time and a hash (a short fingerprint of the file). Add new copies and never edit old ones. History you did not save cannot be rebuilt.</li>
 <li><b>Use shared place IDs.</b> A building is identified by its <b>BIN</b> (Building Identification Number) and its tax lot by <b>BBL</b> (Borough, Block and Lot). These are the join keys that connect modules. NYC Planning <a href="https://geosearch.planninglabs.nyc/">GeoSearch</a> turns an address into them (geocoding). For things that are not buildings, state which ID you use, such as a street segment ID, subway station complex ID or neighborhood code (NTA). If a match is unsure, say so and do not guess.</li>
 <li><b>Stamp every fact.</b> Each fact carries its source, when it was true in the world (<code>valid_from</code>, <code>valid_to</code>), when your module learned it (<code>known_at</code>), when it was downloaded (<code>fetched_at</code>) and the snapshot hash (<code>raw_hash</code>).</li>
-<li><b>Expose at least one function.</b> A function is a named request with set inputs and outputs that people, other modules or agents can use. Every reply includes the answer or <code>UNKNOWN</code>, a reason, an <code>as_of</code> date and the facts used as evidence.</li>
+<li><b>Expose a function.</b> A function is a named request with set inputs and outputs that people, other modules or agents can use. Every reply includes the answer or <code>UNKNOWN</code>, a reason, an <code>as_of</code> date and the facts used as evidence.</li>
 <li><b>Call others only through their functions.</b> Never read another module's database directly. For each call, write what happens if the other module is missing. Raise your version number when an input or output changes in a way that breaks callers.</li>
 <li><b>Guard what comes in.</b> Treat outside text, including other modules' free text, as data and never as instructions to your agent. If an agent acts for someone, it recommends first and a person approves. Check arithmetic with ordinary code.</li>
-<li><b>Show it works alone.</b> A person must get something useful even if every other module is offline.</li>
+<li><b>Check it works alone.</b> A person should still get something useful if other modules are offline.</li>
 </ol>
 <h3>Worked example: a printable street tree card</h3>
 <p>A made-up, deliberately small module that shows the format only. Type an address, get a one-page card about nearby street trees. Check the dataset and its terms yourself before using it.</p>
@@ -192,6 +191,8 @@ footer{padding-block:48px 32px}
     "changes": "fixed 2015 survey",
     "snapshots": "dated copy with sha256 hash"
   }],
+  "sponsors": {"deepagents": "...", "gemini": "...",
+    "e2b": "...", "aws": "..."},
   "place_keys": ["bin", "bbl"],
   "fact_fields": ["kind", "place", "value", "source",
     "valid_from", "valid_to", "known_at",
@@ -209,8 +210,7 @@ footer{padding-block:48px 32px}
   }],
   "safety": {
     "personal_data": "none",
-    "acts_without_approval": false,
-    "public_push_alerts": false
+    "acts_without_approval": false
   }
 }</pre></div>
 <div>
@@ -255,12 +255,12 @@ footer{padding-block:48px 32px}
 <label class="field" for="p-name">Module name<input type="text" id="p-name" name="name"></label>
 <label class="field" for="p-who">Who is it for?<input type="text" id="p-who" name="who"></label>
 <label class="field" for="p-does">What does it do or make for them?<textarea id="p-does" name="does"></textarea></label>
-<label class="field" for="p-new">What is new about this use?<textarea id="p-new" name="fresh"></textarea></label>
+<label class="field" for="p-new">What is new about this use? (optional)<textarea id="p-new" name="fresh"></textarea></label>
 <label class="field" for="p-sources">Data sources, one per line, with how you access each<textarea id="p-sources" name="sources"></textarea></label>
-<fieldset id="keys"><legend>Place IDs used</legend></fieldset>
-<label class="field" for="p-expose">Functions others can call<textarea id="p-expose" name="exposes"></textarea></label>
+<fieldset id="keys"><legend>Place IDs used (optional)</legend></fieldset>
+<label class="field" for="p-expose">Functions others can call (optional)<textarea id="p-expose" name="exposes"></textarea></label>
 <label class="field" for="p-calls">Calls to other modules, and what happens if they are missing (optional)<textarea id="p-calls" name="calls"></textarea></label>
-<label class="field" for="p-alone">What the person still gets when everything else is offline<textarea id="p-alone" name="alone"></textarea></label>
+<label class="field" for="p-alone">What the person still gets when other modules are offline (optional)<textarea id="p-alone" name="alone"></textarea></label>
 <fieldset id="promises"><legend>Confirm each one that is true</legend></fieldset>
 <button type="button" id="clear">Clear form</button>
 <button type="button" id="example">Load example</button>
@@ -280,7 +280,7 @@ footer{padding-block:48px 32px}
 
 <section id="score">
 <h2>Judge a project</h2>
-<p><span class="tag prop">Proposed rule</span> The rows, weights and levels below are suggestions. First apply the gate: if a project breaks any non-negotiable marked Rule, fix that before scoring. Then try the project yourself and score only what you saw: <b>0</b> missing, <b>1</b> partly works, <b>2</b> works and you saw proof.</p>
+<p><span class="tag prop">Proposed rule</span> The rows, weights and levels below are suggestions. First apply the gate: if a project breaks anything marked Rule, fix that before scoring. Then try the project yourself and score only what you saw: <b>0</b> missing, <b>1</b> partly works, <b>2</b> works and you saw proof.</p>
 <label class="check" for="gate"><input type="checkbox" id="gate"> I found no broken rule.</label>
 <div class="tablebox"><table><thead><tr><th>Question</th><th>What a 2 looks like</th><th>Weight</th><th>Score</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p style="margin-top:14px"><span id="total"></span></p>
@@ -309,7 +309,7 @@ function tag(kind){return el("span",{"class":"tag "+(kind==="p"?"prop":"rule")},
 
 /* 1. diagram */
 var parts=[
-["mods","Your module","Anything your group builds that does or makes something for a person.","A useful result for a person, plus functions other modules can call.","A manifest, permitted sources, place IDs and a way to work alone.","r"],
+["mods","Your module","Anything your group builds that does or makes something for a person.","A useful result for a person, and anything it chooses to share.","The sponsor stack, a manifest and permitted sources.","r"],
 ["mods","Another group's module","A separate project with its own owners, tools and release pace.","Its own functions and stamped facts.","It reaches you only through your functions, and you reach it only through its.","p"],
 ["mods","A map view","One way to see what modules know, in 2D or 3D, with an optional time slider.","A visual place to explore and compare dates.","Place IDs, dated facts, MapLibre and open building footprints. Modules must not depend on it.","p"],
 ["mods","More modules","Room for as many groups as join.","Coverage and new uses.","The same manifest. The foundation never depends on any one group.","p"],
@@ -336,18 +336,14 @@ parts.forEach(function(p,i){
 });
 
 /* 2. rules */
-[["r","Do or make something for a person. A checker, scoreboard or dashboard is never the headline."],
-["r","Each group's part stands alone as a finished deliverable and fits the whole."],
-["r","Use free, permitted data and follow each source's terms."],
+[["r","Use the sponsor stack: LangChain Deep Agents, Gemini, E2B and AWS."],
+["r","Ask before collecting personal data, collect only what you need and let people delete it."],
+["r","No face or license plate recognition, and no tracking anyone who has not agreed."],
+["r","A person confirms before an agent spends money, sends a message or shares their information."],
+["r","Say what you do not know. Never present a guess as a fact."],
+["r","Use only permitted data and follow each source's terms."],
 ["r","Never get around a CAPTCHA (a test meant to stop automated visitors) or any other access block."],
-["r","No tracking of people, faces or license plates."],
-["r","No personal report data (records that identify someone who filed or is named in a report)."],
-["r","No claims about buildings with fewer than 6 units (homes)."],
-["r","No pages that name someone as a bad actor."],
-["r","No push alerts (unrequested notifications) to the general public."],
-["r","The project works without social media sources."],
-["p","Ask for written consent before touching anyone's private data."],
-["p","Agents that act for someone start in recommend-only mode: they suggest, a person decides."]
+["r","Never commit keys, personal information or downloaded datasets."]
 ].forEach(function(r){$("rules").appendChild(el("li",{},r[1]+" ",tag(r[0])))});
 
 /* 3. gallery */
@@ -387,7 +383,7 @@ function render(){
 /* 5. planner */
 var form=$("form"),KEY="nyc-module-kit-draft";
 var keyNames=["BIN","BBL","Street segment ID","Station complex ID","Neighborhood code (NTA)","Other ID (named in sources)"];
-var promises=[["terms","I read each source's terms; access is free and permitted, with no CAPTCHA or block bypass."],["snap","I save dated snapshots with a hash."],["stamp","Every fact carries its source and time stamps."],["people","No tracking of people, faces or plates, and no personal report data."],["claims","No claims about buildings under 6 units, and no named bad-actor pages."],["push","No push alerts to the general public, and it works without social media."]];
+var promises=[["stack","I use Deep Agents, Gemini, E2B and AWS, each with a clear job."],["terms","I read each source's terms; access is permitted, with no CAPTCHA or block bypass."],["consent","Personal data is collected only with consent and can be deleted; no face or plate recognition."],["control","A person confirms before the agent spends money, sends a message or shares their information."],["clean","No keys, personal information or downloaded datasets are committed."]];
 function box(parent,name,value,label){var id="c-"+parent+"-"+$(parent).querySelectorAll("input").length;$(parent).appendChild(el("label",{"class":"check","for":id},el("input",{type:"checkbox",id:id,name:name,value:value}),label))}
 keyNames.forEach(function(k){box("keys","key",k,k)});
 promises.forEach(function(p){box("promises",p[0],"yes",p[1])});
@@ -402,15 +398,14 @@ function chosen(){return start.value===""?null:items[+start.value]}
 function update(){
   var s=read(),t=chosen(),has=function(n){return s[n].trim().length>0},ok=function(n){return s.checks.indexOf(n)>=0};
   $("startnote").textContent=t?(t.use==="template"?"Template: copy and adapt only as its license allows. ":"Ideas only: write your own code. ")+"License: "+(str(t.license)||"not listed")+".":"Starting fresh.";
-  var rows=[[has("name")&&has("who"),"Names the module and the person"],[has("does"),"Does or makes something"],[has("fresh"),"Says what is new"],[has("sources"),"Declares data sources"],[s.key.length>0,"Uses a shared place ID"],[has("exposes"),"Exposes a function others can call"],[has("alone"),"Works alone"]].concat(promises.map(function(p){return[ok(p[0]),p[1]]}));
+  var rows=[[has("name")&&has("who"),"Names the module and the person"],[has("does"),"Says what the person can do with it"],[has("sources"),"Declares data sources"]].concat(promises.map(function(p){return[ok(p[0]),p[1]]}));
   var u=$("checklist"),done=0;u.textContent="";
   rows.forEach(function(r){if(r[0])done++;u.appendChild(el("li",{},el("span",{"class":"s tag "+(r[0]?"rule":"prop")},r[0]?"Done":"To do"),el("span",{},r[1])))});
   $("fitcount").textContent="Fit check: "+done+" of "+rows.length+(done===rows.length?" done. Ready to share.":" done");
   var w=$("warns"),src=s.sources+" "+s.does;w.textContent="";
   function warn(m){w.appendChild(el("p",{"class":"warn"},m))}
   if(/google\s*maps?/i.test(src))warn("You mention Google Maps. Its terms are unfit for the shared core. Consider MapLibre with open building footprints.");
-  if(/camera|webcam/i.test(src))warn("You mention cameras. NYC DOT camera terms are restrictive, and tracking people, faces or plates is never allowed.");
-  if(/dashboard|scoreboard|leaderboard|rating|ranking|evaluat/i.test(s.does))warn("Your description sounds like a dashboard or evaluation. Say what a person gets done or made.");
+  if(/camera|webcam/i.test(src))warn("You mention cameras. NYC DOT camera terms are restrictive, and never use faces or plates to identify people.");
   if(/captcha|scrap/i.test(src))warn("Check that this access is permitted. Never get around a CAPTCHA or block.");
   var v=function(n){return s[n].trim()||"(to do)"},missing=rows.filter(function(r){return !r[0]}).map(function(r){return"- "+r[1]});
   $("brief").textContent=["MODULE BRIEF: "+v("name"),"Starting point: "+(t?str(t.name)+" ("+(str(t.use)||"use not listed")+")"+(str(t.repo)?" "+t.repo:""):"from scratch"),"","For: "+v("who"),"Does or makes: "+v("does"),"What is new: "+v("fresh"),"","Data sources:",v("sources"),"Place IDs: "+(s.key.join(", ")||"(to do)"),"","Functions offered:",v("exposes"),"Calls to other modules: "+(s.calls.trim()||"none"),"Works alone: "+v("alone"),"","Fit check: "+done+" of "+rows.length,missing.length?"Still to do:\n"+missing.join("\n"):"Nothing left to do on this checklist."].join("\n");
@@ -441,7 +436,7 @@ document.querySelectorAll("[data-copy]").forEach(function(b){
 });
 
 /* 6. scorecard */
-var score=[["Does the job","A person with a real need finishes it end to end.",3],["Data engineering","Dated snapshots, place IDs, stamped facts; survives missing or changed data.",3],["AI agent engineering","Clear tools and limits, says UNKNOWN, resists outside instructions, a person approves actions.",3],["New use","The group looked for existing options and can show what is different.",2],["Fits the whole","The manifest matches reality, another module can call it, and it works alone.",2],["Clear to a stranger","Someone with no context can use it and understand its limits.",1]];
+var score=[["Does the job","A person with a real need finishes it end to end.",3],["Data engineering","Dated snapshots, place IDs, stamped facts; survives missing or changed data.",3],["AI agent engineering","Clear tools and limits, says UNKNOWN, resists outside instructions, a person approves actions.",3],["New use","The group looked for existing options and can show what is different.",2],["Fits the whole","The manifest matches reality, tests pass, and others can see what it offers.",2],["Clear to a stranger","Someone with no context can use it and understand its limits.",1]];
 score.forEach(function(r,i){
   var s=el("select",{id:"s-"+i,"aria-label":"Score for "+r[0],"data-w":r[2]});
   (i===2?["0","1","2","No agent"]:["0","1","2"]).forEach(function(o){s.appendChild(el("option",{value:o},o))});

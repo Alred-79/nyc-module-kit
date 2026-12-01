@@ -1,10 +1,8 @@
-**Group and module (spec-only pull requests change just `specs/group-N.md`):**
+**Group and module** (a spec pull request changes only `specs/group-N.md`):
 
 **What a person can now do:**
 
 - [ ] `python3 scripts/check_modules.py` and `python3 scripts/test.py` pass
-- [ ] I read each source's terms, and access is free and permitted
-- [ ] Every fact carries its source and time stamps, and missing evidence gives `UNKNOWN`
-- [ ] No tracking of people, faces or plates; no personal report data; no claims about buildings under 6 units; no named bad actors
-- [ ] No downloaded data, keys or personal information committed
-- [ ] The module is useful when every other module is offline
+- [ ] This follows [RULES.md](../blob/main/RULES.md), including the sponsor stack and consent for personal data
+- [ ] I read each data source's terms and our use is permitted
+- [ ] No keys, personal information or downloaded datasets are committed

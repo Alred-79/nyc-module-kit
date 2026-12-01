@@ -12,8 +12,10 @@ GROUPS = ["group-1", "group-2"]
 
 def spec(module="tree-help", who="renters with broken heat", done="a signed repair letter",
          sources="https://example.org/a abcd-1234", offers="letter text"):
-    values = [who, done, "BBL", sources, offers, "nothing else"]
+    tools = "- LangChain Deep Agents: agent\n- Gemini: model\n- E2B: sandbox\n- AWS: hosting"
+    values = [who, done, tools, sources, "none", "nothing else"]
     body = "".join("## %s\n%s\n" % (h.title(), v) for h, v in zip(watch.SECTIONS, values))
+    body += "## What It Offers Other Groups\n%s\n" % offers
     return watch.parse_spec("# Spec\n\nModule: %s\n\n%s" % (module, body))
 
 
@@ -29,6 +31,17 @@ class GuardTest(unittest.TestCase):
     def test_blank_template_is_refused(self):
         blank = watch.parse_spec((ROOT / "specs" / "TEMPLATE.md").read_text())
         self.assertTrue(run(["specs/group-1.md"], proposed=blank))
+
+    def test_every_sponsor_tool_needs_a_use(self):
+        for line in ("- AWS:", "- **AWS**:", ""):
+            partial = spec()
+            partial["sections"]["sponsor tools"] = partial["sections"]["sponsor tools"].replace("- AWS: hosting", line)
+            errors = run(["specs/group-1.md"], proposed=partial)
+            self.assertEqual(len(errors), 1, line)
+            self.assertIn("AWS", errors[0])
+        filled = (ROOT / "specs" / "TEMPLATE.md").read_text().replace(":\n", ": used\n")
+        found = run(["specs/group-1.md"], proposed=watch.parse_spec(filled))
+        self.assertFalse([e for e in found if "Sponsor tools" in e])
 
     def test_spec_with_code_is_refused(self):
         self.assertTrue(run(["specs/group-1.md", "modules/tree-help/a.py"], proposed=spec()))
