@@ -13,6 +13,13 @@ Build what you like. Each team works on its own branch, and team changes reach `
 
 Everything else is your call.
 
+## Data and ideas
+
+- **[254 data sources and APIs](data-sources/SOURCES.md):** start here
+- **[9,279 dataset listings](data-sources/catalog/):** spreadsheets from city, state, New Jersey and U.S. portals
+- **[43 example projects](examples/README.md):** for inspiration
+- **[What to avoid](data-sources/AVOID.md):** sources that are off limits or need care
+
 ## Get started
 
 Each team has one [branch](../../branches). Replace `your-team-branch` below with yours. Branch names are working names and may change.
@@ -62,8 +69,6 @@ All optional.
 | | |
 |---|---|
 | [Setup notes](STACK.md) | Sponsor tool keys, habits and common errors |
-| [Data sources](data-sources/README.md) | Free data and APIs |
-| [Examples](examples/README.md) | Projects other people have built |
 | `foundation/` | Shared code for NYC addresses and dated data |
 | [`extras/`](extras/) | A visual guide |
 
