@@ -15,7 +15,9 @@ Everything else is your call.
 
 ## Data and ideas
 
-- **[254 data sources and APIs](data-sources/SOURCES.md):** start here
+- **[The plan](plan/TLDR.md):** start here. What we are building, each team's part, the shared contract and your first week
+- **[Your team's spec](specs/):** already approved, at `specs/<your-branch>.md`
+- **[254 data sources and APIs](data-sources/SOURCES.md)**
 - **[9,279 dataset listings](data-sources/catalog/):** spreadsheets from city, state, New Jersey and U.S. portals
 - **[43 example projects](examples/README.md):** for inspiration
 - **[What to avoid](data-sources/AVOID.md):** sources that are off limits or need care
