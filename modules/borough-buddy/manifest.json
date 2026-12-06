@@ -1,0 +1,34 @@
+{
+  "module": "borough-buddy",
+  "version": "0.1.0",
+  "does": "Forms small groups of nearby neighbours and picks a free public place for them to meet",
+  "for": "Renters aged 22-35 who want to make friends nearby (test region: New Brunswick, NJ)",
+  "works_alone": "Matches made-up residents and ranks venues from venues.json with no network or keys",
+  "sponsors": {
+    "deepagents": "member agents and the friendly message writer (planned; not in this folder yet)",
+    "e2b": "simulated neighbourhoods of hundreds of made-up residents (planned)",
+    "aws": "Bedrock for every model call, labelled borough-buddy (planned)"
+  },
+  "sources": [
+    {
+      "id": "nb-venues-hand",
+      "name": "Hand-entered New Brunswick public venues (to be checked against the OpenStreetMap New Jersey extract)",
+      "url": "https://download.geofabrik.de/north-america/us/new-jersey.html",
+      "access": "saved file venues.json",
+      "terms_checked_on": "not checked",
+      "changes": "edited by hand"
+    }
+  ],
+  "place_keys": ["venue", "area"],
+  "exposes": [
+    {"function": "post_intent", "input": {"intent": "Intent (SHARED.md)"}, "output": ["answer", "status", "reason"]},
+    {"function": "list_matches", "input": {"user_id": "string"}, "output": ["Plan (SHARED.md) with public venue fields"]},
+    {"function": "find_candidate_groups", "input": {"residents": "private profiles"}, "output": ["candidate groups: ids, shared tags, shared slots, scores, coarse meeting area"]},
+    {"function": "find_suitable_venues", "input": {"group": "candidate group"}, "output": ["public venues with score and why"]}
+  ],
+  "calls": [],
+  "safety": {
+    "personal_data": "home location, availability, age and block lists stay inside the service; outputs carry ids, shared tags and a meeting area rounded to about 500 m",
+    "acts_without_approval": false
+  }
+}
