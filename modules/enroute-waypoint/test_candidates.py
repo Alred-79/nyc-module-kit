@@ -31,6 +31,15 @@ class Candidates(unittest.TestCase):
         fresh = place("fresh")
         self.assertEqual(candidates.filter_candidates([previous, fresh], {}, {"seen"}), [fresh])
 
+    def test_batch_keeps_first_eligible_record_for_each_place_id(self):
+        ineligible = place("same", detour=301)
+        first = place("same", detour=200)
+        duplicate = place("same", detour=100)
+        other = place("other", detour=150)
+        options = [ineligible, first, duplicate, other]
+        self.assertEqual(candidates.filter_candidates(options), [first, other])
+        self.assertEqual(candidates.pick_suggestions(options), [other])
+
     def test_missing_required_fields_excluded(self):
         complete = place("complete")
         for field in complete:

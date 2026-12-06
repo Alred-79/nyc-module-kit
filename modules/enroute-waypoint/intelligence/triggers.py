@@ -4,7 +4,7 @@ import math
 
 
 LATITUDE = "lat"
-LONGITUDE = "lon"
+LONGITUDE = "lng"
 NAVIGATION_ACTIVE = "navigation_active"
 LAST_CHECK_POSITION = "last_check_position"
 LAST_SUGGESTION_TIME = "last_suggestion_time"

@@ -3,9 +3,9 @@
 import math
 
 
-PLACE_ID = "id"
+PLACE_ID = "place_id"
 NAME = "name"
-CATEGORY = "category"
+CATEGORY = "category"  # Discovery field pending Person 2's contract.
 DETOUR_SECONDS = "detour_seconds"
 IS_KNOWN_CHAIN = "is_known_chain"
 RATING = "rating"
@@ -25,6 +25,7 @@ def filter_candidates(candidates, settings=None, already_suggested=()):
     settings = settings if settings is not None else {}
     max_detour = settings.get(MAX_DETOUR_SECONDS, DEFAULT_MAX_DETOUR_SECONDS)
     eligible = []
+    seen_ids = set(already_suggested)
     for candidate in candidates:
         if not isinstance(candidate, dict):
             continue
@@ -34,11 +35,13 @@ def filter_candidates(candidates, settings=None, already_suggested=()):
         ):
             continue
         # A false flag means no known chain match.
-        if candidate.get(IS_KNOWN_CHAIN) is not False or candidate[PLACE_ID] in already_suggested:
+        place_id = candidate[PLACE_ID]
+        if candidate.get(IS_KNOWN_CHAIN) is not False or place_id in seen_ids:
             continue
         detour = candidate.get(DETOUR_SECONDS)
         if _nonnegative_number(detour) and detour <= max_detour:
             eligible.append(candidate)
+            seen_ids.add(place_id)
     return eligible
 
 
