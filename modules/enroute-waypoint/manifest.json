@@ -1,0 +1,63 @@
+{
+  "module": "enroute-waypoint",
+  "version": "0.1.0",
+  "does": "Answers a question about street trees at a tax lot",
+  "for": "A resident asking about their lot",
+  "works_alone": "Fetches the data and answers by itself",
+  "sponsors": {"deepagents": "runs the agent", "gemini": "answers the question", "e2b": "runs approved model-written code"},
+  "sources": [
+    {
+      "id": "tree-census-2015",
+      "name": "2015 Street Tree Census, NYC Open Data",
+      "url": "https://data.cityofnewyork.us/d/uvpi-gqnh",
+      "access": "official public API, no key",
+      "terms_checked_on": "not checked",
+      "changes": "fixed 2015 survey"
+    }
+  ],
+  "place_keys": [
+    "bin",
+    "bbl"
+  ],
+  "fact_fields": [
+    "kind",
+    "place",
+    "value",
+    "source",
+    "valid_from",
+    "valid_to",
+    "known_at",
+    "fetched_at",
+    "raw_hash"
+  ],
+  "exposes": [
+    {
+      "function": "trees_at",
+      "input": {
+        "bbl": "string"
+      },
+      "output": [
+        "answer or UNKNOWN",
+        "reason",
+        "as_of",
+        "evidence"
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "module": "external: Gemini API",
+      "function": "generate (receives the question and tool results)",
+      "if_missing": "the agent does not run; trees_at still works"
+    },
+    {
+      "module": "external: E2B sandbox",
+      "function": "run_code (model-written code, only after the person approves, internet off)",
+      "if_missing": "no code is run"
+    }
+  ],
+  "safety": {
+    "personal_data": "none",
+    "acts_without_approval": false
+  }
+}
