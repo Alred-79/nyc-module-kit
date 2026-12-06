@@ -6,8 +6,8 @@
    "venue_id": "nb-buccleuch-park",
    "name": "Buccleuch Park",
    "kind": "park",
-   "lat": 40.5078,
-   "lon": -74.4566,
+   "lat": 40.5048,
+   "lon": -74.4596,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -26,16 +26,16 @@
     "yoga"
    ],
    "note": "Big park by the river with fields and trails",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "USGS place name via topozone.com"
   },
   {
    "venue_id": "nb-boyd-park",
    "name": "Elmer B. Boyd Park",
    "kind": "park",
-   "lat": 40.4945,
-   "lon": -74.4402,
+   "lat": 40.4905,
+   "lon": -74.4363,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -53,16 +53,16 @@
     "dogs"
    ],
    "note": "Riverfront park with an amphitheater and the Raritan path",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "Wikipedia"
   },
   {
    "venue_id": "nb-feaster-park",
    "name": "Feaster Park",
    "kind": "park",
-   "lat": 40.4862,
-   "lon": -74.4527,
+   "lat": 40.4846,
+   "lon": -74.4428,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -79,16 +79,41 @@
     "dogs"
    ],
    "note": "Neighbourhood park with courts and a community garden",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
+   "source": "hand-entered; locations checked 2026-12-06",
    "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "coords_note": "near 50 Handy St, US Census geocoder; park lies between Commercial and Throop Aves (about 150 m)"
+  },
+  {
+   "venue_id": "nb-pittman-park",
+   "name": "Pittman Park",
+   "kind": "park",
+   "lat": 40.4834,
+   "lon": -74.4415,
+   "area": "new-brunswick-nj",
+   "free": true,
+   "indoor": false,
+   "step_free": null,
+   "open": {
+    "morning": true,
+    "afternoon": true,
+    "evening": false
+   },
+   "good_for": [
+    "basketball",
+    "running",
+    "dogs"
+   ],
+   "note": "Small park next to Feaster Park, across Handy St",
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": false,
+   "coords_note": "near 50 Handy St, US Census geocoder; across Handy St from Feaster Park (about 150 m)"
   },
   {
    "venue_id": "nb-kossuth-park",
    "name": "Kossuth Park",
    "kind": "park",
-   "lat": 40.4983,
-   "lon": -74.4558,
+   "lat": 40.4957,
+   "lon": -74.4535,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -105,16 +130,16 @@
     "chess"
    ],
    "note": "Small Fifth Ward park with benches",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "USGS place name via topozone.com"
   },
   {
    "venue_id": "nb-free-public-library",
    "name": "New Brunswick Free Public Library",
    "kind": "library",
-   "lat": 40.4926,
-   "lon": -74.4474,
+   "lat": 40.4916,
+   "lon": -74.4457,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": true,
@@ -132,16 +157,16 @@
     "film"
    ],
    "note": "Free public library on Livingston Ave; check evening hours",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "US Census geocoder (street address): 60 Livingston Ave"
   },
   {
    "venue_id": "nb-monument-square",
    "name": "Monument Square",
    "kind": "plaza",
-   "lat": 40.4921,
-   "lon": -74.4458,
+   "lat": 40.4938,
+   "lon": -74.4437,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -157,16 +182,16 @@
     "photography"
    ],
    "note": "Plaza at George St and Livingston Ave, near cafes",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "US Census geocoder (street address): 1 Livingston Ave, at George St"
   },
   {
    "venue_id": "nb-kilmer-square",
    "name": "Kilmer Square",
    "kind": "plaza",
-   "lat": 40.4956,
-   "lon": -74.4436,
+   "lat": 40.4966,
+   "lon": -74.444,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -183,16 +208,16 @@
     "comedy"
    ],
    "note": "Downtown plaza on Albany St by restaurants and theatres",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "US Census geocoder (street address): 100 Albany St, at George St"
   },
   {
    "venue_id": "nb-voorhees-mall",
    "name": "Voorhees Mall",
    "kind": "campus",
-   "lat": 40.5003,
-   "lon": -74.4474,
+   "lat": 40.5002,
+   "lon": -74.4495,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -209,16 +234,16 @@
     "board games"
    ],
    "note": "Open lawn on Rutgers College Ave campus, open to the public",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
+   "source": "hand-entered; locations checked 2026-12-06",
    "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "coords_note": "middle of the lawn between Hamilton St, George St, College Ave and Seminary Pl (about 150 m)"
   },
   {
    "venue_id": "nb-alexander-library",
    "name": "Alexander Library (Rutgers)",
    "kind": "library",
-   "lat": 40.5046,
-   "lon": -74.4522,
+   "lat": 40.5032,
+   "lon": -74.4518,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": true,
@@ -234,16 +259,16 @@
     "film"
    ],
    "note": "University library; visitors allowed, may need ID after dark",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "US Census geocoder (street address): 169 College Ave"
   },
   {
    "venue_id": "nb-zimmerli",
    "name": "Zimmerli Art Museum",
    "kind": "museum",
-   "lat": 40.4997,
-   "lon": -74.4462,
+   "lat": 40.4988,
+   "lon": -74.4485,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": true,
@@ -257,17 +282,17 @@
     "art",
     "photography"
    ],
-   "note": "Free admission art museum; afternoons only",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "note": "Free admission art museum on Voorhees Mall; check hours",
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "US Census geocoder (street address): 71 Hamilton St"
   },
   {
    "venue_id": "nb-geology-museum",
    "name": "Rutgers Geology Museum",
    "kind": "museum",
-   "lat": 40.4986,
-   "lon": -74.4468,
+   "lat": 40.4978,
+   "lon": -74.4466,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": true,
@@ -283,15 +308,15 @@
     "volunteering"
    ],
    "note": "Free museum in Geology Hall; short hours",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "US Census geocoder (street address): Geology Hall, 85 Somerset St"
   },
   {
    "venue_id": "nb-student-center",
    "name": "Rutgers Student Center lobby",
    "kind": "community",
-   "lat": 40.5029,
+   "lat": 40.5025,
    "lon": -74.4513,
    "area": "new-brunswick-nj",
    "free": true,
@@ -309,16 +334,16 @@
     "chess"
    ],
    "note": "Public lobby and lounges on College Ave",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "US Census geocoder (street address): 126 College Ave"
   },
   {
    "venue_id": "nb-old-queens",
    "name": "Old Queens lawn",
    "kind": "campus",
    "lat": 40.4988,
-   "lon": -74.4473,
+   "lon": -74.4463,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -334,16 +359,16 @@
     "coffee"
    ],
    "note": "Historic quad by Somerset St, open to the public",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "Wikipedia"
   },
   {
    "venue_id": "nb-raritan-riverwalk",
    "name": "Raritan riverfront path (Albany St Bridge)",
    "kind": "park",
-   "lat": 40.4968,
-   "lon": -74.4389,
+   "lat": 40.4955,
+   "lon": -74.4385,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -360,42 +385,16 @@
     "dogs"
    ],
    "note": "Walking path along the river below Route 18",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
+   "source": "hand-entered; locations checked 2026-12-06",
    "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
-  },
-  {
-   "venue_id": "nb-rutgers-gardens",
-   "name": "Rutgers Gardens",
-   "kind": "garden",
-   "lat": 40.4734,
-   "lon": -74.4224,
-   "area": "new-brunswick-nj",
-   "free": true,
-   "indoor": false,
-   "step_free": null,
-   "open": {
-    "morning": true,
-    "afternoon": true,
-    "evening": false
-   },
-   "good_for": [
-    "gardening",
-    "photography",
-    "hiking",
-    "dogs"
-   ],
-   "note": "Free public gardens about 3 km south-east; bus or bike",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "coords_note": "riverfront path below Route 18 near the Albany St Bridge (about 200 m)"
   },
   {
    "venue_id": "nb-station-plaza",
    "name": "Plaza by New Brunswick train station",
    "kind": "plaza",
-   "lat": 40.497,
-   "lon": -74.4452,
+   "lat": 40.4964,
+   "lon": -74.4464,
    "area": "new-brunswick-nj",
    "free": true,
    "indoor": false,
@@ -410,9 +409,9 @@
     "art"
    ],
    "note": "Public plaza by the train station",
-   "source": "hand-entered (OSM NJ extract not reachable from the build machine)",
-   "coords_checked": false,
-   "coords_note": "approximate, from public maps; check against the OSM New Jersey extract before the demo"
+   "source": "hand-entered; locations checked 2026-12-06",
+   "coords_checked": true,
+   "coords_note": "Wikipedia: New Brunswick station, 1 Railroad Plaza"
   }
  ]
 }

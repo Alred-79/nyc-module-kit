@@ -10,7 +10,7 @@ Standard library only. No network, no keys.
 |---|---|
 | `matching.py` | `find_candidate_groups(residents)`: the deterministic matcher (ported from the team's TypeScript engine). Same input, same groups. |
 | `residents.py` | `make_residents(n, seed)`: made-up New Brunswick residents. No real people. |
-| `venues.json` | 16 free public places in New Brunswick (parks, libraries, plazas, free museums). |
+| `venues.json` | 16 free public places in New Brunswick (parks, libraries, plazas, free museums). Locations checked Dec 6 against the US Census geocoder, Wikipedia and USGS place names; 4 are marked `coords_checked: false` because they are only accurate to about 150-200 m. |
 | `venues.py` | `find_suitable_venues(group)`: ranks venues for a group by distance, activity fit, opening time and weather. |
 | `service.py` | `post_intent`, `list_matches` (names from [SHARED.md](../../plan/SHARED.md)). Applies the 15-person rule and builds proposed `Plan`s. |
 
@@ -31,5 +31,5 @@ python3 -m unittest
 
 ## Limits
 
-- Venue coordinates and hours were entered by hand, because the OpenStreetMap extract could not be downloaded from the build machine. Each venue has `coords_checked: false`. Check them against the OSM New Jersey extract or a map before the demo.
+- Venue hours were entered by hand and are not checked. Four venue locations are approximate (see `coords_note`).
 - Not built yet: `respond`, `solve_group` (quorum on plan versions), re-plan on `route.affected`, building groups, E2B simulations, Deep Agents message writer.
