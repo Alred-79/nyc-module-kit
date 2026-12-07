@@ -106,6 +106,7 @@ class ServiceContractTests(unittest.TestCase):
         try:
             service._ledger = Store()
             report = {'report_id': 'r1', 'kind': 'summons', 'state': 'verified',
+                      'subject_key': {'type': 'summons_number', 'value': 'hmac-sha256:' + 'a' * 64},
                       'claim': {'field': 'hearing_date', 'value': '2026-12-20'}}
             verification = {'verification_id': 'v1', 'report_id': 'r1', 'result': 'verified', 'official_status': 'agrees',
                             'check_id': 'deadlines.summons@0.1.0',

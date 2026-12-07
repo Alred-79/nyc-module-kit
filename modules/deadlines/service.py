@@ -123,6 +123,12 @@ def handle_verified_summons(report, verification, *, user_id, calendar_id, now=N
     claim = report.get('claim', {})
     if claim.get('field') != 'hearing_date':
         raise ValueError('verified hearing date claim required')
+    subject = report.get('subject_key', {})
+    import re
+    if (not isinstance(subject, dict) or subject.get('type') != 'summons_number'
+            or not isinstance(subject.get('value'), str)
+            or not re.fullmatch(r'hmac-sha256:[0-9a-f]{64}', subject['value'])):
+        raise ValueError('keyed summons subject required')
     from datetime import date, datetime, timedelta
     from zoneinfo import ZoneInfo
     current = datetime.fromisoformat(now.replace('Z', '+00:00')) if now else datetime.now(ZoneInfo('America/New_York'))
@@ -139,6 +145,19 @@ def handle_verified_summons(report, verification, *, user_id, calendar_id, now=N
         if observed.tzinfo is None or not timedelta(0) <= current_utc - observed.astimezone(ZoneInfo('UTC')) <= timedelta(days=2):
             raise ValueError('OATH verification source must be fresh and timezone-aware')
     hearing = date.fromisoformat(claim['value'])
+    if hasattr(_store(), 'record_deadline'):
+        oath = next(source for source in verification['sources'] if source['dataset_id'] == 'jz4z-kudi')
+        from uuid import uuid5, NAMESPACE_URL
+        local_today = current.astimezone(ZoneInfo('America/New_York')).date()
+        deadline_id = str(uuid5(NAMESPACE_URL, f"{user_id}:{subject['value']}:oath_hearing:{hearing.isoformat()}:{verification['verification_id']}"))
+        _store().record_deadline({
+            'deadline_id': deadline_id, 'user_id': user_id, 'key_type': 'summons_number',
+            'key_hash': subject['value'], 'kind': 'oath_hearing', 'due_on': hearing.isoformat(),
+            'source_fact': {'dataset_id': 'jz4z-kudi', 'row_ref': oath['row_ref'], 'as_of': oath['as_of']},
+            'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi', 'confidence': 'high',
+            'status': 'passed' if hearing < local_today else 'due' if hearing == local_today else 'upcoming',
+            'playbook_id': 'oath-never-default', 'run_id': verification['verification_id'],
+        })
     reminder = datetime.combine(hearing - timedelta(days=1), datetime.min.time(), tzinfo=ZoneInfo('America/New_York')).replace(hour=9)
     if reminder <= current:
         reminder = datetime.combine(hearing, datetime.min.time(), tzinfo=ZoneInfo('America/New_York')).replace(hour=9)
@@ -152,21 +171,32 @@ def handle_verified_summons(report, verification, *, user_id, calendar_id, now=N
         preview=f'Add a reminder for your OATH hearing on {hearing.isoformat()}.',
         proposed_by='module',
     )
-    return {'status': 'proposed' if action['status'] == 'proposed' else 'executed',
+    return {'status': action['status'],
             'action': action}
 
 
 def deadlines_for(user_id, *, keys=None, horizon_days=90, now=None):
+    store = _store()
+    if hasattr(store, 'deadlines_for'):
+        return store.deadlines_for(user_id, keys=keys, horizon_days=90 if horizon_days is None else horizon_days, now=now)
     return _book().deadlines_for(user_id, keys=keys, horizon_days=horizon_days, now=now)
 
 
 def due_events(*, now=None, lead_days=7):
     """Internal scheduler hook; host publishes returned items as deadline.due."""
+    store = _store()
+    if hasattr(store, 'emit_due_deadlines'):
+        store.emit_due_deadlines(now=now, lead_days=lead_days)
+        return [event['payload'] for event in store.pending_events()
+                if event['topic'] == 'deadline.due']
     return _book().due_events(now=now, lead_days=lead_days)
 
 
 def ack_due(deadline_id):
     """Internal bus hook; acknowledge only after publication succeeds."""
+    store = _store()
+    if hasattr(store, 'ack_due'):
+        return store.ack_due(deadline_id)
     return _book().ack_due(deadline_id)
 
 
@@ -179,6 +209,17 @@ def expire_ledger_items():
 
 
 jobs = [{"name": "expire-ledger-items", "every": "1m", "run": expire_ledger_items}]
+
+
+def publish_due_deadlines():
+    """Enqueue dated hearing reminders for the shared event publisher."""
+    store = _store()
+    if not hasattr(store, 'emit_due_deadlines'):
+        return 0
+    return store.emit_due_deadlines()
+
+
+jobs.append({"name": "publish-due-deadlines", "every": "5m", "run": publish_due_deadlines})
 
 
 def install_event_publisher(publisher):

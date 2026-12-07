@@ -146,3 +146,80 @@ class DurableLedgerTests(unittest.TestCase):
         retry = DurableLedger(self.path, self.clock).propose_action('u1', **kwargs)
         self.assertEqual(retry['action_id'], first['action_id'])
         self.assertEqual(sum(e['topic'] == 'action.proposed' for e in ledger.pending_events()), 1)
+
+    def test_deadline_persists_and_emits_once_to_outbox(self):
+        ledger = DurableLedger(self.path, self.clock)
+        deadline = {'deadline_id': 'd1', 'user_id': 'u1', 'key_hash': 'hmac-sha256:' + 'a' * 64,
+                    'kind': 'oath_hearing', 'due_on': '2026-12-10', 'source_fact': {'dataset_id': 'jz4z-kudi'},
+                    'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi', 'playbook_id': 'oath-never-default',
+                    'run_id': 'v1', 'confidence': 'high', 'status': 'upcoming'}
+        ledger.record_deadline(deadline)
+        self.assertEqual(ledger.deadlines_for('u1')[0]['deadline_id'], 'd1')
+        self.assertEqual(ledger.emit_due_deadlines(), 1)
+        self.assertEqual(ledger.emit_due_deadlines(), 0)
+        event = ledger.pending_events()[0]
+        self.assertEqual(event['topic'], 'deadline.due')
+        self.assertEqual(event['event_id'], 'deadline:d1')
+
+    def test_rescheduled_deadline_retires_stale_pending_event(self):
+        ledger = DurableLedger(self.path, self.clock)
+        base = {'user_id': 'u1', 'key_hash': 'hmac-sha256:' + 'b' * 64,
+                'kind': 'oath_hearing', 'source_fact': {'dataset_id': 'jz4z-kudi'},
+                'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi', 'playbook_id': 'oath-never-default', 'run_id': 'v1'}
+        ledger.record_deadline(dict(base, deadline_id='old', due_on='2026-12-10'))
+        ledger.emit_due_deadlines()
+        self.assertEqual(ledger.pending_events()[0]['event_id'], 'deadline:old')
+        ledger.record_deadline(dict(base, deadline_id='new', due_on='2026-12-11', run_id='v2'))
+        self.assertEqual(ledger.pending_events(), [])
+        self.assertEqual(ledger.emit_due_deadlines(), 1)
+        self.assertEqual(ledger.pending_events()[0]['event_id'], 'deadline:new')
+
+    def test_reverification_same_due_date_does_not_reset_emitted_event(self):
+        ledger = DurableLedger(self.path, self.clock)
+        common = {'user_id': 'u1', 'key_hash': 'hmac-sha256:' + 'c' * 64,
+                  'kind': 'oath_hearing', 'due_on': '2026-12-10',
+                  'source_fact': {'dataset_id': 'jz4z-kudi'}, 'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi',
+                  'playbook_id': 'oath-never-default'}
+        ledger.record_deadline(dict(common, deadline_id='v1', run_id='v1'))
+        self.assertEqual(ledger.emit_due_deadlines(), 1)
+        self.assertTrue(ledger.ack_due('v1'))
+        ledger.record_deadline(dict(common, deadline_id='v2', run_id='v2'))
+        self.assertEqual(ledger.emit_due_deadlines(), 0)
+        self.assertEqual(ledger.pending_events(), [])
+
+    def test_same_date_record_returns_canonical_deadline_id(self):
+        ledger = DurableLedger(self.path, self.clock)
+        record = {'deadline_id': 'first', 'user_id': 'u1', 'key_hash': 'hmac-sha256:' + 'd' * 64,
+                  'kind': 'oath_hearing', 'due_on': '2026-12-10', 'source_fact': {}, 'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi',
+                  'playbook_id': 'oath-never-default', 'run_id': 'v1'}
+        self.assertEqual(ledger.record_deadline(record)['deadline_id'], 'first')
+        second = dict(record, deadline_id='second', run_id='v2')
+        self.assertEqual(ledger.record_deadline(second)['deadline_id'], 'first')
+
+    def test_deadline_status_advances_with_clock(self):
+        ledger = DurableLedger(self.path, self.clock)
+        ledger.record_deadline({'deadline_id': 'd', 'user_id': 'u1', 'key_hash': 'hmac-sha256:' + 'e' * 64,
+            'kind': 'oath_hearing', 'due_on': '2026-12-08', 'source_fact': {},
+            'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi', 'playbook_id': 'oath-never-default', 'run_id': 'v'})
+        self.assertEqual(ledger.deadlines_for('u1')[0]['status'], 'upcoming')
+        self.now = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
+        self.assertEqual(ledger.deadlines_for('u1')[0]['status'], 'due')
+
+    def test_due_event_status_is_recomputed_at_emit_time(self):
+        ledger = DurableLedger(self.path, self.clock)
+        deadline = {'deadline_id': 'd-today', 'user_id': 'u1', 'key_hash': 'hmac-sha256:' + 'f' * 64,
+                    'kind': 'oath_hearing', 'due_on': '2026-12-08', 'source_fact': {},
+                    'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi', 'playbook_id': 'oath-never-default', 'run_id': 'v'}
+        ledger.record_deadline(deadline)
+        self.assertEqual(ledger.emit_due_deadlines(lead_days=0), 0)
+        self.now = datetime(2026, 12, 8, 12, tzinfo=timezone.utc)
+        self.assertEqual(ledger.emit_due_deadlines(lead_days=0), 1)
+        self.assertEqual(ledger.pending_events()[0]['payload']['status'], 'due')
+
+    def test_deadlines_for_keeps_recent_passed_status_visible(self):
+        ledger = DurableLedger(self.path, self.clock)
+        ledger.record_deadline({'deadline_id': 'd-past', 'user_id': 'u1', 'key_hash': 'hmac-sha256:' + '1' * 64,
+            'kind': 'oath_hearing', 'due_on': '2026-12-05', 'source_fact': {},
+            'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi', 'playbook_id': 'oath-never-default', 'run_id': 'v'})
+        found = ledger.deadlines_for('u1')
+        self.assertEqual(found[0]['status'], 'passed')

@@ -91,6 +91,7 @@ class DurableLedger:
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('CREATE TABLE IF NOT EXISTS ledger_state (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS ledger_outbox (event_id TEXT PRIMARY KEY, topic TEXT NOT NULL, payload TEXT NOT NULL, delivered INTEGER NOT NULL DEFAULT 0)')
+            db.execute('CREATE TABLE IF NOT EXISTS deadlines (deadline_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, key_hash TEXT NOT NULL, kind TEXT NOT NULL, due_on TEXT NOT NULL, body TEXT NOT NULL, emitted INTEGER NOT NULL DEFAULT 0, UNIQUE(user_id, key_hash, kind))')
 
     def _call(self, method, *args, **kwargs):
         db = sqlite3.connect(self.path, timeout=30)
@@ -247,6 +248,82 @@ class DurableLedger:
     def pending_event_count(self):
         with closing(sqlite3.connect(self.path)) as db:
             return db.execute('SELECT COUNT(*) FROM ledger_outbox WHERE delivered=0').fetchone()[0]
+
+    def record_deadline(self, deadline):
+        required = {'deadline_id', 'user_id', 'key_hash', 'kind', 'due_on', 'source_fact', 'cite', 'playbook_id', 'run_id'}
+        if not isinstance(deadline, dict) or not required.issubset(deadline):
+            raise ValueError('complete deadline record required')
+        import re
+        from datetime import date
+        if not re.fullmatch(r'hmac-sha256:[0-9a-f]{64}', deadline['key_hash']):
+            raise ValueError('keyed summons hash required')
+        date.fromisoformat(deadline['due_on'])
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            previous = db.execute('SELECT deadline_id,due_on,emitted FROM deadlines WHERE user_id=? AND key_hash=? AND kind=?',
+                                  (deadline['user_id'], deadline['key_hash'], deadline['kind'])).fetchone()
+            event_id = deadline['deadline_id']
+            emitted = 0
+            if previous and previous[1] == deadline['due_on']:
+                event_id, emitted = previous[0], previous[2]
+            elif previous:
+                db.execute('DELETE FROM ledger_outbox WHERE event_id=? AND delivered=0', ('deadline:' + previous[0],))
+            stored = dict(deadline, deadline_id=event_id)
+            from zoneinfo import ZoneInfo
+            today = self.clock().astimezone(ZoneInfo('America/New_York')).date()
+            due = date.fromisoformat(stored['due_on'])
+            stored['status'] = 'passed' if due < today else 'due' if due == today else 'upcoming'
+            db.execute('INSERT INTO deadlines(deadline_id,user_id,key_hash,kind,due_on,body,emitted) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,key_hash,kind) DO UPDATE SET deadline_id=excluded.deadline_id,due_on=excluded.due_on,body=excluded.body,emitted=excluded.emitted',
+                       (event_id, deadline['user_id'], deadline['key_hash'], deadline['kind'], deadline['due_on'], json.dumps(stored), emitted))
+            db.commit()
+        return deepcopy(stored)
+
+    def deadlines_for(self, user_id, *, keys=None, horizon_days=90, now=None):
+        from datetime import date, datetime, timedelta
+        from zoneinfo import ZoneInfo
+        if isinstance(horizon_days, bool) or not isinstance(horizon_days, int) or horizon_days < 0:
+            raise ValueError('invalid horizon')
+        current = datetime.fromisoformat(now.replace('Z', '+00:00')) if now else self.clock()
+        if current.tzinfo is None:
+            raise ValueError('now must be timezone-aware')
+        today = current.astimezone(ZoneInfo('America/New_York')).date()
+        start = today - timedelta(days=30)
+        end = today + timedelta(days=horizon_days)
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute('SELECT body FROM deadlines WHERE user_id=? AND due_on BETWEEN ? AND ? ORDER BY due_on', (user_id, start.isoformat(), end.isoformat())).fetchall()
+        items = [json.loads(row[0]) for row in rows]
+        for item in items:
+            due = date.fromisoformat(item['due_on'])
+            item['status'] = 'passed' if due < today else 'due' if due == today else 'upcoming'
+        allowed = set(keys) if keys is not None else None
+        return [item for item in items if allowed is None or item['key_hash'] in allowed]
+
+    def emit_due_deadlines(self, *, now=None, lead_days=7):
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        if isinstance(lead_days, bool) or not isinstance(lead_days, int) or not 0 <= lead_days <= 90:
+            raise ValueError('lead_days must be 0..90')
+        current = datetime.fromisoformat(now.replace('Z', '+00:00')) if now else self.clock()
+        if current.tzinfo is None:
+            raise ValueError('now must be timezone-aware')
+        today = current.astimezone(ZoneInfo('America/New_York')).date()
+        through = today + timedelta(days=lead_days)
+        with closing(sqlite3.connect(self.path, timeout=30)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            rows = db.execute('SELECT deadline_id,body FROM deadlines WHERE emitted=0 AND due_on BETWEEN ? AND ?', (today.isoformat(), through.isoformat())).fetchall()
+            for deadline_id, body in rows:
+                payload = json.loads(body)
+                due = datetime.fromisoformat(payload['due_on']).date()
+                payload['status'] = 'passed' if due < today else 'due' if due == today else 'upcoming'
+                event_id = 'deadline:' + deadline_id
+                db.execute('INSERT OR IGNORE INTO ledger_outbox(event_id,topic,payload,delivered) VALUES(?,?,?,0)',
+                           (event_id, 'deadline.due', json.dumps(payload)))
+                db.execute('UPDATE deadlines SET emitted=1 WHERE deadline_id=?', (deadline_id,))
+            db.commit()
+        return len(rows)
+
+    def ack_due(self, deadline_id):
+        return self.ack_event('deadline:' + deadline_id)
 
     def ack_event(self, event_id):
         with closing(sqlite3.connect(self.path)) as db:
