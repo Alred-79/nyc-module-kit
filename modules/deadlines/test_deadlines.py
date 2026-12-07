@@ -17,6 +17,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import HTTPRedirectHandler
 
 import cards_render
 import collect_oath
@@ -446,6 +447,32 @@ class OathCollectionTests(unittest.TestCase):
         self.assertEqual(quality["conflicting_tickets_excluded"], 1)
         self.assertEqual(quality["invalid_ticket_rows_skipped"], 1)
 
+    def test_collection_paginates_each_stratum_and_validates_page_provenance(self):
+        metadata = {"rowsUpdatedAt": 1733011200}
+        all_filters = list(collect_oath.STRATA.values())
+        calls = []
+
+        def fetch(url):
+            if url == collect_oath.CATALOG:
+                return metadata
+            params = parse_qs(urlsplit(url).query)
+            stratum = all_filters.index(params["$where"][0])
+            offset, limit = (int(params[key][0]) for key in ("$offset", "$limit"))
+            self.assertEqual(params["$order"], [":id"])
+            calls.append((stratum, offset, limit))
+            # The last stratum ends with a short second page.
+            end = min(offset + limit, 32) if stratum == 3 else offset + limit
+            return [{"ticket_number": f"{stratum * 100 + index:010}"} for index in range(offset, end)]
+
+        snapshot = collect_oath.collect(fetch, page_size=25)
+        self.assertEqual(calls, [(stratum, offset, limit) for stratum in range(3)
+                                 for offset, limit in ((0, 25), (25, 25), (50, 25), (75, 10))] + [(3, 0, 25), (3, 25, 25)])
+        self.assertEqual(len(snapshot["oath_rows"]), 287)
+        self.assertEqual([(page["offset"], page["received"]) for page in snapshot["queries"][-2:]], [(0, 25), (25, 7)])
+        self.assertTrue(collect_oath._valid_public_data(snapshot))
+        snapshot["queries"][1]["offset"] = 0
+        self.assertFalse(collect_oath._valid_public_data(snapshot))
+
     def test_collection_rejects_partial_or_changing_snapshot(self):
         for changed, text in ((False, "at least 200"), (True, "updated OATH")):
             stamps = iter([1733011200, 1733011200 + changed])
@@ -467,6 +494,38 @@ class OathCollectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "HTTP 429"):
                 collect_oath._fetch_json(collect_oath.API)
             request.assert_called_once()
+
+    def test_transport_sends_app_token_only_to_official_endpoints(self):
+        fake_token = "fake-test-app-token"
+        untrusted = "https://example.invalid/resource/jz4z-kudi.json"
+        for url, authenticated in ((collect_oath.CATALOG, True), (f"{collect_oath.API}?$limit=1", True),
+                                   (untrusted, False)):
+            with self.subTest(url=url), patch.dict(os.environ, {collect_oath.APP_TOKEN_ENV: fake_token}), patch.object(
+                collect_oath, "urlopen", return_value=BytesIO(b"[]")
+            ) as open_request:
+                self.assertEqual(collect_oath._fetch_json(url), [])
+                request = open_request.call_args.args[0]
+                self.assertEqual(request.get_header("X-app-token") == fake_token, authenticated)
+                self.assertFalse(fake_token in request.full_url)
+                redirect = HTTPRedirectHandler().redirect_request(request, None, 302, "Found", {}, untrusted)
+                self.assertFalse(redirect.has_header("X-app-token"))
+
+    def test_transport_allows_an_unset_or_empty_app_token(self):
+        for env in ({}, {collect_oath.APP_TOKEN_ENV: ""}):
+            with patch.dict(os.environ, env, clear=True), patch.object(
+                collect_oath, "urlopen", return_value=BytesIO(b"[]")
+            ) as open_request:
+                self.assertEqual(collect_oath._fetch_json(collect_oath.API), [])
+                self.assertFalse(open_request.call_args.args[0].has_header("X-app-token"))
+
+    def test_transport_rejects_invalid_app_token_without_disclosing_it(self):
+        fake_token = "fake-test-app-token\r\n"
+        with patch.dict(os.environ, {collect_oath.APP_TOKEN_ENV: fake_token}), patch.object(
+            collect_oath, "urlopen"
+        ) as open_request:
+            with self.assertRaisesRegex(ValueError, "^NYC Open Data application token has an invalid header format\\.$"):
+                collect_oath._fetch_json(collect_oath.API)
+            open_request.assert_not_called()
 
     def test_transport_rejects_an_oversized_body_without_retrying(self):
         with patch.object(collect_oath, "MAX_RESPONSE_BYTES", 4), patch.object(

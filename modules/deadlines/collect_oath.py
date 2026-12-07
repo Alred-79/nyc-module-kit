@@ -3,6 +3,8 @@
 Run from the repository root:
     python modules/deadlines/collect_oath.py
 
+NYC_OPEN_DATA_APP_TOKEN is optional and sent as a request header.
+
 This is a stratified convenience sample, not a random sample or a labelled
 replay evaluation. No raw response, ticket number, or pseudonymization key is
 written. Ticket aliases are stable only within one collection.
@@ -19,6 +21,7 @@ from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -60,6 +63,8 @@ STRATA = {
     "missing_status": "hearing_status IS NULL",
 }
 PAGE_SIZE = 85
+MIN_PAGE_SIZE = 20
+PUBLIC_PAGE_ORDER = ":id"
 MIN_ROWS = 200
 # Reviewed publisher codes. Preserve exact variants, and count unfamiliar
 # categories without persisting arbitrary strings that could contain PII.
@@ -79,12 +84,18 @@ KNOWN_RESULT = frozenset({
 })
 CODES = {"hearing_status": KNOWN_STATUS, "hearing_result": KNOWN_RESULT}
 TRANSIENT = {408, 429, 500, 502, 503, 504}
+APP_TOKEN_ENV = "NYC_OPEN_DATA_APP_TOKEN"
 
 
 def _fetch_json(url):
+    token = os.environ.get(APP_TOKEN_ENV) if url.partition("?")[0] in (API, CATALOG) else None
+    if token and not re.fullmatch(r"[!-~]+", token):
+        raise ValueError("NYC Open Data application token has an invalid header format.")
     for attempt in range(2):
         try:
             request = Request(url, headers={"Accept": "application/json", "User-Agent": "nyc-module-kit"})
+            if token:
+                request.add_unredirected_header("X-App-Token", token)
             with urlopen(request, timeout=30) as response:
                 body = response.read(MAX_RESPONSE_BYTES + 1)
                 if len(body) > MAX_RESPONSE_BYTES:
@@ -207,19 +218,29 @@ def _inventory(metadata, rows):
     return inventory
 
 
-def collect(fetch=_fetch_json):
+def collect(fetch=_fetch_json, *, page_size=PAGE_SIZE):
+    if type(page_size) is not int or not MIN_PAGE_SIZE <= page_size <= PAGE_SIZE:
+        raise ValueError(f"Page size must be between {MIN_PAGE_SIZE} and {PAGE_SIZE}.")
     metadata = fetch(CATALOG)
     started_at = datetime.now(timezone.utc)
     as_of = _source_time(metadata, started_at)
     pages = []
     queries = []
     for stratum, where in STRATA.items():
-        params = {"$select": ",".join(FIELDS), "$where": where, "$limit": PAGE_SIZE}
-        page = fetch(f"{API}?{urlencode(params)}")
-        if not isinstance(page, list) or len(page) > PAGE_SIZE:
-            raise ValueError("NYC Open Data returned an unexpected row response.")
-        pages.append(page)
-        queries.append({"stratum": stratum, "where": where, "limit": PAGE_SIZE, "received": len(page)})
+        for offset in range(0, PAGE_SIZE, page_size):
+            limit = min(page_size, PAGE_SIZE - offset)
+            params = {"$select": ",".join(FIELDS), "$where": where, "$limit": limit}
+            query = {"stratum": stratum, "where": where, "limit": limit}
+            if page_size < PAGE_SIZE:
+                params.update({"$order": PUBLIC_PAGE_ORDER, "$offset": offset})
+                query.update({"order": PUBLIC_PAGE_ORDER, "offset": offset})
+            page = fetch(f"{API}?{urlencode(params)}")
+            if not isinstance(page, list) or len(page) > limit:
+                raise ValueError("NYC Open Data returned an unexpected row response.")
+            pages.append(page)
+            queries.append({**query, "received": len(page)})
+            if len(page) < limit:
+                break
     retrieved_at = datetime.now(timezone.utc)
     confirmed_metadata = fetch(CATALOG)
     if _source_time(confirmed_metadata, datetime.now(timezone.utc)) != as_of:
@@ -383,13 +404,8 @@ def _valid_public_data(snapshot):
         aliases.add(alias)
     if not isinstance(quality, dict) or set(quality) - allowed_quality or not all(map(count, quality.values())):
         return False
-    if not isinstance(queries, list) or len(queries) != len(STRATA):
+    if not _valid_public_queries(queries, len(rows)):
         return False
-    for query, (stratum, where) in zip(queries, STRATA.items()):
-        if (not isinstance(query, dict) or set(query) != {"stratum", "where", "limit", "received"}
-            or (query["stratum"], query["where"], query["limit"]) != (stratum, where, PAGE_SIZE)
-            or not count(query["received"]) or query["received"] > PAGE_SIZE):
-            return False
     if not isinstance(inventory, dict) or set(inventory) != set(CODES):
         return False
     for field, codes in CODES.items():
@@ -407,9 +423,41 @@ def _valid_public_data(snapshot):
     return True
 
 
+def _valid_public_queries(queries, row_count):
+    if not isinstance(queries, list) or not queries or not isinstance(queries[0], dict):
+        return False
+    page_size = queries[0].get("limit")
+    if type(page_size) is not int or not MIN_PAGE_SIZE <= page_size <= PAGE_SIZE:
+        return False
+    pending = iter(queries)
+    total_received = 0
+    pages_checked = 0
+    for stratum, where in STRATA.items():
+        for offset in range(0, PAGE_SIZE, page_size):
+            limit = min(page_size, PAGE_SIZE - offset)
+            expected = {"stratum": stratum, "where": where, "limit": limit}
+            if page_size < PAGE_SIZE:
+                expected.update({"order": PUBLIC_PAGE_ORDER, "offset": offset})
+            query = next(pending, None)
+            if not isinstance(query, dict) or set(query) != {*expected, "received"}:
+                return False
+            if any(type(query[key]) is not type(value) or query[key] != value for key, value in expected.items()):
+                return False
+            received = query["received"]
+            if type(received) is not int or not 0 <= received <= limit:
+                return False
+            pages_checked += 1
+            total_received += received
+            if received < limit:
+                break
+    return total_received >= row_count and pages_checked == len(queries)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory-only", action="store_true", help="Print the reviewed publisher catalog profile.")
+    parser.add_argument("--page-size", type=int, default=PAGE_SIZE,
+                        help=f"Rows per request ({MIN_PAGE_SIZE}–{PAGE_SIZE}).")
     args = parser.parse_args()
     try:
         if args.inventory_only:
@@ -422,7 +470,7 @@ def main():
                 "fields": _inventory(metadata, []),
             }, indent=2))
             return
-        snapshot = collect()
+        snapshot = collect(page_size=args.page_size)
         _write_fixture(OUTPUT, snapshot)
     except (OSError, ValueError) as problem:
         parser.exit(1, f"OATH collection failed: {problem}\n")
