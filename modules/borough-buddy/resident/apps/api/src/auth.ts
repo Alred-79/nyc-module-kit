@@ -11,17 +11,21 @@ if (!secret || secret.length < 32) {
   throw new Error("AUTH_SECRET must contain at least 32 characters");
 }
 
-const baseURL = process.env.AUTH_BASE_URL ?? "http://localhost:4000";
+export const authBaseURL =
+  process.env.AUTH_BASE_URL ??
+  process.env.RENDER_EXTERNAL_URL ??
+  "http://localhost:4000";
 const passwordMode = process.env.BOROUGH_BUDDY_AUTH_MODE === "password";
-const trustedOrigins = [
-  process.env.CLIENT_ORIGIN ?? "http://localhost:8081",
-  "boroughbuddy://",
-  "exp://",
-];
+export const clientOrigin =
+  process.env.CLIENT_ORIGIN ??
+  process.env.RENDER_EXTERNAL_URL ??
+  "http://localhost:8081";
+const trustedOrigins = [clientOrigin, "boroughbuddy://"];
+if (process.env.NODE_ENV !== "production") trustedOrigins.push("exp://");
 
 export const auth = betterAuth({
   appName: "Borough Buddy",
-  baseURL,
+  baseURL: authBaseURL,
   secret,
   trustedOrigins,
   logger: { disabled: true },

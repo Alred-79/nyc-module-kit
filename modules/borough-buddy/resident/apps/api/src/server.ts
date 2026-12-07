@@ -1,15 +1,18 @@
 import "dotenv/config";
+import { access } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "@fastify/cors";
+import staticFiles from "@fastify/static";
 import Fastify from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import { apiPool, closePools } from "@boroughbuddy/db";
 import { v7 } from "uuid";
-import { auth } from "./auth.js";
+import { auth, authBaseURL, clientOrigin } from "./auth.js";
 import { registerRoutes } from "./routes.js";
 
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
 const host = process.env.API_HOST ?? "0.0.0.0";
-const clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:8081";
 
 const app = Fastify({
   logger: {
@@ -50,7 +53,10 @@ app.route({
   url: "/api/auth/*",
   async handler(request, reply) {
     try {
-      const url = new URL(request.url, "http://" + request.headers.host);
+      const url = new URL(authBaseURL);
+      const requestTarget = new URL(request.url, url);
+      url.pathname = requestTarget.pathname;
+      url.search = requestTarget.search;
       const headers = fromNodeHeaders(request.headers);
       const req = new Request(url.toString(), {
         method: request.method,
@@ -83,6 +89,29 @@ app.route({
 });
 
 registerRoutes(app);
+
+if (process.env.BOROUGH_BUDDY_SERVE_WEB === "true") {
+  const root = process.env.BOROUGH_BUDDY_WEB_ROOT
+    ? resolve(process.env.BOROUGH_BUDDY_WEB_ROOT)
+    : fileURLToPath(new URL("../../mobile/dist", import.meta.url));
+  await access(join(root, "index.html"));
+  await app.register(staticFiles, { root, cacheControl: false });
+  app.setNotFoundHandler((request, reply) => {
+    const path = request.url.split("?")[0] ?? "";
+    const isPage =
+      /^\/(?:welcome|onboarding|groups|messages|notifications|profile|events\/[\w-]+)\/?$/.test(
+        path,
+      );
+    if (isPage && (request.method === "GET" || request.method === "HEAD")) {
+      return reply.header("cache-control", "no-cache").sendFile("index.html");
+    }
+    return reply.code(404).type("application/problem+json").send({
+      type: "about:blank",
+      title: "Not found",
+      status: 404,
+    });
+  });
+}
 
 app.setErrorHandler((error, request, reply) => {
   const statusCode =

@@ -9,3 +9,7 @@ Set `DATABASE_URL`, `AUTH_DATABASE_URL`, `AUTH_SECRET`, `AUTH_BASE_URL`, `CLIENT
 For a pilot without email delivery, set `BOROUGH_BUDDY_AUTH_MODE=password` on the API and `EXPO_PUBLIC_BOROUGH_BUDDY_AUTH_MODE=password` when exporting the resident app. Use this on a fresh pilot environment so accounts from an earlier OTP deployment retain their original sign-in flow. Better Auth hashes passwords, and the separate building invite still controls membership. Email addresses are unverified and cannot recover passwords in this mode.
 
 Use `docker compose -f deploy/compose.yaml up -d --build`. Serve the API over HTTPS through a reverse proxy on the host, forwarding to `127.0.0.1:4000`. Point the Expo bundle's `EXPO_PUBLIC_API_URL` at that HTTPS URL. Use `/health` to check the process and confirm an invited test account can sign in and access its own building. Inspect an audited coordinator run for `ranking: bedrock_selected` after pilot data and the worker are enabled.
+
+## Render web service
+
+The example Blueprint in `deploy/render.yaml` builds Expo and serves its output through the same HTTPS service as the API. Render supplies the public URL. Use the Supabase session pooler and upload its CA certificate as a secret file named `supabase-ca.crt`. Both runtime database URLs must use `sslmode=verify-full` and `sslrootcert=/etc/secrets/supabase-ca.crt`. Provide only the API and auth logins to this service. Run the worker separately on an always-on host.
