@@ -158,7 +158,7 @@ class Service:
             plan["version"] += 1
             plan["status"], plan["stage"] = "changed", "reveal"
             plan["approvals"], plan["responses"] = [], {}
-            plan["_countered_by"].append(user_id)
+            plan["_countered_by"] = [user_id]
             self.negotiations.setdefault(plan_id, []).append({"user_id": user_id, "counter": _safe_counter(counter)})
             self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
                 "round": plan["round"], "seq": len(self.events) + 1, "actor": "member",
@@ -277,6 +277,7 @@ class Service:
         plan["status"], plan["stage"] = "changed", "reveal"
         plan["approvals"] = []
         plan["responses"] = {}
+        plan["_countered_by"] = []
         plan["quorum"] = len(plan["participants"])
         if identified_change:
             seen.add(change_key)
@@ -397,10 +398,12 @@ def _safe_counter(counter):
 def _public_plan(plan):
     hidden = {"approvals", "responses", "round", "change_summary", "_countered_by", "_counter_rounds"}
     public = {k: v for k, v in plan.items() if k not in hidden and not k.startswith("_")}
-    public["member_status"] = {
-        member: "accepted" if member in plan["approvals"] else
-        "countering" if member in plan.get("_countered_by", ()) and plan["status"] == "changed" else
-        "declined" if plan["responses"].get(member) == "decline" else "waiting"
-        for member in plan["participants"]
-    }
+    statuses = dict.fromkeys(plan["participants"], "waiting")
+    if plan["status"] == "changed":
+        statuses.update(dict.fromkeys(plan["_countered_by"], "countering"))
+    for member, response in plan["responses"].items():
+        if response == "decline":
+            statuses[member] = "declined"
+    statuses.update(dict.fromkeys(plan["approvals"], "accepted"))
+    public["member_status"] = statuses
     return public

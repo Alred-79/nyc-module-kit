@@ -31,6 +31,17 @@ python3 -m pip install deepagents langchain-aws e2b-code-interpreter
 
 Set `BOROUGH_BUDDY_BEDROCK_MODEL`, AWS Bedrock credentials, and `E2B_API_KEY` in the runtime environment only. No API keys or resident data are sent to E2B.
 
+## Replay a group decision locally
+
+From the repository root, run:
+
+```bash
+python3 modules/borough-buddy/replay.py --html /tmp/borough-buddy-route-replay.html
+open /tmp/borough-buddy-route-replay.html
+```
+
+The coordinator confirms version 2, processes a synthetic route report through the replay validator, clears member responses for version 3, then confirms only after all four members explicitly accept. The terminal prints the same stages. The replay uses fictional residents, venues and report references. Shared host integration and a replay of an actual enRoute event still need verification.
+
 ## Still required before the hackathon demo is complete
 
 1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.

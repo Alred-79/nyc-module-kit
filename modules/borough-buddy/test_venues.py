@@ -59,6 +59,10 @@ class Ranking(unittest.TestCase):
     def test_unreviewed_candidates_are_never_recommended(self):
         self.assertEqual(find_suitable_venues(group()), [])
 
+    def test_reviewed_venue_with_unverified_hours_is_excluded(self):
+        venue = dict(self.venues[0], opening_hours_verified=False)
+        self.assertEqual(find_suitable_venues(group(), [venue]), [])
+
 
 if __name__ == "__main__":
     unittest.main()

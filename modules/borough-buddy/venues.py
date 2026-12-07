@@ -41,7 +41,8 @@ def find_suitable_venues(group, venues=None, slot=None, max_km=MAX_WALK_KM,
     centre = group["meeting_area"]
     results = []
     for v in venues:
-        if not v.get("free", False) or v.get("verified") is not True:
+        if (not v.get("free", False) or v.get("verified") is not True
+                or v.get("opening_hours_verified") is not True):
             continue
         if need_indoor and not v.get("indoor"):
             continue
