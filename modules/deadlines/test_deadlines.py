@@ -409,6 +409,120 @@ class OfflinePlaybookTests(unittest.TestCase):
         self.assertEqual(later["answer"], [])
 
 
+class OvernightNeverDefaultTests(unittest.TestCase):
+    """Labelled synthetic replay only. These cases contain no official OATH rows."""
+
+    now = "2027-01-01T12:00:00Z"
+    secret = b"synthetic-only" * 3
+    row = {
+        "ticket_number": "000000001X", "hearing_date": "2027-01-09",
+        "hearing_status": "NEW ISSUANCE", "violation_location_borough": "BROOKLYN",
+        "violation_location_block_no": "1234", "violation_location_lot_no": "1",
+    }
+    watch = {
+        "owner": "synthetic-user", "key_type": "bbl", "key_value": "3012340001",
+        "consent_at": "2026-12-01T00:00:00Z",
+    }
+
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, {"NYC_DEADLINES_DB": str(Path(directory) / "overnight.sqlite3")}))
+
+    def snapshot(self, *rows, now=now):
+        return {"origin": "synthetic", "as_of": now, "oath_rows": list(rows)}
+
+    def run_checks(self, *rows, now=now, watches=None):
+        return playbooks.run_overnight_checks(
+            self.snapshot(*rows, now=now), [self.watch] if watches is None else watches,
+            now=now, key_secret=self.secret,
+        )["changes"]
+
+    def reserve(self, now=now, watches=None):
+        return playbooks.reserve_deadline_events([self.watch] if watches is None else watches, now=now)
+
+    def test_new_and_rescheduled_hearing_replaces_deadline_and_obsolete_event(self):
+        first = self.run_checks(self.row, self.row)
+        self.assertEqual([item["change"] for item in first], ["new"])
+        self.assertEqual(self.run_checks(self.row), [])
+        old, = self.reserve()
+        newer = "2027-01-02T12:00:00Z"
+        change, = self.run_checks({**self.row, "hearing_date": "2027-01-10", "hearing_status": "RESCHEDULED"}, now=newer)
+        self.assertEqual(change["change"], "rescheduled")
+        self.assertEqual(change["deadline"]["deadline_id"], old["payload"]["deadline_id"])
+        event, = self.reserve(newer)
+        self.assertNotEqual(event["event_id"], old["event_id"])
+        self.assertEqual(event["topic"], "deadline.due")
+        self.assertEqual(set(event["payload"]), {
+            "deadline_id", "user_id", "key_type", "key_hash", "kind", "due_on", "source_fact",
+            "cite", "confidence", "status", "playbook_id", "run_id",
+        })
+        self.assertEqual(event["payload"]["due_on"], "2027-01-03")
+        self.assertNotIn(self.row["ticket_number"], json.dumps(event))
+        self.assertEqual(self.run_checks(self.row), [])
+
+    def test_event_leases_retry_crashes_failures_and_acknowledgements(self):
+        self.run_checks(self.row)
+        first, = self.reserve()
+        self.assertEqual(self.reserve("2027-01-01T12:04:59Z"), [])
+        retried, = self.reserve("2027-01-01T12:05:00Z")
+        self.assertEqual(first["event_id"], retried["event_id"])
+        self.assertNotEqual(first["lease_token"], retried["lease_token"])
+        self.assertFalse(playbooks.finish_deadline_event(
+            first["event_id"], first["lease_token"], delivered=True, now="2027-01-01T12:05:00Z"
+        ))
+        self.assertTrue(playbooks.finish_deadline_event(
+            retried["event_id"], retried["lease_token"], delivered=False, now="2027-01-01T12:05:00Z"
+        ))
+        self.assertEqual(self.reserve("2027-01-01T12:05:59Z"), [])
+        final, = self.reserve("2027-01-01T12:06:00Z")
+        self.assertTrue(playbooks.finish_deadline_event(
+            final["event_id"], final["lease_token"], delivered=True, now="2027-01-01T12:06:00Z"
+        ))
+        self.assertEqual(self.reserve("2027-01-01T12:30:00Z"), [])
+
+    def test_conflicting_copies_of_the_same_snapshot_withhold_the_event(self):
+        self.run_checks(self.row)
+        self.assertEqual(self.run_checks({**self.row, "hearing_date": "2027-01-10"}), [])
+        self.assertEqual(self.reserve(), [])
+
+    def test_consent_freshness_and_conflicting_evidence(self):
+        for watch in (
+            {**self.watch, "consent_at": None},
+            {**self.watch, "expires_at": self.now},
+            {**self.watch, "active": False},
+            {**self.watch, "key_value": "3012340002"},
+        ):
+            self.assertEqual(self.run_checks(self.row, watches=[watch]), [])
+        self.assertEqual(self.run_checks(self.row, {**self.row, "hearing_status": "DEFAULTED"}), [])
+        result = playbooks.run_overnight_checks(
+            self.snapshot(self.row, now="2026-12-29T12:00:00Z"), [self.watch], now=self.now, key_secret=self.secret
+        )
+        self.assertEqual(result["status"], "unusable_snapshot")
+        revised = "2027-01-02T06:00:00Z"
+        self.run_checks(self.row, now="2027-01-01T13:00:00Z")
+        self.assertEqual(self.reserve("2027-01-01T13:00:00Z", watches=[]), [])
+        self.run_checks({**self.row, "hearing_status": "HEARING COMPLETED"}, now=revised)
+        self.assertEqual(self.reserve(revised), [])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=revised)["answer"], [])
+
+    def test_labelled_synthetic_lead_time_backtest(self):
+        second = {**self.row, "ticket_number": "000000002X", "hearing_date": "2027-01-21"}
+        absent = {**self.row, "ticket_number": "000000003X", "hearing_date": "2027-01-15"}
+        next_night = "2027-01-02T12:00:00Z"
+        frames = [
+            {"now": self.now, "snapshot": self.snapshot(self.row)},
+            {"now": next_night, "snapshot": self.snapshot(self.row, second, now=next_night)},
+        ]
+        labels = [
+            {"user_id": self.watch["owner"], "ticket_number": row["ticket_number"], "hearing_on": row["hearing_date"]}
+            for row in (self.row, second, absent)
+        ]
+        expected = {"origin": "synthetic", "labelled": 3, "detected": 2, "before_hearing": 2, "median_lead_days": 13.5}
+        self.assertEqual(playbooks.backtest_lead_time(frames, [self.watch], labels, key_secret=self.secret), expected)
+        self.assertEqual(playbooks.backtest_lead_time(frames[::-1], [self.watch], labels, key_secret=self.secret), expected)
+        self.assertFalse(Path(os.environ["NYC_DEADLINES_DB"]).exists())
+
+
 class OfflinePdfPacketTests(unittest.TestCase):
     fetched_at = "2026-12-07T12:00:00Z"
 
