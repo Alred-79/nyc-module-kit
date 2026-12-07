@@ -1,0 +1,22 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["pnpm", "--filter", "@boroughbuddy/api", "start"]
+    env_file: api.env
+    environment:
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:4000:4000"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["pnpm", "--filter", "@boroughbuddy/worker", "start"]
+    env_file: worker.env
+    environment:
+      NODE_ENV: production
+    restart: unless-stopped

@@ -1,0 +1,7 @@
+# Resident API and worker
+
+Run the API and worker on a host that can keep both services running. Use PostgreSQL 16+ with PostGIS, the role setup in `packages/db/docker-init/01-roles.sql` adapted to your host with unique generated role credentials, and the forward migrations in `packages/db/drizzle`. Apply migrations with a separate operator account before starting either service. Do not copy the development role passwords to a hosted database.
+
+Set `DATABASE_URL`, `AUTH_DATABASE_URL`, `AUTH_SECRET`, `AUTH_BASE_URL`, `CLIENT_ORIGIN` in `deploy/api.env`. For email over HTTPS, set `RESEND_API_KEY` and `EMAIL_FROM` on a verified sending domain. For SMTP on a host that supports it, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM`. Keep these values in the API environment. Set `WORKER_DATABASE_URL` and `AGENT_DATABASE_URL` in `deploy/worker.env`. Set `BOROUGH_BUDDY_MODEL_ENABLED=true` and `AWS_BEARER_TOKEN_BEDROCK` in the worker environment to use Nova Lite. Keep `GLOBAL_AGENT_ENABLED=false` until the operator has reviewed the pilot boundary, building and venues.
+
+Use `docker compose -f deploy/compose.yaml up -d --build`. Serve the API over HTTPS through a reverse proxy on the host, forwarding to `127.0.0.1:4000`. Point the Expo bundle's `EXPO_PUBLIC_API_URL` at that HTTPS URL. Use `/health` to check the process and confirm an invited test account can sign in and access its own building. Inspect an audited coordinator run for `ranking: bedrock_selected` after pilot data and the worker are enabled.
