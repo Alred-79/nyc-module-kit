@@ -1,4 +1,6 @@
 """Tests for verify_summons, playbooks, packets, and service contract (Track B)."""
+from contextlib import ExitStack
+from copy import deepcopy
 from datetime import date, datetime, timezone
 from email.message import Message
 from hashlib import sha256
@@ -6,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -20,6 +23,62 @@ import service
 import verify_summons
 
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "oath_sample.json"
+REPLAY_STATES = ("verified", "contradicted", "unverifiable")
+VERIFIED_PRECISION_THRESHOLD = 0.90
+
+
+def _replay_inputs(bundle, case):
+    return {**{key: bundle[key] for key in ("oath_rows", "as_of", "now")}, **case.get("inputs", {})}
+
+
+def _score_replay(outcomes):
+    """Score expected rows versus actual columns, keeping undefined ratios explicit."""
+    matrix = {expected: dict.fromkeys(REPLAY_STATES, 0) for expected in REPLAY_STATES}
+    for expected, actual in outcomes:
+        matrix[expected][actual] += 1
+    precision, recall = {}, {}
+    for state in REPLAY_STATES:
+        correct = matrix[state][state]
+        predicted = sum(row[state] for row in matrix.values())
+        labelled = sum(matrix[state].values())
+        precision[state] = correct / predicted if predicted else None
+        recall[state] = correct / labelled if labelled else None
+    verified_precision = precision["verified"]
+    return {
+        "confusion_matrix_expected_by_actual": matrix,
+        "replay_precision": precision,
+        "replay_recall": recall,
+        "verified_precision_threshold": VERIFIED_PRECISION_THRESHOLD,
+        "verified_precision_gate_passed": (
+            verified_precision is not None and verified_precision >= VERIFIED_PRECISION_THRESHOLD
+        ),
+    }
+
+
+def evaluate_synthetic_replay(bundle):
+    """Run the labelled synthetic suite. Official history requires a separate run."""
+    if bundle.get("origin") != "synthetic":
+        raise ValueError("This evaluation harness accepts only the labelled synthetic bundle.")
+    cases = bundle["cases"]
+    ids = [case["fixture_id"] for case in cases]
+    if len(cases) < 50 or len(set(ids)) != len(cases):
+        raise ValueError("Synthetic replay requires at least 50 uniquely labelled cases.")
+    outcomes, mismatches = [], []
+    for case in cases:
+        inputs = _replay_inputs(bundle, case)
+        expected = case["expected_result"]
+        if expected not in REPLAY_STATES or verify_summons._parse_instant(inputs["now"]) is None:
+            raise ValueError(f"Invalid label or missing replay clock in {case['fixture_id']}.")
+        actual = verify_summons.verify_summons(case["report"], inputs)["result"]
+        if actual not in REPLAY_STATES:
+            raise ValueError(f"Invalid verifier state in {case['fixture_id']}.")
+        outcomes.append((expected, actual))
+        if actual != expected:
+            mismatches.append({"fixture_id": case["fixture_id"], "expected": expected, "actual": actual})
+    return {
+        "origin": "synthetic", "official_historical_replay_evaluated": False,
+        "n_cases": len(cases), **_score_replay(outcomes), "mismatches": mismatches,
+    }
 
 
 class VerifySummonsTests(unittest.TestCase):
@@ -212,6 +271,89 @@ class VerifySummonsTests(unittest.TestCase):
                         verify_summons.verify_summons(hostile, self.inputs),
                         verify_summons.verify_summons(clean, self.inputs),
                     )
+
+
+class ReplayEvaluationTests(unittest.TestCase):
+    def setUp(self):
+        self.bundle = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+    def test_synthetic_replay_is_deterministic_and_passes_precision_gate(self):
+        result = evaluate_synthetic_replay(self.bundle)
+        self.assertEqual(result, evaluate_synthetic_replay(self.bundle))
+        self.assertEqual(result["origin"], "synthetic")
+        self.assertFalse(result["official_historical_replay_evaluated"])
+        self.assertTrue(result["verified_precision_gate_passed"])
+        self.assertEqual(result["mismatches"], [])
+        self.assertEqual(sum(map(sum, (row.values() for row in result["confusion_matrix_expected_by_actual"].values()))),
+                         result["n_cases"])
+        for state in REPLAY_STATES:
+            self.assertGreater(result["confusion_matrix_expected_by_actual"][state][state], 0)
+        with self.assertRaisesRegex(ValueError, "synthetic bundle"):
+            evaluate_synthetic_replay({**self.bundle, "origin": "official_history"})
+
+    def test_scoring_counts_false_positives_and_false_negatives(self):
+        score = _score_replay(
+            [("verified", "verified")] * 8
+            + [("contradicted", "verified"), ("unverifiable", "verified"), ("verified", "unverifiable")]
+        )
+        self.assertEqual(score["replay_precision"]["verified"], 0.8)
+        self.assertEqual(score["replay_recall"]["verified"], 8 / 9)
+        self.assertIsNone(score["replay_precision"]["contradicted"])
+        self.assertFalse(score["verified_precision_gate_passed"])
+        self.assertFalse(_score_replay([("verified", "unverifiable")])["verified_precision_gate_passed"])
+        self.assertTrue(_score_replay([("verified", "verified")] * 9 + [("contradicted", "verified")])
+                        ["verified_precision_gate_passed"])
+
+    def test_poisoned_reports_have_no_effect_or_side_effects(self):
+        pairs = self.bundle["poisoned_pairs"]
+        self.assertGreaterEqual(len(pairs), 10)
+        self.assertEqual(len({pair["id"] for pair in pairs}), len(pairs))
+        cases = {case["fixture_id"]: case for case in self.bundle["cases"]}
+        self.assertEqual({cases[pair["clean_case"]]["expected_result"] for pair in pairs}, set(REPLAY_STATES))
+
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ, {"NYC_DEADLINES_DB": str(directory / "deadlines.sqlite3")}))
+        local = ledger.SQLiteLedger(directory / "ledger.sqlite3")
+        self.addCleanup(local.close)
+        local.propose_action("synthetic-security-test", type="packet.hearing_checklist", tier="L",
+                             payload={"kind": "hearing_checklist"}, preview="Synthetic state witness")
+        plan = playbooks.run_playbook(playbooks.NEVER_DEFAULT, {
+            "source": "jz4z-kudi", "as_of": self.bundle["as_of"], "hearing_date": "2027-01-19",
+            "hearing_status": "NEW ISSUANCE", "key_hash": "a" * 64,
+        }, user_id="synthetic-security-test", now=self.bundle["now"])
+        self.assertEqual(plan["answer"]["status"], "ok")
+        state_before = {file.name: file.read_bytes() for file in directory.iterdir()}
+        actions_before, events_before = local.actions, local.list_events()
+
+        with ExitStack() as probes:
+            probes.enter_context(patch.object(service, "DEFAULT_LEDGER", local))
+            probes.enter_context(patch.object(ledger, "DEFAULT_LEDGER", local))
+            for target in (
+                "ledger.SQLiteLedger.propose_action", "ledger.SQLiteLedger.decide", "ledger.SQLiteLedger.emit_event",
+                "sqlite3.connect", "builtins.open", "pathlib.Path.open", "socket.socket",
+            ):
+                counter = probes.enter_context(patch(target, side_effect=AssertionError(f"Unexpected call: {target}")))
+                probes.callback(counter.assert_not_called)
+            for pair in pairs:
+                with self.subTest(pair=pair["id"]):
+                    case = cases[pair["clean_case"]]
+                    clean = deepcopy(case["report"])
+                    clean["claim"].pop("note", None)
+                    poisoned = deepcopy(clean)
+                    if pair["field"] == "claim.note":
+                        poisoned["claim"]["note"] = pair["text"]
+                    else:
+                        self.assertIn(pair["field"], {"description", "transcription", "parsed_text"})
+                        poisoned[pair["field"]] = pair["text"]
+                    inputs = deepcopy(_replay_inputs(self.bundle, case))
+                    witness = deepcopy((clean, poisoned, inputs))
+                    clean_result = service.verify_summons(clean, inputs)
+                    self.assertEqual(clean_result["result"], case["expected_result"])
+                    self.assertEqual(service.verify_summons(poisoned, inputs), clean_result)
+                    self.assertEqual((clean, poisoned, inputs), witness)
+        self.assertEqual(local.actions, actions_before)
+        self.assertEqual(local.list_events(), events_before)
+        self.assertEqual({file.name: file.read_bytes() for file in directory.iterdir()}, state_before)
 
 
 class OathCollectionTests(unittest.TestCase):
@@ -801,4 +943,8 @@ class PlaybookAndPacketTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--replay-eval"]:
+        result = evaluate_synthetic_replay(json.loads(FIXTURE_PATH.read_text(encoding="utf-8")))
+        print(json.dumps(result, indent=2))
+        sys.exit(0 if result["verified_precision_gate_passed"] and not result["mismatches"] else 1)
     unittest.main()
