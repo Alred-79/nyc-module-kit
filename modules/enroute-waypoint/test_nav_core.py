@@ -58,6 +58,22 @@ class Chains(unittest.TestCase):
         self.assertFalse(chains.is_known_chain("Sim Thai Kitchen"))
         self.assertFalse(chains.is_known_chain(""))
 
+    def test_everyday_word_chains_need_the_name_alone_or_store_words(self):
+        for name in ("Subway Inn", "Target Practice Bar", "Fresh Kitchen", "Cava Wine Bar", "Gap Year Cafe",
+                     "Burlington Bakery", "Dig Bar", "H Mart"):
+            with self.subTest(name):
+                self.assertFalse(chains.is_known_chain(name))
+        for name in ("SUBWAY", "Subway Restaurants", "SUBWAY #41231", "Target", "The Gap", "Gap Kids", "CAVA",
+                     "Fresh&Co", "Dig Inn", "H&M", "Zara"):
+            with self.subTest(name):
+                self.assertTrue(chains.is_known_chain(name))
+
+    def test_distinctive_chains_still_match_with_any_words_after(self):
+        for name in ("Starbucks Reserve Roastery", "Chipotle Mexican Grill", "Shake Shack Madison Square Park",
+                     "Dunkin' Donuts", "McDonald's #1234", "Joe & The Juice Flatiron", "Pret A Manger"):
+            with self.subTest(name):
+                self.assertTrue(chains.is_known_chain(name))
+
     def test_custom_list(self):
         self.assertTrue(chains.is_known_chain("Joe's Pizza", chains=["joe's pizza"]))
         self.assertFalse(chains.is_known_chain("Starbucks", chains=["joe's pizza"]))

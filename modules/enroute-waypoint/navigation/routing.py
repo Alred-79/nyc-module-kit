@@ -68,7 +68,7 @@ def parse_route(response, origin, destination, stops=()):
     details = []
     for leg in r.get("legs") or []:
         for step in leg.get("steps") or []:
-            text = ((step.get("navigationInstruction") or {}).get("instructions") or "").strip()
+            text = " ".join(((step.get("navigationInstruction") or {}).get("instructions") or "").split())
             if text:
                 details.append({"instruction": text, "distance_meters": step.get("distanceMeters"),
                                 "start": _point(step.get("startLocation")), "end": _point(step.get("endLocation"))})

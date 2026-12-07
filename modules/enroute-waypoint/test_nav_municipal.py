@@ -86,6 +86,35 @@ class Query(unittest.TestCase):
         self.assertIn("'Thai'", http.calls[0]["$where"])
 
 
+class Cache(unittest.TestCase):
+    def setUp(self):
+        municipal._cache.clear()
+        self.addCleanup(municipal._cache.clear)
+
+    def test_live_answers_kept_ten_minutes_failures_not_kept(self):
+        from unittest import mock
+        from navigation.http import HttpError
+        calls, now = [], [0.0]
+
+        class Live:
+            def get_json(self, url, params=None, headers=None):
+                calls.append(params["$where"])
+                if len(calls) == 1:
+                    raise HttpError(503, "busy")
+                return [row("1", "THAI ONE", "2026-01-01")]
+
+        clock = lambda: now[0]  # noqa: E731
+        with mock.patch.object(municipal, "Http", Live):
+            with self.assertRaises(HttpError):
+                municipal.query_rows("w", clock=clock)
+            municipal.query_rows("w", clock=clock)
+            municipal.query_rows("w", clock=clock)
+            self.assertEqual(len(calls), 2)
+            now[0] = municipal.CACHE_SECONDS + 1
+            municipal.query_rows("w", clock=clock)
+            self.assertEqual(len(calls), 3)
+
+
 class Near(unittest.TestCase):
     def test_one_query_any_cuisine(self):
         http = FakeHttp([row("1", "THAI VILLA", "2026-05-01", "A", "2026-05-01", cuisine="Asian/Asian Fusion")])
@@ -143,6 +172,15 @@ class Matching(unittest.TestCase):
         self.assertEqual(municipal.match_record("Joe's Pizza", 40.7401, -73.9900, self.RECS)["camis"], "1")
         self.assertIsNone(municipal.match_record("Joe's Pizza", 40.7300, -73.9700, self.RECS))
         self.assertIsNone(municipal.match_record("Totally Different", 40.7400, -73.9900, self.RECS))
+
+    def test_accents_ignored(self):
+        recs = [{"camis": "4", "name": "Devocion", "lat": 40.7400, "lng": -73.9900}]
+        self.assertEqual(municipal.match_record("Devoción", 40.7400, -73.9900, recs)["camis"], "4")
+
+    def test_shared_number_alone_is_not_a_match(self):
+        recs = [{"camis": "5", "name": ":3 Coffee", "lat": 40.7401, "lng": -73.9909}]
+        self.assertIsNone(municipal.match_record("Thai Mis Delicias (truck.3)", 40.7401, -73.9909, recs))
+        self.assertEqual(municipal.match_record("3 Coffee", 40.7401, -73.9909, recs)["camis"], "5")
 
     def test_generic_words_ignored(self):
         self.assertEqual(municipal.match_record("Lucky Thai", 40.7401, -73.9901, self.RECS)["camis"], "3")

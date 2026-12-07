@@ -13,6 +13,8 @@ inspection_status says what we actually know:
 """
 import os
 import re
+import threading
+import time
 
 from . import chains, geo
 from .http import Http
@@ -27,6 +29,7 @@ CIRCLE_SPACING_M = 200
 MAX_CIRCLES = 40
 ROW_LIMIT = 5000
 MATCH_RADIUS_M = 100
+CACHE_SECONDS = 600   # the dataset updates daily; NYC Open Data often returns 503, so don't ask twice
 
 COLUMNS = ("camis", "dba", "cuisine_description", "building", "street", "boro", "zipcode",
            "latitude", "longitude", "inspection_date", "grade", "grade_date")
@@ -149,10 +152,25 @@ def _headers():
     return {"X-App-Token": token} if token else {}
 
 
-def query_rows(where, http=None):
+_cache, _cache_lock = {}, threading.Lock()
+
+
+def query_rows(where, http=None, clock=time.monotonic):
+    """Inspection rows for a SoQL filter. Live answers are kept for CACHE_SECONDS; failures are not kept."""
     params = {"$select": ",".join(COLUMNS), "$group": ",".join(COLUMNS), "$where": where,
               "$order": "camis, inspection_date DESC", "$limit": ROW_LIMIT}
-    return (http or Http()).get_json(DATASET_URL, params, _headers())
+    if http is not None:  # tests and callers with their own client
+        return http.get_json(DATASET_URL, params, _headers())
+    with _cache_lock:
+        kept = _cache.get(where)
+        if kept and clock() < kept[0]:
+            return kept[1]
+    rows = Http().get_json(DATASET_URL, params, _headers())
+    with _cache_lock:
+        for key in [k for k, (until, _) in _cache.items() if until <= clock()]:
+            del _cache[key]
+        _cache[where] = (clock() + CACHE_SECONDS, rows)
+    return rows
 
 
 def _day(value):
@@ -238,10 +256,17 @@ def name_tokens(name):
 
 
 def name_similarity(a, b):
+    """Shared specific words over the shorter name's word count. Shared numbers alone never count:
+    ":3 COFFEE" is not "Thai Mis Delicias (truck.3)"."""
     ta, tb = name_tokens(a), name_tokens(b)
     if not ta or not tb:
         return 0.0
-    return len(ta & tb) / min(len(ta), len(tb))
+    if ta == tb:
+        return 1.0
+    shared = ta & tb
+    if all(word.isdigit() for word in shared):
+        return 0.0
+    return len(shared) / min(len(ta), len(tb))
 
 
 def match_record(name, lat, lng, records, radius_m=MATCH_RADIUS_M, min_similarity=0.5):
