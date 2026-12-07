@@ -73,9 +73,9 @@ export interface MatchOptions {
   /**
    * Extra hard rule checked on trial groups of MIN_SIZE+ people. `final` is true for the
    * finished group. Return false to reject. Used for "has a suitable venue" and for
-   * "nobody here already shares a group".
+   * rules that apply only to the finished cohort.
    */
   eligibleGroup?: (candidate: CandidateGroup, final: boolean) => boolean;
-  /** Pairs of ids that must not be placed together (e.g. they already share a group). */
+  /** Pairs of ids that must not be placed together (e.g. a block or active conflict). */
   forbiddenPairs?: Iterable<readonly [string, string]>;
 }

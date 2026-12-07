@@ -87,13 +87,26 @@ describe('planNewGroups', () => {
     assert.equal(mixed.groups.length, 0);
   });
 
-  it('never re-groups people who already share a group', () => {
-    const users = ids(16).map((id) => user(id));
-    const existingGroups = [ids(16).slice(0, 8)];
-    const r = planNewGroups({ users, existingGroups, places: [{ id: 'p', supports: [] }] });
-    for (const g of r.groups) {
-      assert.ok(g.memberIds.filter((id) => existingGroups[0]!.includes(id)).length <= 1);
-    }
+  it('lets past groupmates join a fresh mix but does not recreate their old group', () => {
+    const four = ids(4);
+    const places = [{ id: 'p', supports: [] }];
+    const oldOnly = planNewGroups({
+      users: four.map((id) => user(id)),
+      existingGroups: [four],
+      places,
+      minOptedIn: 4,
+    });
+    assert.equal(oldOnly.groups.length, 0);
+
+    const mixed = planNewGroups({
+      users: [...four, user('u04')],
+      existingGroups: [four],
+      places,
+      minOptedIn: 5,
+    });
+    assert.equal(mixed.groups.length, 1);
+    assert.equal(mixed.groups[0]!.memberIds.length, 5);
+    assert.ok(four.every((id) => mixed.groups[0]!.memberIds.includes(id)));
   });
 
   it('treats accessibility needs as hard venue requirements', () => {

@@ -2,7 +2,7 @@
 
 **For:** Borough Buddy team
 **GitHub delivery target:** [Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit](https://github.com/Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit)
-**Status:** PR #8 merged into `main` on 2026-12-07. Resident counter assistance passed a real Bedrock/Deep Agents smoke using synthetic facts and was pushed to the existing open Borough Buddy PR #10 branch, now at `6467f75`, after repository rules rejected creating a new branch. Render deployment and hosted authenticated smoke remain pending. Pilot data review and operations remain separate gates.
+**Status:** PR #8 merged into `main` on 2026-12-07. Resident counter assistance passed a real Bedrock/Deep Agents smoke using synthetic facts (`cb80591`); mounted-secret support is `b6ad9ab`. Cross-group proposal/quorum/event logic is `6467f75`. These commits are in open PR #10, currently at head `c47d289`. The Python replay covers the cross-group proposal-to-event lifecycle, but the resident app and Render demo do not call that coordinator yet. Hosted deployment, app integration, and authenticated smoke remain pending. Pilot data review and operations remain separate gates.
 
 ## 1. Decision summary
 
@@ -90,10 +90,11 @@ Keep these invariants in every change:
 | Building consent | Join and withdraw are idempotent; return only pseudonyms/count | Unit tests |
 | Venue data | 15-25 verified, free, public places with sources and current review fields; unknowns are rejected | 16 candidates loaded; human review still blocked |
 | Supabase | Scoped schema/storage and recipient-only projections with no secrets in clients | Hosted project/migrations applied; synthetic runtime/RLS checks passed |
-| Deep Agents/Bedrock | Counter assistant uses only allowlisted shared facts, no tools/actions, Bedrock tag, timeout fallback | Local synthetic Bedrock smoke returned Deep Agent copy; commit `6467f75` is in PR #10; hosted deploy/authenticated smoke still pending |
+| Deep Agents/Bedrock | Counter assistant uses only allowlisted shared facts, no tools/actions, Bedrock tag, timeout fallback | Local synthetic Bedrock smoke returned Deep Agent copy; `cb80591` and mounted-secret support `b6ad9ab` are in PR #10; hosted deploy/authenticated smoke still pending |
+| Cross-group event | Mix residents from past groups, avoid overlapping commitments, and create a stable event only after current-cohort quorum | Python coordinator commit `6467f75`; synthetic replay passes; resident app/host integration is still open |
 | E2B | Synthetic input only, no internet/key, bounded run, validated result, sandbox killed | 73 module tests pass; credentialed 40-resident smoke previously succeeded |
 | Resident host | Render resident web/API health, deployed UI, recurring worker and DB connectivity | Render web/API health was verified; recurring worker schedule remains unconfigured |
-| PR delivery | Checks and summary on branch; reviewer can inspect the diff | PR #8 merged; member assistance is included in open PR #10 at `6467f75`; maintainer review/merge pending |
+| PR delivery | Checks and summary on branch; reviewer can inspect the diff | PR #8 merged; PR #10 is open at `c47d289`; maintainer review/merge pending. GitHub's existing check runs the Python suite only; a TypeScript server test/typecheck job has now been added. |
 
 Required offline checks:
 

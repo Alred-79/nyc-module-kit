@@ -6,7 +6,7 @@
  * Rules on top of the engine's hard rules (mirrors service.py):
  *  - min pool: no group forms until MIN_OPTED_IN people are eligible, unless every
  *    eligible person is a demo resident and demo exemption is on; the exemption is logged
- *  - people who already share a group are never placed together again
+ *  - past groupmates may join a fresh mix, but an entire old group is never recreated
  *  - accessibility needs are hard venue requirements: a group forms only if at least one
  *    place supports every need any member has
  *
@@ -80,16 +80,14 @@ export function planNewGroups(input: PlanInput): PlanResult {
     }
   }
 
-  const forbiddenPairs: [string, string][] = [];
-  for (const members of input.existingGroups) {
-    for (let i = 0; i < members.length; i++) {
-      for (let j = i + 1; j < members.length; j++) forbiddenPairs.push([members[i]!, members[j]!]);
-    }
-  }
-
   const groups = findCandidateGroups(profiles, {
-    forbiddenPairs,
-    eligibleGroup: (candidate) => placesFor(candidate.accessibilityNeeds, input.places).length > 0,
+    eligibleGroup: (candidate, final) => {
+      if (placesFor(candidate.accessibilityNeeds, input.places).length === 0) return false;
+      if (!final) return true;
+      return !input.existingGroups.some((pastGroup) =>
+        candidate.memberIds.every((memberId) => pastGroup.includes(memberId)),
+      );
+    },
   }).map((g) => ({ ...g, placeIds: placesFor(g.accessibilityNeeds, input.places) }));
 
   log.push(`${groups.length} new group(s) from ${profiles.length} eligible people`);

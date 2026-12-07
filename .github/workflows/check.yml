@@ -15,3 +15,23 @@ jobs:
           python-version: "3.12"
       - run: python scripts/check_modules.py
       - run: python scripts/test.py
+
+  borough-buddy-server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modules/borough-buddy/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: modules/borough-buddy/server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm test
+      - run: pnpm typecheck

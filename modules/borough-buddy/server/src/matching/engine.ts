@@ -12,7 +12,7 @@
  *  - all members share at least one free time slot
  *  - every member can walk to the group's meeting area within their limit
  *  - nobody in the group has blocked anybody else in it (either direction)
- *  - no forbidden pair (e.g. people already in the same group) is placed together
+ *  - explicit forbidden pairs are never placed together
  *  - group size is between MIN_SIZE and MAX_SIZE
  */
 import type {
@@ -174,7 +174,7 @@ export function groupViolation(
     for (let j = i + 1; j < members.length; j++) {
       if (blocks(members[i]!, members[j]!)) return 'a member has blocked another';
       if (forbidden.has(pairKey(members[i]!.id, members[j]!.id))) {
-        return 'two members already share a group';
+        return 'a pair is forbidden';
       }
     }
   }
