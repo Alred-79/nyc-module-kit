@@ -170,14 +170,24 @@ the mock auth adapter and an in-memory secure store (`jest.setup.ts`).
 ### Supabase email sign-in
 
 In `remote` mode, set `EXPO_PUBLIC_SUPABASE_URL` to the project's HTTPS origin and
-`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its public publishable key. Keep
-`EXPO_PUBLIC_API_URL` pointed at the Borough Buddy HTTP host. That host must
-validate the Supabase bearer token before returning resident data. Both Supabase
-variables are optional together. Without them, remote mode keeps the Better
-Auth adapter. Mock mode keeps the offline demo.
+`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its public publishable key. The app
+requests a magic link and handles the return URL from `Linking.createURL('auth/callback')`.
+For a standalone build, add `boroughbuddy://auth/callback` to Supabase
+**Authentication → URL Configuration → Additional Redirect URLs**. Expo Go or
+web development can generate a different callback URL, which must also be
+allowlisted.
 
-Set up custom SMTP in the hosted Supabase project, then configure both Confirm
-sign up and Magic link or OTP templates to display `{{ .Token }}`. The app
-stores the access token using its existing session storage. When it expires,
-the resident signs in again. Do not put a Supabase secret key or database
-connection string in Expo settings.
+Supabase's default email sender is limited to organization team addresses and
+two emails per hour. It is enough for a small team demo after the callback is
+allowlisted, but custom SMTP is required to send to pilot residents. To use a
+one-time code instead of a link, configure custom SMTP and set both **Confirm
+sign up** and **Magic link or OTP** templates to include `{{ .Token }}`. The
+adapter retains code verification, while the app currently uses links by
+default.
+
+Keep `EXPO_PUBLIC_API_URL` pointed at the Borough Buddy HTTP host. That host
+must validate the Supabase bearer token before returning resident data. The
+Supabase variables are optional together. Without them, remote mode uses the
+Better Auth adapter. Mock mode keeps the offline demo. The app stores access
+and refresh tokens in secure storage and renews the access token when needed.
+Do not put a Supabase secret key or database connection string in Expo settings.

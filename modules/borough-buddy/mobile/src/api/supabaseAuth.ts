@@ -5,10 +5,32 @@ import { AuthSessionSchema } from '@/api/contracts';
 import { ApiError } from '@/api/errors';
 
 const userSchema = z.object({ id: z.uuid(), email: z.email() });
-const verificationSchema = z.object({ access_token: z.string().min(1), user: userSchema });
+const verificationSchema = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1).optional(),
+  user: userSchema,
+});
 
-export function createSupabaseAuthAdapter(url: string, publishableKey: string): AuthAdapter {
+function sessionFromTokenResponse(
+  response: z.infer<typeof verificationSchema>,
+  refreshToken?: string,
+) {
+  return AuthSessionSchema.parse({
+    accessToken: response.access_token,
+    refreshToken: response.refresh_token ?? refreshToken,
+    userId: response.user.id,
+    email: response.user.email,
+  });
+}
+
+export function createSupabaseAuthAdapter(
+  url: string,
+  publishableKey: string,
+  redirectUrl: string,
+  emailMode: 'code' | 'link' = 'code',
+): AuthAdapter {
   const origin = new URL(url).origin;
+  const callback = new URL(redirectUrl);
 
   async function auth(path: string, options: { token?: string; body?: object } = {}) {
     const headers: Record<string, string> = { apikey: publishableKey, Accept: 'application/json' };
@@ -36,8 +58,14 @@ export function createSupabaseAuthAdapter(url: string, publishableKey: string): 
   return {
     mode: 'remote',
     async startEmailSignIn(email) {
-      await auth('otp', { body: { email: email.trim().toLowerCase(), create_user: true } });
-      return { codeRequired: true };
+      const path =
+        emailMode === 'link'
+          ? `otp?${new URLSearchParams({ redirect_to: callback.toString() })}`
+          : 'otp';
+      await auth(path, { body: { email: email.trim().toLowerCase(), create_user: true } });
+      return emailMode === 'link'
+        ? { codeRequired: false, linkSent: true }
+        : { codeRequired: true };
     },
     async verifyEmailCode(email, code) {
       if (!code) throw new ApiError('validation', 'Enter the code we emailed you.');
@@ -47,25 +75,63 @@ export function createSupabaseAuthAdapter(url: string, publishableKey: string): 
         }),
       );
       if (!result.success) throw new ApiError('invalid_response');
-      return AuthSessionSchema.parse({
-        accessToken: result.data.access_token,
-        userId: result.data.user.id,
-        email: result.data.user.email,
-      });
+      return sessionFromTokenResponse(result.data);
     },
-    async restoreSession(accessToken) {
+    async restoreSession(accessToken, refreshToken) {
       try {
         const user = userSchema.safeParse(await auth('user', { token: accessToken }));
         if (!user.success) throw new ApiError('invalid_response');
         return AuthSessionSchema.parse({
           accessToken,
+          refreshToken,
           userId: user.data.id,
           email: user.data.email,
         });
       } catch (error) {
-        if (error instanceof ApiError && error.code === 'unauthorized') return null;
+        if (error instanceof ApiError && error.code === 'unauthorized') {
+          if (!refreshToken) return null;
+          try {
+            const refreshed = verificationSchema.safeParse(
+              await auth('token?grant_type=refresh_token', {
+                body: { refresh_token: refreshToken },
+              }),
+            );
+            return refreshed.success
+              ? sessionFromTokenResponse(refreshed.data, refreshToken)
+              : null;
+          } catch (refreshError) {
+            if (
+              refreshError instanceof ApiError &&
+              (refreshError.code === 'unauthorized' || refreshError.code === 'validation')
+            ) {
+              return null;
+            }
+            throw refreshError;
+          }
+        }
         throw error;
       }
+    },
+    async acceptEmailLink(url) {
+      let incoming: URL;
+      try {
+        incoming = new URL(url);
+      } catch {
+        return null;
+      }
+      if (
+        incoming.protocol !== callback.protocol ||
+        incoming.host !== callback.host ||
+        incoming.pathname !== callback.pathname
+      ) {
+        return null;
+      }
+      const params = new URLSearchParams(incoming.hash.slice(1));
+      const accessToken = params.get('access_token');
+      const refreshToken = params.get('refresh_token') ?? undefined;
+      const type = params.get('type');
+      if (!accessToken || (type && type !== 'magiclink' && type !== 'signup')) return null;
+      return this.restoreSession(accessToken, refreshToken);
     },
     async signOut(session) {
       await auth('logout', { token: session.accessToken });

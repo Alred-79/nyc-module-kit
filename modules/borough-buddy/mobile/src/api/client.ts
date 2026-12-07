@@ -11,6 +11,7 @@ import type {
   UserProfile,
 } from '@/api/contracts';
 import type { MockDevSettings } from '@/api/mockData';
+import * as Linking from 'expo-linking';
 import { createMockApi, mockAuthAdapter, mockDevTools } from '@/api/mockClient';
 import { createRemoteApi, createRemoteAuthAdapter } from '@/api/remoteClient';
 import { createSupabaseAuthAdapter } from '@/api/supabaseAuth';
@@ -40,11 +41,13 @@ export interface DemoAccount {
 
 export interface AuthAdapter {
   readonly mode: 'mock' | 'remote';
-  /** Starts email sign-in or sign-up. Remote mode emails a one-time code. */
-  startEmailSignIn(email: string): Promise<{ codeRequired: boolean }>;
+  /** Starts email sign-in or sign-up. It may send a code or a magic link. */
+  startEmailSignIn(email: string): Promise<{ codeRequired: boolean; linkSent?: boolean }>;
   verifyEmailCode(email: string, code?: string): Promise<AuthSession>;
+  /** Validates a provider callback URL and restores its session, when supported. */
+  acceptEmailLink?(url: string): Promise<AuthSession | null>;
   /** Exchanges a stored access token for a session, or null if it is no longer valid. */
-  restoreSession(accessToken: string): Promise<AuthSession | null>;
+  restoreSession(accessToken: string, refreshToken?: string): Promise<AuthSession | null>;
   signOut(session: AuthSession): Promise<void>;
   /** Mock mode only: made-up demo residents. */
   listDemoAccounts?(): Promise<DemoAccount[]>;
@@ -67,6 +70,8 @@ function selectAuthAdapter(): AuthAdapter {
     return createSupabaseAuthAdapter(
       env.EXPO_PUBLIC_SUPABASE_URL,
       env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      Linking.createURL('auth/callback'),
+      'link',
     );
   }
   return createRemoteAuthAdapter(env.EXPO_PUBLIC_API_URL ?? '');

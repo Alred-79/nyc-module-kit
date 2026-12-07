@@ -18,33 +18,48 @@ credential.
 
 ## Remaining setup for resident sign-in
 
-The mobile Supabase adapter requests an email OTP and then verifies the code.
-The hosted project still uses Supabase's default email sender and default
-magic-link template. The dashboard disables template editing until custom SMTP
-is configured, and the current default template sends a link rather than the
-code the app asks residents to enter. Do not present this as working email
-sign-in yet.
+The Expo app now requests a Supabase magic link and accepts the returned deep
+link at `boroughbuddy://auth/callback` in a standalone build. It validates the
+access token against Supabase Auth before saving the access and refresh tokens
+securely. Add that callback URI to
+**Authentication → URL Configuration → Additional Redirect URLs**. Expo Go or
+web development may produce a different URL, which must also be allowlisted.
+The standalone app's scheme is `boroughbuddy` in `mobile/app.json`.
+
+The default email sender is suitable for a small team demo only. Supabase
+restricts it to addresses belonging to the project's organization and currently
+limits it to two emails per hour, with no delivery SLA. Configure a project-owned
+SMTP sender before inviting pilot residents. See the official [passwordless
+email guide](https://supabase.com/docs/guides/auth/auth-email-passwordless) and
+[custom SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) for the
+current provider rules.
+
+The adapter retains an optional code-verification path. Supabase sends a code
+only after the relevant email templates include `{{ .Token }}`. The dashboard
+requires custom SMTP before those templates can be edited. The app currently
+uses magic links by default.
 
 To finish that path:
 
-1. Configure a project-owned SMTP sender in Supabase Authentication settings.
-2. Set both **Confirm sign up** and **Magic link or OTP** templates to include
-   Supabase's `{{ .Token }}` value.
-3. Set and allowlist the app's intended redirect URL if sign-in will use a
-   magic link instead of a code.
-4. Set `EXPO_PUBLIC_SUPABASE_URL` and
+1. Add the standalone callback `boroughbuddy://auth/callback` to the Supabase
+   redirect allowlist, plus the generated redirect for the environment being
+   tested.
+2. Configure a project-owned SMTP sender in Supabase Authentication settings
+   before testing with non-team resident addresses.
+3. Set `EXPO_PUBLIC_SUPABASE_URL` and
    `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the mobile build environment.
-5. Point `EXPO_PUBLIC_API_URL` at the Borough Buddy HTTP host. That host must
+4. Point `EXPO_PUBLIC_API_URL` at the Borough Buddy HTTP host. That host must
    validate Supabase bearer tokens before returning resident data.
-6. Complete a sign-up and returning-user sign-in with a real inbox, then verify
+5. Complete a sign-up and returning-user sign-in with a real inbox, then verify
    that the API maps the Supabase user ID to the coordinator identity.
 
 Never put a Supabase secret key, SMTP password, database URL, or pseudonym key
 in Expo settings, source control, or client logs. Store database and pseudonym
 credentials in the host's secret manager. The hosted database was exercised
 with its restricted runtime login, scoped card procedure, and a rollback-only
-coordinator persistence smoke test. That verifies database connectivity and
-authorization, not the email sender or the missing HTTP host.
+coordinator persistence smoke test. Adapter tests cover magic-link callback
+validation. Neither check verifies delivery to a real inbox or the missing HTTP
+host.
 
 ## Apply to another project
 

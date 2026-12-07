@@ -31,6 +31,7 @@ export default function SignInScreen() {
   const { mode, sessionExpired, startEmailSignIn, verifyEmailCode, signInAsDemo } = useAuth();
   const demoAccounts = useDemoAccounts();
   const [codeRequired, setCodeRequired] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
   const [pendingDemoId, setPendingDemoId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +47,10 @@ export default function SignInScreen() {
         const result = await startEmailSignIn(email);
         if (result.codeRequired) {
           setCodeRequired(true);
+          return;
+        }
+        if (result.linkSent) {
+          setLinkSent(true);
           return;
         }
       }
@@ -96,7 +101,9 @@ export default function SignInScreen() {
         subtitle={
           codeRequired
             ? 'We emailed you a one-time code.'
-            : 'Use your email. We never show it to other people.'
+            : linkSent
+              ? 'Open the sign-in link we emailed you. Return here after it opens Borough Buddy.'
+              : 'Use your email. We never show it to other people.'
         }
       />
       <Card>
@@ -113,7 +120,10 @@ export default function SignInScreen() {
               textContentType="emailAddress"
               editable={!codeRequired}
               value={field.value}
-              onChangeText={field.onChange}
+              onChangeText={(value) => {
+                field.onChange(value);
+                setLinkSent(false);
+              }}
               onBlur={field.onBlur}
               errorText={formState.errors.email?.message}
               testID="sign-in-email"
@@ -138,7 +148,9 @@ export default function SignInScreen() {
           />
         ) : null}
         <Button
-          label={codeRequired ? 'Verify code' : 'Continue with email'}
+          label={
+            codeRequired ? 'Verify code' : linkSent ? 'Resend sign-in link' : 'Continue with email'
+          }
           onPress={onEmailSubmit}
           loading={formState.isSubmitting}
           fullWidth

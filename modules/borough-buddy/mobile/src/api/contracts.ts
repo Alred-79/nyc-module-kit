@@ -84,6 +84,7 @@ export type WalkMinutes = z.infer<typeof WalkMinutesSchema>;
 
 export const AuthSessionSchema = z.object({
   accessToken: z.string().min(1),
+  refreshToken: z.string().min(1).optional(),
   userId: Id,
   email: z.email(),
 });

@@ -107,7 +107,7 @@ To wire the coordinator into the shared host:
    The coordinator also attempts immediate delivery after each committed write.
    A delivery can be repeated if the publisher succeeds and the acknowledgment
    fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
-and its event identifiers as appropriate.
+   and its event identifiers as appropriate.
 
 Profiles, intents, plans, versioned responses, and building consent are stored
 behind a private schema. Each mutation locks the coordinator state row and
@@ -115,9 +115,11 @@ commits its outgoing events in the same transaction. This uses one writer at a
 time for the pilot. The venue catalog and recipient-scoped card projections are
 the separate Data API surfaces. The hosted Supabase database is provisioned and
 its three migrations plus the candidate seed are applied. All 16 candidate
-venues remain unverified, and the project's default email template does not
-match the app's code-entry flow. Custom SMTP, an OTP template, and the Borough
-Buddy HTTP host are still needed for live resident sign-in. Credentialed
+venues remain unverified. The mobile app supports the project's default
+magic-link template and validates callback sessions, but the callback URI must
+be allowlisted. Supabase's default mail sender only reaches project-team
+addresses and is limited to two messages per hour, so custom SMTP and the
+Borough Buddy HTTP host are still needed for a resident pilot. Credentialed
 Bedrock and E2B runs and curator venue reviews also remain acceptance gates.
 See [`supabase/DEPLOYMENT.md`](supabase/DEPLOYMENT.md) for the verified setup and
 remaining steps.

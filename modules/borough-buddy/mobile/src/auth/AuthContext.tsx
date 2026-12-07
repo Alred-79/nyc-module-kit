@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
 import {
   createContext,
   useCallback,
@@ -13,7 +14,12 @@ import {
 import { authAdapter, createApi, type BoroughBuddyApi } from '@/api/client';
 import type { AuthSession } from '@/api/contracts';
 import { isApiError } from '@/api/errors';
-import { clearAccessToken, readAccessToken, saveAccessToken } from '@/auth/tokenStorage';
+import {
+  clearAccessToken,
+  readAccessToken,
+  readRefreshToken,
+  saveSessionTokens,
+} from '@/auth/tokenStorage';
 import { logger } from '@/utils/logger';
 
 type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -25,7 +31,7 @@ interface AuthContextValue {
   mode: 'mock' | 'remote';
   /** True after the app signed the user out because the server stopped accepting the session. */
   sessionExpired: boolean;
-  startEmailSignIn: (email: string) => Promise<{ codeRequired: boolean }>;
+  startEmailSignIn: (email: string) => Promise<{ codeRequired: boolean; linkSent?: boolean }>;
   verifyEmailCode: (email: string, code?: string) => Promise<void>;
   signInAsDemo: (userId: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -44,9 +50,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const token = await readAccessToken();
-        const restored = token ? await authAdapter.restoreSession(token) : null;
+        const [token, refreshToken] = await Promise.all([readAccessToken(), readRefreshToken()]);
+        const restored = token
+          ? await authAdapter.restoreSession(token, refreshToken ?? undefined)
+          : null;
         if (token && !restored) await clearAccessToken();
+        if (restored) await saveSessionTokens(restored.accessToken, restored.refreshToken);
         if (cancelled) return;
         setSession(restored);
         setStatus(restored ? 'signedIn' : 'signedOut');
@@ -62,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const establish = useCallback(
     async (next: AuthSession) => {
-      await saveAccessToken(next.accessToken);
+      await saveSessionTokens(next.accessToken, next.refreshToken);
       queryClient.clear();
       setSession(next);
       setSessionExpired(false);
@@ -71,6 +80,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [queryClient],
   );
+
+  useEffect(() => {
+    if (!authAdapter.acceptEmailLink) return;
+    let active = true;
+    const acceptLink = async (url: string) => {
+      try {
+        const linkedSession = await authAdapter.acceptEmailLink?.(url);
+        if (active && linkedSession) await establish(linkedSession);
+      } catch {
+        logger.warn('auth.email_link_failed');
+      }
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) => void acceptLink(url));
+    void Linking.getInitialURL().then((url) => {
+      if (url) return acceptLink(url);
+      return undefined;
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [establish]);
 
   const verifyEmailCode = useCallback(
     async (email: string, code?: string) =>
