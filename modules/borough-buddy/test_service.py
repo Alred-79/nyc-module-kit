@@ -13,6 +13,7 @@ TEST_VENUES = [dict(v, verified=True, opening_hours_verified=True) for v in load
 def setup(n, circle=None):
     s = Service(venues=TEST_VENUES, demo_circle_id=circle,
                 event_validator=lambda _: True,
+                route_departure_limit=lambda *_: datetime(2026, 12, 12, 22, tzinfo=timezone.utc),
                 clock=lambda: datetime(2026, 12, 6, 12, tzinfo=timezone.utc))
     people = make_residents(60)
     for p in people:
@@ -95,6 +96,37 @@ class Service15PersonRule(unittest.TestCase):
         plan = s.form_groups()[0]
         result = s.route_affected({"plan_id": plan["plan_id"], "cause": "report", "severity": "high", "report_id": "r1"})
         self.assertEqual(result["status"], "invalid")
+
+    def test_route_check_skips_unusable_venue_and_caps_end_time(self):
+        s, _ = setup(4, circle="builders")
+        plan = s.form_groups()[0]
+        checked = []
+
+        def departure(_plan, venue, _event):
+            checked.append(venue)
+            if len(checked) == 1:
+                return None
+            return datetime.fromisoformat("2026-12-12T15:30:00-05:00")
+
+        s.route_departure_limit = departure
+        pid = plan["plan_id"]
+        result = s.route_affected({"plan_id": pid, "cause": "city_change", "severity": "high"})
+        self.assertEqual(result["status"], "changed")
+        self.assertEqual(plan["venue_id"], checked[1])
+        self.assertEqual(plan["end"], "2026-12-12T15:30:00")
+        result = s.respond(pid, plan["participants"][0], "counter", 2, {"end": SAT[1]})
+        self.assertEqual(result["status"], "invalid")
+        self.assertEqual(plan["version"], 2)
+
+    def test_missing_or_too_early_route_does_not_create_replacement(self):
+        s, _ = setup(4, circle="builders")
+        plan = s.form_groups()[0]
+        payload = {"plan_id": plan["plan_id"], "cause": "city_change", "severity": "high"}
+        s.route_departure_limit = None
+        self.assertEqual(s.route_affected(payload)["status"], "route_unavailable")
+        s.route_departure_limit = lambda *_: datetime.fromisoformat("2026-12-12T13:30:00-05:00")
+        self.assertEqual(s.route_affected(payload)["status"], "no_feasible_replan")
+        self.assertEqual(plan["version"], 1)
 
     def test_verified_report_replan_requires_all_members_and_ignores_replay(self):
         s, _ = setup(18)

@@ -7,12 +7,14 @@ from datetime import datetime, timezone, timedelta
 import hashlib
 import hmac
 import secrets
+from zoneinfo import ZoneInfo
 
 from matching import PARTS, find_candidate_groups
 from venues import find_suitable_venues
 
 MIN_OPTED_IN = 15
 MAX_COUNTER_ROUNDS = 3
+LOCAL_TIMEZONE = ZoneInfo("America/New_York")
 
 
 def window_slot(window):
@@ -24,7 +26,7 @@ def window_slot(window):
 
 class Service:
     def __init__(self, venues=None, demo_circle_id=None, event_validator=None, event_sink=None,
-                 clock=None, pseudonym_key=None):
+                 clock=None, pseudonym_key=None, route_departure_limit=None):
         self.profiles = {}
         self.intents = {}
         self.plans = {}
@@ -34,6 +36,7 @@ class Service:
         self.demo_circle_id = demo_circle_id
         self.event_validator = event_validator
         self.event_sink = event_sink
+        self.route_departure_limit = route_departure_limit
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.pseudonym_key = pseudonym_key or secrets.token_bytes(32)
         self.building_groups = {}
@@ -222,6 +225,12 @@ class Service:
         if window_slot([start.isoformat(), end.isoformat()]) != plan.get("_slot"):
             return False
         venue_id = counter.get("venue_id", plan["venue_id"])
+        if plan.get("_route_replanned"):
+            # Preserve the route check. Narrowing the current time is allowed.
+            previous_start = datetime.fromisoformat(plan["start"])
+            previous_end = datetime.fromisoformat(plan["end"])
+            if venue_id != plan["venue_id"] or start < previous_start or end > previous_end:
+                return False
         allowed = find_suitable_venues(plan.get("_candidate"), self.venues, slot=plan.get("_slot"),
             need_indoor=plan.get("_need_indoor", False), need_step_free=plan.get("_need_step_free", False), limit=25)
         venue = next((v for v in allowed if v["venue_id"] == venue_id), None)
@@ -233,9 +242,11 @@ class Service:
 
     def route_affected(self, payload):
         """Apply an enRoute disruption as a new proposal version; require fresh approvals."""
-        if not self.event_validator or not self.event_validator(payload):
+        if not isinstance(payload, dict) or not self.event_validator or not self.event_validator(payload):
             return {"status": "invalid", "reason": "event is not authenticated by the host"}
         plan_id = payload.get("plan_id") or payload.get("trip_id")
+        if not isinstance(plan_id, str):
+            return {"status": "invalid", "reason": "invalid plan reference"}
         plan = self.plans.get(plan_id)
         if not plan or plan["status"] == "cancelled":
             return {"status": "unknown", "reason": "plan unavailable"}
@@ -262,17 +273,36 @@ class Service:
         seen = plan["_route_changes"]
         if identified_change and change_key in seen:
             return {"status": "duplicate", "version": plan["version"]}
+        if self.route_departure_limit is None:
+            return {"status": "route_unavailable", "reason": "host route check unavailable"}
         # Re-rank from the existing synthetic/aggregate candidate using the saved slot.
         # Public venue IDs and source fields come from our local catalogue, never event text.
         candidate = plan.get("_candidate")
         alternatives = find_suitable_venues(candidate, self.venues, slot=plan.get("_slot"),
             need_indoor=plan.get("_need_indoor", False),
             need_step_free=plan.get("_need_step_free", False), limit=25) if candidate else []
-        alternative = next((v for v in alternatives if v["venue_id"] != plan["venue_id"]), None)
+        start = datetime.fromisoformat(plan["start"])
+        end = datetime.fromisoformat(plan["end"])
+        end_zone = end.tzinfo or LOCAL_TIMEZONE
+        alternative = None
+        for venue in alternatives:
+            if venue["venue_id"] == plan["venue_id"]:
+                continue
+            departure = self.route_departure_limit(plan_id, venue["venue_id"], payload)
+            if not isinstance(departure, datetime) or departure.utcoffset() is None:
+                continue
+            cutoff = departure.astimezone(end_zone)
+            if end.tzinfo is None:
+                cutoff = cutoff.replace(tzinfo=None)
+            if cutoff > start:
+                alternative = venue
+                break
         if not alternative:
-            return {"status": "no_feasible_replan", "reason": "no alternate venue satisfies the group's constraints"}
+            return {"status": "no_feasible_replan", "reason": "no alternate venue has a feasible checked route"}
         plan["venue_id"] = alternative["venue_id"]
         plan["venue"] = alternative
+        plan["end"] = min(end, cutoff).isoformat()
+        plan["_route_replanned"] = True
         plan["version"] += 1
         plan["status"], plan["stage"] = "changed", "reveal"
         plan["approvals"] = []

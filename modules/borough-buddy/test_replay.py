@@ -9,6 +9,7 @@ class RouteReplay(unittest.TestCase):
         self.assertEqual([(s["version"], s["state"]) for s in (original, changed, pending, final)],
                          [(2, "confirmed"), (3, "changed"), (3, "changed"), (3, "confirmed")])
         self.assertNotEqual(original["venue"], changed["venue"])
+        self.assertEqual(changed["end"], "2026-12-12T15:31:00-05:00")
         self.assertEqual({status for _, status in changed["members"]}, {"waiting"})
         self.assertEqual([status for _, status in pending["members"]].count("accepted"), 3)
         self.assertEqual({status for _, status in final["members"]}, {"accepted"})

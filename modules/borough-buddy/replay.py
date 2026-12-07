@@ -24,7 +24,8 @@ def replay():
              "report_id": "fixture-report", "verification_id": "fixture-verification"}
     service = Service(venues=venues, demo_circle_id=circle,
                       clock=lambda: datetime(2026, 12, 6, 12, tzinfo=timezone.utc),
-                      event_validator=lambda payload: payload == event)
+                      event_validator=lambda payload: payload == event,
+                      route_departure_limit=lambda *_: datetime.fromisoformat("2026-12-12T15:31:00-05:00"))
     for member in names:
         service.register_profile({
             "id": member, "age": 27, "home": {"lat": 40.495, "lon": -74.446},
