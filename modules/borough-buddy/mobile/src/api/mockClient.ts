@@ -8,6 +8,7 @@ import {
   RsvpDecisionSchema,
   SafetyActionRequestSchema,
   SafetyActionResponseSchema,
+  UpdatePersonalizationInputSchema,
   UpdateProfileInputSchema,
   UserProfileSchema,
   type AuthSession,
@@ -197,6 +198,22 @@ export function createMockApi(session: AuthSession): BoroughBuddyApi {
         if (completing && !next.data.meetupInviteConsent) throw new ApiError('validation');
         resident.profile = next.data;
         logger.info('profile.updated', { userId, fields: Object.keys(parsedInput.data).length });
+        return next.data;
+      });
+    },
+
+    updatePersonalization: (input) => {
+      const parsedInput = UpdatePersonalizationInputSchema.safeParse(input);
+      if (!parsedInput.success) return Promise.reject(new ApiError('validation'));
+      return write((db) => {
+        const resident = requireResident(db, userId);
+        const next = UserProfileSchema.safeParse({ ...resident.profile, ...parsedInput.data });
+        if (!next.success) throw new ApiError('validation');
+        resident.profile = next.data;
+        logger.info('profile.personalization_updated', {
+          userId,
+          fields: Object.keys(parsedInput.data).length,
+        });
         return next.data;
       });
     },

@@ -146,6 +146,10 @@ interface PersonaSeed {
   preferredGroupSize: UserProfile['preferredGroupSize'];
   maxWalkMinutes: UserProfile['maxWalkMinutes'];
   indoorOutdoor: UserProfile['indoorOutdoor'];
+  currentHobbies: string;
+  dreamActivity: string;
+  idealCompanions: string;
+  additionalContext: string;
 }
 
 const PERSONAS: PersonaSeed[] = [
@@ -164,6 +168,10 @@ const PERSONAS: PersonaSeed[] = [
     preferredGroupSize: 5,
     maxWalkMinutes: 15,
     indoorOutdoor: 'outdoor',
+    currentHobbies: 'Film photography, neighborhood coffee walks, and browsing used bookstores.',
+    dreamActivity: 'I’d love to try a sunrise birdwatching walk in the salt marshes.',
+    idealCompanions: 'Curious, low-key people who like wandering and taking photos.',
+    additionalContext: 'I’m usually up early and prefer small groups.',
   },
   {
     key: 'devon',
@@ -179,6 +187,11 @@ const PERSONAS: PersonaSeed[] = [
     preferredGroupSize: 6,
     maxWalkMinutes: 10,
     indoorOutdoor: 'either',
+    currentHobbies:
+      'Running along the East River, catching live music, and trying new coffee spots.',
+    dreamActivity: 'Go to a small jazz club and stay for the late set.',
+    idealCompanions: 'People who are up for spontaneous plans and don’t mind walking.',
+    additionalContext: 'I’m training for a half marathon, so weekend mornings are my sweet spot.',
   },
   {
     key: 'priya',
@@ -194,6 +207,11 @@ const PERSONAS: PersonaSeed[] = [
     preferredGroupSize: 4,
     maxWalkMinutes: 10,
     indoorOutdoor: 'either',
+    currentHobbies:
+      'Reading fiction, visiting galleries, and keeping a list of every good bakery nearby.',
+    dreamActivity: 'Take a pottery class or try screen printing.',
+    idealCompanions: 'Thoughtful people who like a mix of quiet activities and good conversation.',
+    additionalContext: 'I’m happiest in a small group with one clear plan.',
   },
   {
     key: 'lucas',
@@ -209,6 +227,10 @@ const PERSONAS: PersonaSeed[] = [
     preferredGroupSize: 5,
     maxWalkMinutes: 15,
     indoorOutdoor: 'indoor',
+    currentHobbies: 'Board games, trivia, photography, and pickup soccer in the park.',
+    dreamActivity: 'Organize a neighborhood scavenger hunt.',
+    idealCompanions: 'Competitive-but-friendly people who laugh when they lose.',
+    additionalContext: 'I’m the person who brings the extra deck of cards.',
   },
   {
     key: 'hannah',
@@ -224,6 +246,10 @@ const PERSONAS: PersonaSeed[] = [
     preferredGroupSize: 5,
     maxWalkMinutes: 20,
     indoorOutdoor: 'outdoor',
+    currentHobbies: 'Gardening, cooking for friends, and long walks with a camera.',
+    dreamActivity: 'Learn to make fresh pasta from scratch.',
+    idealCompanions: 'Warm, curious people who enjoy sharing food and stories.',
+    additionalContext: 'I know a lot about local community gardens.',
   },
   {
     key: 'kenji',
@@ -239,6 +265,10 @@ const PERSONAS: PersonaSeed[] = [
     preferredGroupSize: 4,
     maxWalkMinutes: 15,
     indoorOutdoor: 'either',
+    currentHobbies: 'Film photography, indie movies, board games, and record shopping.',
+    dreamActivity: 'Shoot a short film with neighbors.',
+    idealCompanions: 'Creative people who like odd little adventures.',
+    additionalContext: 'I’m usually free on weekday evenings.',
   },
 ];
 
@@ -265,6 +295,10 @@ function buildResident(p: PersonaSeed): MockResident {
       meetupInviteConsent: true,
       notificationsEnabled: true,
       onboardingCompleted: true,
+      currentHobbies: p.currentHobbies,
+      dreamActivity: p.dreamActivity,
+      idealCompanions: p.idealCompanions,
+      additionalContext: p.additionalContext,
     },
   };
 }
@@ -283,6 +317,10 @@ export function createEmptyProfile(id: string): UserProfile {
     meetupInviteConsent: false,
     notificationsEnabled: true,
     onboardingCompleted: false,
+    currentHobbies: '',
+    dreamActivity: '',
+    idealCompanions: '',
+    additionalContext: '',
   };
 }
 

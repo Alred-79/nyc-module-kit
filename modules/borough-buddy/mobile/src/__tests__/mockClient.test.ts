@@ -180,6 +180,9 @@ describe('profile updates', () => {
       area: 'st_marks' as const,
       interests: ['board_games' as const, 'photography' as const],
       availability: [{ day: 'sat' as const, block: 'morning' as const }],
+      currentHobbies: 'Reading and hiking',
+      dreamActivity: 'Skydiving',
+      idealCompanions: 'Kind and adventurous people',
     };
     await api.updateProfile(answers);
     await expect(

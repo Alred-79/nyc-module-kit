@@ -27,6 +27,10 @@ const PRIVATE_KEYS = [
   'cost',
   'costCents',
   'price',
+  'currentHobbies',
+  'dreamActivity',
+  'idealCompanions',
+  'additionalContext',
 ];
 
 function collectKeys(value: unknown, keys = new Set<string>()): Set<string> {

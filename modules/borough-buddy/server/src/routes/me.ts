@@ -4,6 +4,7 @@ import { requireUser } from '../auth';
 import {
   SafetyActionRequestSchema,
   SafetyActionResponseSchema,
+  UpdatePersonalizationInputSchema,
   UpdateProfileInputSchema,
   UserProfileSchema,
 } from '../contracts';
@@ -57,6 +58,36 @@ router.put(
         meetupInviteConsent: next.data.meetupInviteConsent,
         notificationsEnabled: next.data.notificationsEnabled,
         onboardingCompleted: next.data.onboardingCompleted,
+        currentHobbies: next.data.currentHobbies,
+        dreamActivity: next.data.dreamActivity,
+        idealCompanions: next.data.idealCompanions,
+        additionalContext: next.data.additionalContext,
+      },
+      include: { interests: true },
+    });
+
+    res.json(projectProfile(updated));
+  }),
+);
+
+router.put(
+  '/personalization',
+  asyncHandler(async (req, res) => {
+    const user = requireUser(req);
+    const parsed = UpdatePersonalizationInputSchema.safeParse(req.body);
+    if (!parsed.success) throw badRequest('Some personalization fields are invalid.');
+
+    const merged = { ...projectProfile(user), ...parsed.data };
+    const next = UserProfileSchema.safeParse(merged);
+    if (!next.success) throw badRequest('Some personalization fields are invalid.');
+
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        currentHobbies: next.data.currentHobbies,
+        dreamActivity: next.data.dreamActivity,
+        idealCompanions: next.data.idealCompanions,
+        additionalContext: next.data.additionalContext,
       },
       include: { interests: true },
     });

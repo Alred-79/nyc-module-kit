@@ -36,7 +36,32 @@ describe('onboarding screens', () => {
     await fireEvent.press(screen.getByTestId('interest-photography'));
     await pressContinue();
 
-    // 4. Availability
+    // 4. About you (new step)
+    await screen.findByTestId('onboarding-about-you');
+    await pressContinue();
+    expect(
+      await screen.findByText('Share at least one hobby you enjoy right now.'),
+    ).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByTestId('personalization-currentHobbies'),
+      'Reading and hiking',
+    );
+    await pressContinue();
+    expect(
+      await screen.findByText('Tell us about one activity you\u2019d love to try.'),
+    ).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId('personalization-dreamActivity'), 'Skydiving');
+    await pressContinue();
+    expect(
+      await screen.findByText('Tell us what kind of person you\u2019d blend with.'),
+    ).toBeOnTheScreen();
+    await fireEvent.changeText(
+      screen.getByTestId('personalization-idealCompanions'),
+      'Kind and adventurous people',
+    );
+    await pressContinue();
+
+    // 5. Availability
     await screen.findByTestId('onboarding-availability');
     await pressContinue();
     expect(
@@ -45,7 +70,7 @@ describe('onboarding screens', () => {
     await fireEvent.press(screen.getByTestId('slot-sat-morning'));
     await pressContinue();
 
-    // 5–7. Defaults are fine
+    // 6–8. Defaults are fine
     await screen.findByTestId('onboarding-group-size');
     await pressContinue();
     await screen.findByTestId('onboarding-walking-distance');
@@ -53,7 +78,7 @@ describe('onboarding screens', () => {
     await screen.findByTestId('onboarding-environment');
     await pressContinue();
 
-    // 8. Consent is never assumed
+    // 9. Consent is never assumed
     await screen.findByTestId('onboarding-consent');
     await pressContinue();
     expect(
@@ -70,6 +95,9 @@ describe('onboarding screens', () => {
       area: 'st_marks',
       interests: ['board_games', 'photography'],
       availability: [{ day: 'sat', block: 'morning' }],
+      currentHobbies: 'Reading and hiking',
+      dreamActivity: 'Skydiving',
+      idealCompanions: 'Kind and adventurous people',
       meetupInviteConsent: true,
       onboardingCompleted: true,
     });
@@ -79,7 +107,7 @@ describe('onboarding screens', () => {
     await renderApp('/');
     expect(await screen.findByTestId('home-screen')).toBeOnTheScreen();
     expect(screen.queryByTestId('onboarding-identity')).toBeNull();
-  }, 20_000);
+  }, 30_000);
 
   it('resumes at the next unanswered step after a reload', async () => {
     await signUpNewUser('resume@example.com');

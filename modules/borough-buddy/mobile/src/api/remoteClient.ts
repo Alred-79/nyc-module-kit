@@ -10,6 +10,7 @@ import {
   PublicVenueSummarySchema,
   SafetyActionRequestSchema,
   SafetyActionResponseSchema,
+  UpdatePersonalizationInputSchema,
   UpdateProfileInputSchema,
   UserProfileSchema,
   type AuthSession,
@@ -84,6 +85,12 @@ export function createRemoteApi(session: AuthSession, baseUrl: string): BoroughB
       call('/me/profile', {
         method: 'PUT',
         body: UpdateProfileInputSchema.parse(input),
+        schema: UserProfileSchema,
+      }),
+    updatePersonalization: async (input) =>
+      call('/me/personalization', {
+        method: 'PUT',
+        body: UpdatePersonalizationInputSchema.parse(input),
         schema: UserProfileSchema,
       }),
     getHomeFeed: () => call('/me/home', { schema: HomeFeedResponseSchema }),

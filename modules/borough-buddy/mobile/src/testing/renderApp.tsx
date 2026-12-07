@@ -59,6 +59,9 @@ export const onboardedAnswers: UpdateProfileInput = {
   area: 'st_marks',
   interests: ['board_games', 'photography'],
   availability: [{ day: 'sat', block: 'morning' }],
+  currentHobbies: 'Reading and hiking',
+  dreamActivity: 'Skydiving',
+  idealCompanions: 'Kind and adventurous people',
   meetupInviteConsent: true,
   onboardingCompleted: true,
 };

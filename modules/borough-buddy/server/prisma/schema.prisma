@@ -10,10 +10,10 @@ datasource db {
 }
 
 model User {
-  id       String  @id
-  email    String  @unique
-  tagline  String  @default("")
-  isDemo   Boolean @default(false)
+  id      String  @id
+  email   String  @unique
+  tagline String  @default("")
+  isDemo  Boolean @default(false)
 
   // Profile fields (mirrors UserProfile in the mobile contracts).
   firstName            String  @default("")
@@ -28,10 +28,16 @@ model User {
   onboardingCompleted  Boolean @default(false)
   blockedUserIds       String  @default("[]") // JSON string[]
 
+  // Free-text self-description used as context for group matching. Private to the user.
+  currentHobbies    String @default("")
+  dreamActivity     String @default("")
+  idealCompanions   String @default("")
+  additionalContext String @default("")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  interests     Interest[] @relation("UserInterests")
+  interests     Interest[]     @relation("UserInterests")
   sessions      Session[]
   memberships   GroupMember[]
   rsvps         Rsvp[]

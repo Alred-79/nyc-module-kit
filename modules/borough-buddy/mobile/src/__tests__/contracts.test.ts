@@ -26,6 +26,10 @@ const PRIVATE_KEYS = [
   'coordinates',
   'address',
   'feedback',
+  'currentHobbies',
+  'dreamActivity',
+  'idealCompanions',
+  'additionalContext',
 ];
 
 function collectKeys(value: unknown, keys = new Set<string>()): Set<string> {
@@ -123,7 +127,15 @@ describe('contract rules', () => {
     expect(result.success).toBe(false);
     const paths = result.error?.issues.map((i) => i.path[0]);
     expect(paths).toEqual(
-      expect.arrayContaining(['ageEligible22To35', 'area', 'interests', 'availability']),
+      expect.arrayContaining([
+        'ageEligible22To35',
+        'area',
+        'interests',
+        'availability',
+        'currentHobbies',
+        'dreamActivity',
+        'idealCompanions',
+      ]),
     );
   });
 

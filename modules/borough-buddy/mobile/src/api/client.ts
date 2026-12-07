@@ -7,6 +7,7 @@ import type {
   RsvpDecision,
   SafetyActionRequest,
   SafetyActionResponse,
+  UpdatePersonalizationInput,
   UpdateProfileInput,
   UserProfile,
 } from '@/api/contracts';
@@ -18,6 +19,7 @@ import { env } from '@/config/env';
 export interface BoroughBuddyApi {
   getMe(): Promise<UserProfile>;
   updateProfile(input: UpdateProfileInput): Promise<UserProfile>;
+  updatePersonalization(input: UpdatePersonalizationInput): Promise<UserProfile>;
   getHomeFeed(): Promise<HomeFeedResponse>;
   /** Only ever called from an explicit user tap. Idempotent. */
   respondToMeetup(meetupId: string, decision: RsvpDecision): Promise<MeetupProposal>;

@@ -16,6 +16,7 @@ import {
   InterestsSection,
   WalkingDistanceSection,
 } from '@/profile/PreferenceSections';
+import { PersonalizationSection } from '@/profile/PersonalizationSection';
 import { PrivacySummary } from '@/profile/PrivacySummary';
 import { BlockSomeone, DeleteAccount, ReportIssue } from '@/profile/SafetyControls';
 import { spacing } from '@/theme/tokens';
@@ -51,6 +52,7 @@ export default function ProfileScreen() {
             />
             <AreaSection profile={profile} />
             <InterestsSection profile={profile} />
+            <PersonalizationSection profile={profile} />
             <AvailabilitySection profile={profile} />
             <GroupSizeSection profile={profile} />
             <WalkingDistanceSection profile={profile} />

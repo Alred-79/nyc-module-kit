@@ -52,6 +52,10 @@ export function projectProfile(user: UserWithInterests): UserProfile {
     meetupInviteConsent: user.meetupInviteConsent,
     notificationsEnabled: user.notificationsEnabled,
     onboardingCompleted: user.onboardingCompleted,
+    currentHobbies: user.currentHobbies,
+    dreamActivity: user.dreamActivity,
+    idealCompanions: user.idealCompanions,
+    additionalContext: user.additionalContext,
   });
 }
 
