@@ -46,8 +46,10 @@ def simulate_neighborhood_e2b(n=200, seed=7, *, sandbox_factory=None):
         if getattr(result, "error", None):
             raise RuntimeError("E2B simulation failed")
         # Treat sandbox output as untrusted data and validate a tiny schema.
-        output = json.loads(result.text)
-        if (set(output) != {"resident_count", "group_count", "placed_count"}
+        output = json.loads("".join(result.logs.stdout))
+        if (not isinstance(output, dict)
+                or set(output) != {"resident_count", "group_count", "placed_count"}
+                or any(type(value) is not int for value in output.values())
                 or output["resident_count"] != n
                 or not 0 <= output["placed_count"] <= n
                 or not 0 <= output["group_count"] <= n // 4):
@@ -96,3 +98,35 @@ def draft_friendly_message(aggregate_context, *, model_id=None, agent_factory=No
                           config={"metadata": {"module": "borough-buddy"}})
     messages = result.get("messages", []) if isinstance(result, dict) else []
     return str(getattr(messages[-1], "content", ""))[:1000] if messages else ""
+
+
+def suggest_activity_bedrock(choices, *, model_id=None, client=None):
+    """Recommend one prechecked activity by index. The model gets no tools."""
+    if not 2 <= len(choices) <= 5:
+        raise ValueError("expected two to five activity choices")
+    if client is None:
+        import boto3
+        from botocore.config import Config
+
+        client = boto3.client("bedrock-runtime", config=Config(
+            connect_timeout=2, read_timeout=4, retries={"total_max_attempts": 1},
+        ))
+    model_id = model_id or os.environ["BOROUGH_BUDDY_BEDROCK_MODEL"]
+    reply = client.converse(
+        modelId=model_id,
+        requestMetadata={"module": "borough-buddy", "feature": "activity-suggestion"},
+        inferenceConfig={"temperature": 0, "maxTokens": 64},
+        system=[{"text": "Suggest a casual activity for a small meetup from the supplied list. "
+                         "Return only a JSON object with an integer index. Use zero-based indexing."}],
+        messages=[{"role": "user", "content": [{"text": json.dumps(list(choices))}]}],
+    )
+    if reply.get("stopReason") != "end_turn":
+        return None
+    try:
+        result = json.loads(reply["output"]["message"]["content"][0]["text"])
+    except (KeyError, TypeError, IndexError, ValueError):
+        return None
+    if not isinstance(result, dict) or set(result) != {"index"}:
+        return None
+    index = result["index"]
+    return choices[index] if type(index) is int and 0 <= index < len(choices) else None

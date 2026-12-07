@@ -12,7 +12,7 @@ This implementation follows the approved [Borough Buddy spec](../../specs/boroug
 - Public wrappers require the host to inject the signed-in actor out-of-band; client-provided `user_id` is ignored and identity is not a manifest tool argument. The owner host must supply authenticated identity and group scope.
 - `route.affected` requires host authentication. A feasible replacement creates a new plan version, clears member responses, and requires each member to approve again. Report-triggered events require both report and verification references.
 - With a host event publisher injected as `Service(event_sink=publish)`, every proposal, response, re-plan, and settlement emits one shared-contract `card.ready` card per participant. Cards use stable per-plan pseudonyms, hide other residents' declines, carry a hash-stamped public plan fact, and reuse a per-recipient dedupe key so the daily brief can replace an older version. Without the host publisher, events remain available in `service.events` for the local replay.
-- The host also supplies `route_departure_limit(plan_id, venue_id, event)`. It checks candidate routes against each member's constraints and returns the earliest latest-departure time as a timezone-aware datetime, or `None` if any required route cannot be verified. The solver rejects unchecked candidates, shortens the meetup if required, and rejects counters that move the validated venue or extend the checked time. Without a feasible route it returns an explicit failure for the host to display and handle. The callback is private and the card only receives the public meetup schedule.
+- The host also supplies `route_departure_limit(plan_id, venue_id, event)`. It checks candidate routes against each member's constraints and returns the earliest latest-departure time as a timezone-aware datetime, or `None` if any required route cannot be verified. The solver rejects unchecked candidates, shortens the meetup if required, and rejects counters that move the validated venue or extend the checked time. Without a feasible route it returns an explicit failure for the host to display and handle. The callback is private and the card receives only the public meetup schedule from the route check.
 - Building consent is per member of a host-provisioned invited roster and can be withdrawn. Queries require the host's authorized group scope and return keyed pseudonyms/counts, not source member IDs. Production hosts must inject the same random pseudonym key from their secret store across workers; the local default key is process-local.
 - `venues.json` has 16 New Brunswick **candidate** places. They are intentionally marked unverified because hours, access and venue rules have not been reviewed. The matcher will not recommend them until a curator marks a record verified; tests use isolated verified fixtures. Do not call this a reviewed pilot venue catalog.
 - Venue score: distance 50%, activity fit 30%, opening hours 20%. Weather is excluded because no forecast integration is implemented.
@@ -61,3 +61,40 @@ Each synthetic case records its expected and observed result. For each row, huma
 3. Connect the injected `event_sink` to the owner's durable host bus and demonstrate the emitted group cards through the shared app. This module emits the `card.ready` contract but does not ship the owner's bus, web/MCP UI, or app shell.
 
 No model call chooses a match, place, time, plan version, RSVP, or consent result.
+
+## Blueprint cloud integration
+
+The Blueprint Group 6 sprint PDFs specify Supabase and weighted matching. Their
+coordinator section allows AI suggestions while reserving event decisions for
+deterministic code. This module implements optional Bedrock activity suggestions
+on the actual proposal path. The input is a fixed vocabulary of shared interests
+supported by the selected venue. A valid output appears on the plan and card as
+`suggested_activity`. The matcher, venue selection, event times and quorum stay
+under the coordinator's deterministic checks. No credentials are needed for the
+local deterministic path.
+
+For a dedicated Supabase project, apply `supabase/migrations/202612070001_borough_buddy.sql`
+and `supabase/seed.sql`. The seed loads the 16 candidates for review. The database
+exposes only free, reviewed venues with current verified hours. A curator records
+the source and verification date before enabling a venue. Supabase Realtime can
+deliver card changes to authenticated clients, with reads scoped to the recipient.
+
+Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in the
+host environment. Set `BOROUGH_BUDDY_BEDROCK_MODEL` and configure AWS credentials
+to enable suggestions. Install `boto3` for the suggestion adapter. To wire the
+coordinator into the shared host:
+
+1. Call `build_cloud_service(publish=bus.publish, ...)` in `cloud_runtime.py` and
+   install the returned coordinator through `configure_runtime`. Supply the
+   existing route validation and cutoff callbacks.
+2. Validate each resident session using the returned adapter's `actor_id`. Pass
+   the resulting UUID to resident operations and use that UUID when registering
+   profiles. Pass the resident's own access token to `list_cards`.
+3. Subscribe the adapter's `publish_card` to `card.ready` using the host's
+   retryable event delivery. Cards are stored by recipient and dedupe key.
+
+Supabase persists the venue catalog and card projections. The module coordinator's
+profiles, intents and plans still live in its process. The Expo mock preview and
+the separate resident app still need host wiring to use this cloud path. A hosted
+Supabase project, actual reviewer-approved venues, and credentialed Bedrock and
+E2B runs are separate acceptance gates.

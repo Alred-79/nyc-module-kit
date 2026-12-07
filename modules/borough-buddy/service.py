@@ -12,7 +12,8 @@ import secrets
 from zoneinfo import ZoneInfo
 
 from matching import PARTS, find_candidate_groups
-from venues import find_suitable_venues
+from residents import INTERESTS
+from venues import find_suitable_venues, load_venues
 
 MIN_OPTED_IN = 15
 MAX_COUNTER_ROUNDS = 3
@@ -28,13 +29,16 @@ def window_slot(window):
 
 class Service:
     def __init__(self, venues=None, demo_circle_id=None, event_validator=None, event_sink=None,
-                 clock=None, pseudonym_key=None, route_departure_limit=None, counter_writer=None):
+                 clock=None, pseudonym_key=None, route_departure_limit=None, counter_writer=None,
+                 venue_loader=None, activity_planner=None):
         self.profiles = {}
         self.intents = {}
         self.plans = {}
         self.log = []
         self.events = []
         self.venues = venues
+        self.venue_loader = venue_loader
+        self.activity_planner = activity_planner
         self.demo_circle_id = demo_circle_id
         self.event_validator = event_validator
         self.event_sink = event_sink
@@ -113,6 +117,7 @@ class Service:
             "status": plan["status"],
             "stage": plan.get("stage"),
             "activity": plan.get("activity"),
+            "suggested_activity": plan.get("suggested_activity"),
             "update_reason": update_reason,
             "venue": {
                 key: venue[key]
@@ -187,7 +192,7 @@ class Service:
         if plan["status"] == "confirmed":
             why_mine = "The group reached its acceptance quorum. Check your own response before attending."
         elif plan["status"] == "cancelled":
-            why_mine = "This meetup did not reach its response requirements before the deadline."
+            why_mine = "This meetup will no longer take place."
         return {
             "card_id": "borough-buddy-" + version_hash,
             "user_id": user_id,
@@ -225,7 +230,27 @@ class Service:
         self.intents[intent["intent_id"]] = dict(intent)
         return {"answer": intent["intent_id"], "status": "ok", "reason": "we'll look for a group"}
 
+    def _current_venues(self):
+        return self.venue_loader() if self.venue_loader else self.venues
+
+    def _suggest_activity(self, members, venue):
+        shared = set.intersection(*(set(self.profiles[member]["interests"]) for member in members))
+        choices = tuple(sorted(shared & set(INTERESTS) & set(venue.get("good_for", ())))[:5])
+        if len(choices) < 2:
+            return None
+        try:
+            suggestion = self.activity_planner(choices)
+        except Exception:
+            self.log.append("Optional activity planner unavailable.")
+            return None
+        return suggestion if isinstance(suggestion, str) and suggestion in choices else None
+
     def form_groups(self):
+        venues = self._current_venues()
+        if venues is None:
+            venues = load_venues()
+        venues_by_id = {venue["venue_id"]: venue for venue in venues}
+        remaining_model_calls = 3
         buckets = {}
         for intent in sorted(self.intents.values(), key=lambda i: i["intent_id"]):
             if intent.get("plan_id"):
@@ -247,7 +272,7 @@ class Service:
             for group in find_candidate_groups(people):
                 ids = group["member_ids"]
                 constraints = [by_user[u].get("constraints", {}) for u in ids]
-                picks = find_suitable_venues(group, self.venues, slot=slot,
+                picks = find_suitable_venues(group, venues, slot=slot,
                     need_indoor=any(c.get("indoor") for c in constraints),
                     need_step_free=any(c.get("step_free") for c in constraints), limit=1)
                 if not picks:
@@ -277,6 +302,11 @@ class Service:
                     "_need_indoor": any(c.get("indoor") for c in constraints),
                     "_need_step_free": any(c.get("step_free") for c in constraints),
                     "_countered_by": [], "_counter_rounds": 0, "_route_changes": set()}
+                if self.activity_planner and remaining_model_calls:
+                    remaining_model_calls -= 1
+                    suggestion = self._suggest_activity(ids, venues_by_id[plan["venue_id"]])
+                    if suggestion:
+                        plan["suggested_activity"] = suggestion
                 self.plans[plan_id] = plan
                 for u in ids:
                     by_user[u]["plan_id"] = plan_id
@@ -312,6 +342,8 @@ class Service:
                 return {"status": "invalid", "reason": "counter falls outside the group's shared time or venue constraints"}
             start, end, venue = checked
             plan["start"], plan["end"] = start.isoformat(), end.isoformat()
+            if venue["venue_id"] != plan["venue_id"]:
+                plan.pop("suggested_activity", None)
             plan["venue_id"], plan["venue"] = venue["venue_id"], venue
             plan["round"] += 1
             plan["_counter_rounds"] += 1
@@ -353,6 +385,14 @@ class Service:
         # Only approvals for the currently displayed version count.
         approvals = sorted(set(plan["approvals"]) & set(plan["participants"]))
         if len(approvals) >= plan["quorum"]:
+            if self.venue_loader and not any(
+                v["venue_id"] == plan["venue_id"] and v.get("verified") is True
+                and v.get("opening_hours_verified") is True and v.get("free") is True
+                for v in self._current_venues()
+            ):
+                plan["status"] = "cancelled"
+                self._publish_plan_cards(plan)
+                return {"status": "cancelled", "version": plan["version"], "reason": "venue no longer verified"}
             plan["status"], plan["stage"] = "confirmed", "confirmed"
             self._emit("negotiation.settled", {"plan_id": plan_id, "version": plan["version"],
                 "approvals": approvals, "rounds": plan["round"]})
@@ -421,7 +461,7 @@ class Service:
             # Preserve the route check. Narrowing the current time is allowed.
             if venue_id != plan["venue_id"] or start < previous_start or end > previous_end:
                 return None
-        allowed = find_suitable_venues(plan.get("_candidate"), self.venues, slot=plan.get("_slot"),
+        allowed = find_suitable_venues(plan.get("_candidate"), self._current_venues(), slot=plan.get("_slot"),
             need_indoor=plan.get("_need_indoor", False), need_step_free=plan.get("_need_step_free", False), limit=25)
         venue = next((v for v in allowed if v["venue_id"] == venue_id), None)
         return (start, end, venue) if venue else None
@@ -466,7 +506,7 @@ class Service:
         # Re-rank from the existing synthetic/aggregate candidate using the saved slot.
         # Public venue IDs and source fields come from our local catalogue, never event text.
         candidate = plan.get("_candidate")
-        alternatives = find_suitable_venues(candidate, self.venues, slot=plan.get("_slot"),
+        alternatives = find_suitable_venues(candidate, self._current_venues(), slot=plan.get("_slot"),
             need_indoor=plan.get("_need_indoor", False),
             need_step_free=plan.get("_need_step_free", False), limit=25) if candidate else []
         start = datetime.fromisoformat(plan["start"])
@@ -487,6 +527,7 @@ class Service:
                 break
         if not alternative:
             return {"status": "no_feasible_replan", "reason": "no alternate venue has a feasible checked route"}
+        plan.pop("suggested_activity", None)
         plan["venue_id"] = alternative["venue_id"]
         plan["venue"] = alternative
         plan["end"] = min(end, cutoff).isoformat()

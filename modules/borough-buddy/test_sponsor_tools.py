@@ -16,7 +16,8 @@ class FakeSandbox:
         stream = StringIO()
         with redirect_stdout(stream):
             exec(code, {"__name__": "__main__"})
-        return type("Result", (), {"text": stream.getvalue(), "error": None})()
+        logs = type("Logs", (), {"stdout": [stream.getvalue()]})()
+        return type("Result", (), {"logs": logs, "error": None})()
 
     def kill(self):
         self.killed = True
