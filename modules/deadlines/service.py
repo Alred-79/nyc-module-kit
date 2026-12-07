@@ -25,8 +25,12 @@ def propose_action(*args: Any, **kwargs: Any) -> dict[str, Any]:
     return DEFAULT_LEDGER.propose_action(*args, **kwargs)
 
 
-def list_pending_approvals(user_id: str) -> list[dict[str, Any]]:
-    return DEFAULT_LEDGER.list_pending_approvals(user_id)
+def list_pending_approvals(
+    user_id: str,
+    *,
+    include_card_meta: bool = False,
+) -> list[dict[str, Any]] | dict[str, Any]:
+    return DEFAULT_LEDGER.list_pending_approvals(user_id, include_card_meta=include_card_meta)
 
 
 def decide(*args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -34,9 +38,20 @@ def decide(*args: Any, **kwargs: Any) -> dict[str, Any]:
     return DEFAULT_LEDGER.decide(*args, **kwargs)
 
 
-def card_decide(action_id: str, choice: str, *, card_nonce: str) -> dict[str, Any]:
-    """MCP App card-only stub (owner wires nonce verification)."""
-    raise NotImplementedError("card_decide nonce verification will be wired with the owner's MCP App host")
+def card_decide(
+    action_id: str,
+    choice: str,
+    *,
+    card_nonce: str,
+    user_id: str | None = None,
+) -> dict[str, Any]:
+    """MCP App card-only decision endpoint using one-time nonce verification."""
+    return DEFAULT_LEDGER.card_decide(
+        action_id,
+        choice,
+        card_nonce=card_nonce,
+        user_id=user_id,
+    )
 
 
 def create_grant(*args: Any, **kwargs: Any) -> dict[str, Any]:

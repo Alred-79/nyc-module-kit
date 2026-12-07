@@ -4,7 +4,14 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from ledger import InMemoryLedger, SQLiteLedger, _iso
+from ledger import (
+    InMemoryLedger,
+    SQLiteLedger,
+    _iso,
+    build_interrupt_resume_payload,
+)
+from ledger_executors import LedgerExecutorRegistry, PINNED_HANDOFF_URLS
+import service
 
 T0 = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
 
@@ -429,6 +436,285 @@ class LedgerTests(unittest.TestCase):
         self.assertIsNotNone(r3["receipt"])
         self.assertNotEqual(r1["receipt"]["action_id"], r3["receipt"]["action_id"])
         self.assertNotEqual(r1["receipt"]["plan_hash"], r3["receipt"]["plan_hash"])
+
+    # ---- Milestone 2: Ledger-only executors, MCP card nonces, Deep Agents resume hooks ----
+
+    def test_tier_a_calendar_executor_and_scoped_undo(self):
+        registry = self.ledger.executor_registry
+        self.assertIsNotNone(registry)
+
+        a1 = self._propose(payload={"hearing_on": "2027-01-19", "raw_city_row": "SHOULD_BE_IGNORED"}, now=T0)
+        a2 = self._propose(payload={"hearing_on": "2027-02-02"}, preview="Second hearing", now=T0)
+
+        ex1 = self.ledger.decide(a1["action_id"], "approve", plan_hash=a1["plan_hash"], user_id="u1", now=T0)
+        ex2 = self.ledger.decide(a2["action_id"], "approve", plan_hash=a2["plan_hash"], user_id="u1", now=T0)
+
+        id1 = ex1["receipt"]["external_id"]
+        id2 = ex2["receipt"]["external_id"]
+        self.assertTrue(id1.startswith("cal_"))
+        self.assertEqual(ex1["receipt"]["executor"], "local_calendar")
+        self.assertEqual(ex1["receipt"]["calendar"], "app")
+        self.assertIn(id1, registry.calendar_events)
+        self.assertIn(id2, registry.calendar_events)
+        # Rule of Two guard: unallowlisted raw city row keys are not stored
+        self.assertNotIn("raw_city_row", registry.calendar_events[id1]["details"])
+
+        # Undo a1 deletes ONLY id1, leaving id2 intact
+        undone1 = self.ledger.undo(a1["action_id"], now=T0 + timedelta(minutes=5))
+        self.assertEqual(undone1["status"], "undone")
+        self.assertNotIn(id1, registry.calendar_events)
+        self.assertIn(id2, registry.calendar_events)
+        self.assertTrue(undone1["undo_receipt"]["deleted"])
+
+        # Simulate user already deleting id2 before undoing a2 -> graceful already_missing receipt
+        del registry.calendar_events[id2]
+        undone2 = self.ledger.undo(a2["action_id"], now=T0 + timedelta(minutes=6))
+        self.assertEqual(undone2["status"], "undone")
+        self.assertTrue(undone2["undo_receipt"]["ok"])
+        self.assertTrue(undone2["undo_receipt"]["already_missing"])
+        self.assertIn("already removed", undone2["undo_receipt"]["note"])
+
+    def test_tier_h_handoff_pinned_urls_and_rejection_of_arbitrary_urls(self):
+        pinned_action = self.ledger.propose_action(
+            "u1",
+            type="handoff.open_url",
+            tier="H",
+            payload={"url_key": "oath_reschedule"},
+            preview="Open official OATH reschedule page",
+            now=T0,
+        )
+        executed = self.ledger.decide(
+            pinned_action["action_id"],
+            "approve",
+            plan_hash=pinned_action["plan_hash"],
+            user_id="u1",
+            now=T0,
+        )
+        self.assertEqual(executed["status"], "executed")
+        self.assertEqual(executed["receipt"]["executor"], "handoff")
+        self.assertEqual(executed["receipt"]["url"], PINNED_HANDOFF_URLS["oath_reschedule"]["url"])
+        self.assertEqual(executed["receipt"]["checked_on"], "2026-12-04")
+        self.assertFalse(executed["receipt"]["submitted"])
+
+        registry = LedgerExecutorRegistry()
+        with self.assertRaises(ValueError):
+            registry.execute(
+                {
+                    "action_id": "act_bad1",
+                    "user_id": "u1",
+                    "type": "handoff.open_url",
+                    "payload": {"url": "https://evil.example.com"},
+                }
+            )
+        with self.assertRaises(ValueError):
+            registry.execute(
+                {
+                    "action_id": "act_bad2",
+                    "user_id": "u1",
+                    "type": "handoff.open_url",
+                    "payload": {"url_key": "unpinned_site"},
+                }
+            )
+        with self.assertRaises(ValueError):
+            registry.execute(
+                {
+                    "action_id": "act_bad3",
+                    "user_id": "u1",
+                    "type": "handoff.open_url",
+                    "payload": {"url_key": "oath_reschedule", "url": "https://evil.example.com"},
+                }
+            )
+
+    def test_tier_d_gmail_draft_unknown_to_and_never_sends(self):
+        draft_action = self.ledger.propose_action(
+            "u1",
+            type="gmail.create_draft",
+            tier="D",
+            payload={"subject": "Heat complaint follow-up", "body": "Day 3 without heat."},
+            preview="Save local Gmail draft (recipient unknown)",
+            now=T0,
+        )
+        executed = self.ledger.decide(
+            draft_action["action_id"],
+            "approve",
+            plan_hash=draft_action["plan_hash"],
+            user_id="u1",
+            now=T0,
+        )
+        self.assertEqual(executed["status"], "executed")
+        self.assertEqual(executed["receipt"]["executor"], "local_draft")
+        self.assertEqual(executed["receipt"]["to"], "")
+        self.assertFalse(executed["receipt"]["sent"])
+
+        draft_id = executed["receipt"]["external_id"]
+        self.assertIn(draft_id, self.ledger.executor_registry.drafts)
+        self.ledger.undo(draft_action["action_id"], now=T0 + timedelta(minutes=2))
+        self.assertNotIn(draft_id, self.ledger.executor_registry.drafts)
+
+    def test_tier_l_file_and_log_executors(self):
+        file_act = self.ledger.propose_action(
+            "u1",
+            type="packet.hearing_checklist",
+            tier="L",
+            payload={"kind": "hearing_checklist", "lang": "en", "fact_count": 2},
+            preview="Save hearing checklist PDF",
+            now=T0,
+        )
+        res_file = self.ledger.decide(
+            file_act["action_id"], "approve", plan_hash=file_act["plan_hash"], user_id="u1", now=T0
+        )
+        self.assertEqual(res_file["receipt"]["executor"], "local_file")
+        self.assertTrue(res_file["receipt"]["external_id"].startswith("file_"))
+        self.assertIn(res_file["receipt"]["external_id"], self.ledger.executor_registry.local_files)
+        self.ledger.undo(file_act["action_id"], now=T0 + timedelta(minutes=1))
+        self.assertNotIn(res_file["receipt"]["external_id"], self.ledger.executor_registry.local_files)
+
+        log_act = self.ledger.propose_action(
+            "u1",
+            type="log.append",
+            tier="A",
+            payload={"kind": "heat_log", "temperature_f": 54},
+            preview="Log 54F indoor temp",
+            now=T0,
+        )
+        res_log = self.ledger.decide(
+            log_act["action_id"], "approve", plan_hash=log_act["plan_hash"], user_id="u1", now=T0
+        )
+        self.assertEqual(res_log["receipt"]["executor"], "local_log")
+        self.assertEqual(len(self.ledger.executor_registry.logs), 1)
+        self.ledger.undo(log_act["action_id"], now=T0 + timedelta(minutes=1))
+        self.assertEqual(len(self.ledger.executor_registry.logs), 0)
+
+    def test_mcp_card_nonces_and_card_decide_guards(self):
+        a_approve = self._propose(payload={"hearing_on": "2027-01-19"}, preview="Approve me", now=T0)
+        a_reject = self._propose(payload={"hearing_on": "2027-01-26"}, preview="Reject me", now=T0)
+        a_expire = self._propose(payload={"hearing_on": "2027-02-02"}, preview="Expire me", now=T0)
+
+        meta_res = self.ledger.list_pending_approvals("u1", include_card_meta=True, now=T0)
+        self.assertEqual(len(meta_res["actions"]), 3)
+        nonces = meta_res["_meta"]["card_nonces"]
+        self.assertEqual(set(nonces.keys()), {a_approve["action_id"], a_reject["action_id"], a_expire["action_id"]})
+
+        # Edit and grants are forbidden on MCP cards
+        with self.assertRaises(PermissionError):
+            self.ledger.card_decide(
+                a_approve["action_id"],
+                "edit",
+                card_nonce=nonces[a_approve["action_id"]],
+                user_id="u1",
+                now=T0,
+            )
+
+        # Wrong user or wrong action_id is rejected without consuming nonce
+        with self.assertRaises(PermissionError):
+            self.ledger.card_decide(
+                a_approve["action_id"],
+                "approve",
+                card_nonce=nonces[a_approve["action_id"]],
+                user_id="u2",
+                now=T0,
+            )
+        with self.assertRaises(PermissionError):
+            self.ledger.card_decide(
+                a_reject["action_id"],
+                "approve",
+                card_nonce=nonces[a_approve["action_id"]],
+                user_id="u1",
+                now=T0,
+            )
+
+        # Approve happy path
+        approved = self.ledger.card_decide(
+            a_approve["action_id"],
+            "approve",
+            card_nonce=nonces[a_approve["action_id"]],
+            user_id="u1",
+            now=T0 + timedelta(minutes=1),
+        )
+        self.assertEqual(approved["status"], "executed")
+
+        # Replay of used nonce fails with PermissionError
+        with self.assertRaises(PermissionError):
+            self.ledger.card_decide(
+                a_approve["action_id"],
+                "approve",
+                card_nonce=nonces[a_approve["action_id"]],
+                user_id="u1",
+                now=T0 + timedelta(minutes=2),
+            )
+
+        # Reject happy path
+        rejected = self.ledger.card_decide(
+            a_reject["action_id"],
+            "reject",
+            card_nonce=nonces[a_reject["action_id"]],
+            user_id="u1",
+            now=T0 + timedelta(minutes=2),
+        )
+        self.assertEqual(rejected["status"], "rejected")
+
+        # Expired nonce raises TimeoutError
+        with self.assertRaises(TimeoutError):
+            self.ledger.card_decide(
+                a_expire["action_id"],
+                "approve",
+                card_nonce=nonces[a_expire["action_id"]],
+                user_id="u1",
+                now=T0 + timedelta(minutes=16),
+            )
+
+    def test_deep_agents_thread_resume_hook_and_payload(self):
+        seen: list[tuple[str, dict]] = []
+        self.ledger.register_resume_handler(lambda tid, act: seen.append((tid, act)))
+
+        a1 = self._propose(thread_id="thr_1", payload={"hearing_on": "2027-01-19"}, now=T0)
+        a2 = self._propose(thread_id="thr_2", payload={"hearing_on": "2027-01-26"}, now=T0)
+
+        ex = self.ledger.decide(a1["action_id"], "approve", plan_hash=a1["plan_hash"], user_id="u1", now=T0)
+        rj = self.ledger.decide(a2["action_id"], "reject", plan_hash=a2["plan_hash"], user_id="u1", now=T0)
+
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(seen[0][0], "thr_1")
+        self.assertEqual(seen[0][1]["status"], "executed")
+        self.assertEqual(seen[1][0], "thr_2")
+        self.assertEqual(seen[1][1]["status"], "rejected")
+
+        all_resumes = self.ledger.list_thread_resumes()
+        self.assertEqual(len(all_resumes), 2)
+        thr1_resumes = self.ledger.list_thread_resumes("thr_1")
+        self.assertEqual(len(thr1_resumes), 1)
+        self.assertEqual(thr1_resumes[0]["receipt"], ex["receipt"])
+
+        payload = build_interrupt_resume_payload(ex)
+        self.assertEqual(
+            payload,
+            {
+                "thread_id": "thr_1",
+                "action_id": a1["action_id"],
+                "status": "executed",
+                "receipt": ex["receipt"],
+            },
+        )
+        self.assertEqual(build_interrupt_resume_payload(rj)["receipt"], None)
+
+    def test_service_card_decide_end_to_end(self):
+        uid = "svc_card_user_1"
+        action = service.propose_action(
+            uid,
+            type="calendar.create_event",
+            tier="A",
+            payload={"hearing_on": "2027-03-10"},
+            preview="Add OATH reminder via service",
+        )
+        pending_meta = service.list_pending_approvals(uid, include_card_meta=True)
+        self.assertTrue(any(a["action_id"] == action["action_id"] for a in pending_meta["actions"]))
+        nonce = pending_meta["_meta"]["card_nonces"][action["action_id"]]
+
+        decided = service.card_decide(action["action_id"], "approve", card_nonce=nonce, user_id=uid)
+        self.assertEqual(decided["status"], "executed")
+        self.assertTrue(decided["receipt"]["ok"])
+        with self.assertRaises(PermissionError):
+            service.card_decide(action["action_id"], "approve", card_nonce=nonce, user_id=uid)
 
 
 if __name__ == "__main__":

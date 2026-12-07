@@ -17,10 +17,16 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
+import secrets
 import sqlite3
 import threading
 from typing import Any, Callable, Iterable
 import uuid
+
+try:
+    from .ledger_executors import LedgerExecutorRegistry
+except ImportError:
+    from ledger_executors import LedgerExecutorRegistry
 
 DEFAULT_TTL_SECONDS = 900  # 15 minutes
 DEFAULT_UNDO_HOURS = 24
@@ -33,7 +39,19 @@ AUTO_PAUSE_WINDOW_DAYS = 7
 FORBIDDEN_ACTION_PREFIXES = ("submit.", "pay.", "government.submit", "payment.")
 
 ExecutorFn = Callable[[dict[str, Any]], dict[str, Any]]
+UndoExecutorFn = Callable[[dict[str, Any], dict[str, Any] | None], dict[str, Any]]
 EventCallback = Callable[[dict[str, Any]], Any]
+ResumeHandler = Callable[[str, dict[str, Any]], Any]
+
+
+def build_interrupt_resume_payload(action: dict[str, Any]) -> dict[str, Any]:
+    """Return the stored receipt payload for an interrupted Deep Agents thread without executing anything."""
+    return {
+        "thread_id": action.get("thread_id"),
+        "action_id": action["action_id"],
+        "status": action["status"],
+        "receipt": action.get("receipt"),
+    }
 
 
 def _utc_now(now: datetime | None = None) -> datetime:
@@ -124,11 +142,16 @@ class SQLiteLedger:
         db_path: str | Path = ":memory:",
         *,
         executor: ExecutorFn | None = None,
+        undo_executor: UndoExecutorFn | None = None,
     ) -> None:
         self.db_path = str(db_path)
-        self._executor: ExecutorFn | None = executor
+        self._default_registry: LedgerExecutorRegistry | None = None
+        self._executor: ExecutorFn | None = None
+        self._undo_executor: UndoExecutorFn | None = None
         self._lock = threading.RLock()
         self._listeners: dict[str, list[EventCallback]] = {}
+        self._resume_handlers: list[ResumeHandler] = []
+        self.set_executor(executor, undo_executor=undo_executor)
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._closed = False
@@ -236,6 +259,30 @@ class SQLiteLedger:
 
                 CREATE INDEX IF NOT EXISTS idx_events_topic
                     ON events (topic);
+
+                CREATE TABLE IF NOT EXISTS card_nonces (
+                    nonce TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    action_id TEXT NOT NULL,
+                    plan_hash TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    used_at TEXT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_card_nonces_action
+                    ON card_nonces (action_id);
+
+                CREATE TABLE IF NOT EXISTS thread_resumes (
+                    resume_id TEXT PRIMARY KEY,
+                    thread_id TEXT NOT NULL,
+                    action_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    receipt_json TEXT,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_thread_resumes_thread
+                    ON thread_resumes (thread_id);
                 """
             )
 
@@ -252,10 +299,35 @@ class SQLiteLedger:
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         self.close()
 
-    def set_executor(self, executor: ExecutorFn | None) -> None:
-        """Attach or replace the ledger action executor hook."""
+    @property
+    def executor_registry(self) -> LedgerExecutorRegistry | None:
+        """Return the active LedgerExecutorRegistry if one is attached."""
+        if self._default_registry is not None:
+            return self._default_registry
+        if isinstance(self._executor, LedgerExecutorRegistry):
+            return self._executor
+        return None
+
+    def set_executor(
+        self,
+        executor: ExecutorFn | None,
+        undo_executor: UndoExecutorFn | None = None,
+    ) -> None:
+        """Attach or replace the ledger action executor and optional undo hook."""
         with self._lock:
-            self._executor = executor
+            if executor is None:
+                if self._default_registry is None:
+                    self._default_registry = LedgerExecutorRegistry()
+                self._executor = self._default_registry
+                self._undo_executor = undo_executor if undo_executor is not None else self._default_registry.undo
+            else:
+                self._default_registry = None
+                self._executor = executor
+                if undo_executor is not None:
+                    self._undo_executor = undo_executor
+                else:
+                    maybe_undo = getattr(executor, "undo", None)
+                    self._undo_executor = maybe_undo if callable(maybe_undo) else None
 
     # ---- Backward-compatible property views ----
 
@@ -758,14 +830,191 @@ class SQLiteLedger:
         )
         return action
 
-    def list_pending_approvals(self, user_id: str, *, now: datetime | None = None) -> list[dict[str, Any]]:
+    # ---- Deep Agents thread_id interrupt/resume hooks ----
+
+    def register_resume_handler(self, callback: ResumeHandler) -> None:
+        """Register a callback invoked as callback(thread_id, updated_action) on thread resume."""
+        with self._lock:
+            self._resume_handlers.append(callback)
+
+    def list_thread_resumes(self, thread_id: str | None = None) -> list[dict[str, Any]]:
+        """Return persisted thread resume records in creation order, optionally filtered by thread_id."""
+        with self._lock:
+            if thread_id is None:
+                rows = self._conn.execute(
+                    "SELECT * FROM thread_resumes ORDER BY rowid ASC"
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT * FROM thread_resumes WHERE thread_id = ? ORDER BY rowid ASC",
+                    (thread_id,),
+                ).fetchall()
+            return [
+                {
+                    "resume_id": r["resume_id"],
+                    "thread_id": r["thread_id"],
+                    "action_id": r["action_id"],
+                    "status": r["status"],
+                    "receipt": json.loads(r["receipt_json"]) if r["receipt_json"] is not None else None,
+                    "created_at": r["created_at"],
+                }
+                for r in rows
+            ]
+
+    @staticmethod
+    def build_interrupt_resume_payload(action: dict[str, Any]) -> dict[str, Any]:
+        """Return stored receipt payload for an interrupted Deep Agents thread."""
+        return build_interrupt_resume_payload(action)
+
+    def _record_and_notify_thread_resume(self, action: dict[str, Any], ts: datetime) -> None:
+        thread_id = action.get("thread_id")
+        if not isinstance(thread_id, str) or not thread_id.strip():
+            return
+        if action.get("status") not in ("executed", "rejected", "failed"):
+            return
+
+        resume_id = f"res_{uuid.uuid4().hex[:12]}"
+        receipt = action.get("receipt")
+        receipt_json = json.dumps(receipt, sort_keys=True) if receipt is not None else None
+
+        with self._lock:
+            with self._conn:
+                self._conn.execute(
+                    """
+                    INSERT INTO thread_resumes (resume_id, thread_id, action_id, status, receipt_json, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        resume_id,
+                        thread_id,
+                        action["action_id"],
+                        action["status"],
+                        receipt_json,
+                        _iso(ts),
+                    ),
+                )
+            handlers = list(self._resume_handlers)
+
+        snapshot = dict(action)
+        for handler in handlers:
+            handler(thread_id, snapshot)
+
+    # ---- MCP App one-time card nonces & card_decide ----
+
+    def issue_card_nonce(
+        self,
+        user_id: str,
+        action_id: str,
+        *,
+        ttl_seconds: int = DEFAULT_TTL_SECONDS,
+        now: datetime | None = None,
+    ) -> str:
+        """Issue a single-use nonce bound to a proposed action, user, and plan_hash."""
+        ts = _utc_now(now)
+        with self._lock:
+            row = self._get_action_row(action_id)
+            if row is None:
+                raise KeyError(f"Unknown action_id: {action_id}")
+            if row["user_id"] != user_id:
+                raise PermissionError("Action belongs to a different user")
+            if row["status"] != "proposed":
+                raise ValueError(f"Action is already {row['status']}")
+
+            nonce = secrets.token_urlsafe(24)
+            expires_at = _iso(ts + timedelta(seconds=ttl_seconds))
+            with self._conn:
+                self._conn.execute(
+                    """
+                    INSERT INTO card_nonces (nonce, user_id, action_id, plan_hash, expires_at, used_at)
+                    VALUES (?, ?, ?, ?, ?, NULL)
+                    """,
+                    (nonce, user_id, action_id, row["plan_hash"], expires_at),
+                )
+            return nonce
+
+    def list_pending_approvals(
+        self,
+        user_id: str,
+        *,
+        include_card_meta: bool = False,
+        now: datetime | None = None,
+    ) -> list[dict[str, Any]] | dict[str, Any]:
         self.expire_stale(now=now)
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM actions WHERE user_id = ? AND status = 'proposed' ORDER BY created_at ASC, action_id ASC",
                 (user_id,),
             ).fetchall()
-            return [self._row_to_action(r) for r in rows]
+            pending = [self._row_to_action(r) for r in rows]
+            if not include_card_meta:
+                return pending
+            return {
+                "actions": pending,
+                "_meta": {
+                    "card_nonces": {
+                        a["action_id"]: self.issue_card_nonce(user_id, a["action_id"], now=now)
+                        for a in pending
+                    }
+                },
+            }
+
+    def card_decide(
+        self,
+        action_id: str,
+        choice: str,
+        *,
+        card_nonce: str,
+        user_id: str | None = None,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """MCP App card-only decision handler using single-use nonce verification."""
+        if choice not in ("approve", "reject"):
+            raise PermissionError(
+                "Only single-action approve or reject is allowed on an MCP card; edit and grants open the web app"
+            )
+
+        ts = _utc_now(now)
+        with self._lock:
+            if not isinstance(card_nonce, str) or not card_nonce:
+                raise PermissionError("Invalid card_nonce")
+
+            nonce_row = self._conn.execute(
+                "SELECT * FROM card_nonces WHERE nonce = ?",
+                (card_nonce,),
+            ).fetchone()
+            if nonce_row is None:
+                raise PermissionError("Unknown card_nonce")
+            if nonce_row["used_at"] is not None:
+                raise PermissionError("card_nonce has already been used")
+            if nonce_row["action_id"] != action_id:
+                raise PermissionError("card_nonce does not match action_id")
+            if user_id is not None and nonce_row["user_id"] != user_id:
+                raise PermissionError("card_nonce belongs to a different user")
+
+            action_row = self._get_action_row(action_id)
+            if action_row is None:
+                raise KeyError(f"Unknown action_id: {action_id}")
+            if nonce_row["plan_hash"] != action_row["plan_hash"]:
+                raise PermissionError("card_nonce plan_hash mismatch")
+
+            if ts > _parse_iso(nonce_row["expires_at"]):
+                raise TimeoutError("card_nonce has expired")
+
+            with self._conn:
+                cur = self._conn.execute(
+                    "UPDATE card_nonces SET used_at = ? WHERE nonce = ? AND used_at IS NULL",
+                    (_iso(ts), card_nonce),
+                )
+                if cur.rowcount != 1:
+                    raise PermissionError("card_nonce has already been used")
+
+            return self.decide(
+                action_id,
+                choice,
+                plan_hash=nonce_row["plan_hash"],
+                user_id=nonce_row["user_id"],
+                now=ts,
+            )
 
     def expire_stale(self, *, now: datetime | None = None) -> int:
         """Expire unanswered proposed actions past TTL and grants past expires_at."""
@@ -877,6 +1126,7 @@ class SQLiteLedger:
                 action["status"] = "rejected"
                 action["decided_by"] = "person"
                 self._emit("action.rejected", dict(action), ts=ts)
+                self._record_and_notify_thread_resume(action, ts)
                 return action
 
             if choice == "edit":
@@ -911,7 +1161,9 @@ class SQLiteLedger:
             action["approved_at"] = _iso(ts)
             action["decided_by"] = "person"
 
-        return self._persist_execution(action, ts)
+        updated = self._persist_execution(action, ts)
+        self._record_and_notify_thread_resume(updated, ts)
+        return updated
 
     def decide_bundle(
         self,
@@ -1004,15 +1256,23 @@ class SQLiteLedger:
             if action.get("undo_until") and ts > _parse_iso(action["undo_until"]):
                 raise TimeoutError("Undo window has passed")
 
+            exec_undo: dict[str, Any] | None = None
+            if self._undo_executor is not None:
+                raw_undo = self._undo_executor(dict(action), action.get("receipt"))
+                exec_undo = dict(raw_undo) if isinstance(raw_undo, dict) else {"result": raw_undo}
+
             undo_id = f"und_{uuid.uuid4().hex[:12]}"
-            undo_receipt = {
+            undo_receipt: dict[str, Any] = {
+                **(exec_undo or {}),
                 "undo_id": undo_id,
                 "action_id": action_id,
                 "undo_of": action_id,
                 "plan_hash": action["plan_hash"],
                 "undone_at": _iso(ts),
-                "ok": True,
+                "ok": bool(exec_undo.get("ok", True)) if exec_undo is not None else True,
             }
+            if exec_undo is not None:
+                undo_receipt["executor_undo"] = exec_undo
 
             with self._conn:
                 self._conn.execute(
@@ -1173,8 +1433,13 @@ class SQLiteLedger:
 class InMemoryLedger(SQLiteLedger):
     """In-memory SQLite ledger so teammates and other modules can test right away."""
 
-    def __init__(self, *, executor: ExecutorFn | None = None) -> None:
-        super().__init__(db_path=":memory:", executor=executor)
+    def __init__(
+        self,
+        *,
+        executor: ExecutorFn | None = None,
+        undo_executor: UndoExecutorFn | None = None,
+    ) -> None:
+        super().__init__(db_path=":memory:", executor=executor, undo_executor=undo_executor)
 
 
 # Default module-level ledger instance used by service.py
