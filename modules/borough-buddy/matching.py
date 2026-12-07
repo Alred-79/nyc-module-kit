@@ -7,6 +7,8 @@ social preferences 10, budget 5.
 
 Hard rules (a group breaking any of these is never suggested):
   - every member is an adult (18+), opted in and not suspended
+  - every member belongs to the same building, when profiles carry building_id
+  - the group is no larger than any member's own max_group_size
   - all members share at least one free time slot
   - every member can walk to the group's meeting area within their travel limit
   - nobody in the group has blocked anybody else in it
@@ -93,9 +95,17 @@ def _pair_scores(a, b):
             "social": social, "budget": budget}
 
 
+def _same_building(a, b):
+    return a.r.get("building_id") == b.r.get("building_id")
+
+
+def _size_cap(members):
+    return min([MAX_SIZE] + [m.r.get("max_group_size", MAX_SIZE) for m in members])
+
+
 def _pair_ok(a, b):
     """Hard rules that can be checked on a pair alone."""
-    if _blocks(a, b) or not (a.slots & b.slots):
+    if _blocks(a, b) or not _same_building(a, b) or not (a.slots & b.slots):
         return False
     return distance_km(a.r["home"], b.r["home"]) <= a.r["max_travel_km"] + b.r["max_travel_km"]
 
@@ -144,6 +154,10 @@ def group_violation(residents):
         if reason:
             return f"{r['id']} is {reason}"
     members = [_Person(r) for r in residents]
+    if len({r.get("building_id") for r in residents}) > 1:
+        return "members are in different buildings"
+    if len(members) > _size_cap(members):
+        return "group is larger than a member allows"
     for i in range(len(members)):
         for j in range(i + 1, len(members)):
             if _blocks(members[i], members[j]):
@@ -221,7 +235,7 @@ def find_candidate_groups(residents, min_score=MIN_SCORE, max_size=MAX_SIZE):
         if seed.id in taken:
             continue
         group = [seed]
-        while len(group) < max_size:
+        while len(group) < min(max_size, _size_cap(group)):
             best, best_total = None, -1
             for c in friends[seed.id]:
                 if c.id in taken or c in group:
@@ -229,6 +243,8 @@ def find_candidate_groups(residents, min_score=MIN_SCORE, max_size=MAX_SIZE):
                 if any(not _pair_ok(c, m) for m in group):
                     continue
                 trial = group + [c]
+                if len(trial) > _size_cap(trial):
+                    continue
                 if not _shared_slots(trial) or not _within_reach(trial):
                     continue
                 total = cache.group(trial)["total"]
