@@ -1,0 +1,14 @@
+services:
+  - type: web
+    runtime: static
+    name: borough-buddy-demo
+    rootDir: modules/borough-buddy/mobile
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && EXPO_PUBLIC_API_MODE=mock pnpm exec expo export --platform web
+    staticPublishPath: dist
+    buildFilter:
+      paths:
+        - modules/borough-buddy/**
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
