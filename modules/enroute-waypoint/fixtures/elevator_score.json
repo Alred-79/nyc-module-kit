@@ -4,23 +4,23 @@
     "verified": {
       "precision": 1.0,
       "recall": 1.0,
-      "cases": 13
+      "cases": 17
     },
     "contradicted": {
       "precision": 1.0,
       "recall": 1.0,
-      "cases": 3
+      "cases": 4
     },
     "unverifiable": {
       "precision": 1.0,
       "recall": 1.0,
-      "cases": 20
+      "cases": 29
     }
   },
   "published": {
     "replay_precision": 1.0,
     "replay_recall": 1.0,
-    "n_cases": 36,
+    "n_cases": 50,
     "scored_at": "2026-12-07T14:21:09-05:00"
   }
 }
