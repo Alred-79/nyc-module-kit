@@ -56,3 +56,67 @@ On 2026-12-07, recent `check` pull-request runs passed, while `watch` runs on `p
 The bot already scans all open PRs, and the 30-minute schedule remains as a fallback. Verify a new PR update produces a successful `watch` run. The alternative is an explicit repository Actions event policy permitting `pull_request_target`, which carries a larger security surface. The team branch may only change `modules/deadlines/`, so this workflow change must be made by the repository maintainer on `main`.
 
 The approved scope is in [`specs/food-carts.md`](../../specs/food-carts.md); fixed shapes and tool signatures are in [`plan/SHARED.md`](../../plan/SHARED.md). Keep code changes inside `modules/deadlines/` on this branch.
+
+### Startup watch fix prepared (2026-12-07)
+
+Replaced the blocked `pull_request_target` trigger with `workflow_run` after `check` completes in `.github/workflows/watch.yml`, at the user’s explicit request. Checkout remains pinned to `main`; no triggering-run artifacts are consumed. The schedule, main push and manual triggers remain. This must merge into main before it can fix live runs; a successful hosted run is still unverified. Local module validation and all 90 discovered tests completed successfully (one optional PDF integration test skipped). Existing uncommitted `sandbox_runtime.py` and `e2b_packets.py` work was preserved and is not part of this fix.
+
+### Reviewed packet adapter checkpoint (2026-12-07)
+
+Completed the pre-existing `e2b_packets.py` and `sandbox_runtime.py` work: fixed-code rendering uploads JSON separately, uploads the module layout, checks output metadata before downloading, returns PDF bytes plus a sandbox receipt, and hashes inputs/outputs in the lifecycle log. The adapter can now be loaded by absolute path from the repo root. Fixed wrapped PDF lines overflowing the bottom margin.
+
+Two independent review stages ran: a spec reviewer identified host import, file-I/O test coverage, pagination, and missing template gaps; a third agent audited that review and confirmed the remaining template blocker. Regression tests now cover root-context loading, wrapped pagination, upload/metadata/download failures, oversized and malformed output, data/code separation, cleanup, and single failure logs. Latest package-free checks: 98 tests discovered, 97 passed, one optional PDF integration skipped; module validation passed.
+
+**Next usable-product step:** supply the version-pinned `nyc-pdf` Dockerfile/template build recipe required by SHARED §5.6, including English/Spanish/Chinese fonts, then exercise this adapter with live E2B and trusted owner fact/storage callbacks. No live template, credentials, or S3 integration was provisioned in this checkpoint. Do not present fake-sandbox test results as live rendering. After packets, prioritize the durable ledger and a trusted verified-report-to-reminder flow over visual polish. Keep approval and grant enforcement in the authenticated host.
+
+### Durable reminder storage checkpoint (2026-12-07)
+
+Added `durable_ledger.py`, a SQLite-backed local ledger selectable by setting `DEADLINES_LEDGER_PATH` before the service loads. Approval and a local calendar event are committed in one SQLite transaction; the calendar record survives service restarts and is removed on Undo. The local entry is not an OS calendar integration and does not send notifications. The DB parent directory must already exist with mode 0700; the DB is enforced as mode 0600. Unsupported grant limit keys are rejected.
+
+Tests cover persistence through approval/restart/Undo, per-user calendar visibility, and time-zone/future-date validation. Current checks: 59 deadlines tests (58 pass, one optional PDF test skipped); module validation passes. Two-stage review confirmed the transaction structure and identified remaining spec gaps: extend tests for expiry across restart, concurrent/double approval, rollback on execution failure, and persistent grant/cap/pause/kill-switch behavior. The full ledger still needs durable `action.*`/`grant.changed` outbox events, a separate Undo Action, authenticated web/card host wiring, and a persistent deadline engine. Treat this as a durable local primitive, not a finished user-facing reminder flow.
+
+### Durable ledger outbox checkpoint (2026-12-07)
+
+Added a SQLite outbox committed atomically with ledger state. `pending_events()` returns stable IDs and events until the host successfully publishes each event and calls `ack_event(id)`; delivery is at least once, so host handlers must deduplicate by event ID. Action status transitions and grant creation/revocation are recorded. Outside-AI proposals now also produce `action.proposed`; provenance still prevents grant execution.
+
+Validation: 62 deadlines tests (61 passed, one optional PDF test skipped); repository suite passed. Two-stage review confirmed the outbox transaction and caught the outside-AI visibility gap, which is fixed. Still incomplete: grant expiry scheduler and `grant.changed: expired`, a host dispatcher, persistent pause status surfaced to users, separate Undo Action, and full auth/UI integration. The product is still not complete.
+
+### Scheduler expiry hook (in progress, 2026-12-07)
+
+Added `DurableLedger.expire_due()` as a host scheduler hook. It marks timed-out pending actions expired and due grants expired, persisting those transitions with `action.expired` and `grant.changed: expired` outbox records in the same SQLite transaction. This is not yet registered in `service.py` jobs because the owner host scheduler contract must invoke it. Two-stage review of this iteration is pending; add clock-advance/restart tests before relying on it.
+
+### Expiry scheduler completion (2026-12-07)
+
+`service.jobs` now registers `expire_ledger_items` every minute. In durable mode it expires proposed actions and grants at the exact TTL boundary, stores transitions with `action.expired` and `grant.changed: expired` outbox events atomically, and returns both transition counts. Tests cover restart, exact boundary and idempotent repeated sweeps. Two-stage review confirmed this milestone; the third-stage audit confirmed the second review. Latest suite: 64 deadlines tests (63 passed, one optional PDF test skipped).
+
+Still required for this milestone to reach users: owner host must drain `pending_events()` into the shared bus and call `ack_event()` only after successful publish. The job does not itself publish. Approval cards/runs and pause/kill-switch visibility also remain host integrations.
+
+### Host outbox dispatch checkpoint (2026-12-07)
+
+The module now accepts a trusted host publisher via `install_event_publisher(topic, payload, event_id)`. `dispatch_ledger_events` runs every 10 seconds in durable mode, publishes each pending event, then acknowledges it; publisher failures leave events queued. The callback must preserve `event_id` for receiver deduplication because delivery is at least once. Both configured and unconfigured dispatcher results report the full pending backlog. User pause/resume creates grant change events only for grants still active; the global kill switch still needs host notification.
+
+SQLite connections are explicitly closed and outbox acknowledgments committed. Tests cover event publish/ack, retry after publisher failure, pause/resume, and persistence. Two-stage spec review/audit found and verified fixes for the earlier connection leak, misleading backlog count, and stale-grant resume signal. Latest checks: 67 deadlines tests (66 passed, one optional PDF test skipped); module checks pass. Set `DEADLINES_LEDGER_PATH` to a private persistent path in deployment to activate durable storage and dispatch; the default remains process-local for local compatibility.
+
+### Separate Undo action checkpoint (2026-12-07)
+
+Undoing a hearing reminder now atomically removes its local calendar record, marks the original action `undone`, and adds a separate `undo_hearing_reminder` Action with `undo_of`, hash, receipt, and its own `action.executed` outbox event. Retries after restart return the same Undo Action; undoing an Undo Action is rejected. Two-stage review/audit verified the transaction and idempotency; tests assert exactly one `action.undone` and no duplicate Undo event on retry. The action type is this module's additive extension; no other executor is enabled.
+
+Latest suite: 68 deadlines tests (67 passed, one optional PDF test skipped). Remaining integration work for a user-facing action includes owner authenticated web/card decisions and a calendar UI. The underlying calendar remains app-local data.
+
+### Verified summons reminder hook (2026-12-07)
+
+Added internal `service.handle_verified_summons`: it accepts only a verified summons report paired with the matching `deadlines.summons@0.1.0` Verification, agreement with OATH, a verification ID, and a fresh timezone-aware OATH row reference. It schedules a tier A app-calendar reminder at 9:00 a.m. New York time the day before the hearing, falling back to hearing-day morning when needed. The ledger still decides whether to ask or execute under a grant. The action keeps both report and verification IDs for traceability. Durable retries deduplicate on user, action type, verification ID and calendar inside the same transaction.
+
+The independent spec review caught and fixed a report-state mismatch, naive-time handling, missing verification linkage and replay duplicates. The third-stage audit confirmed those fixes; tests now discover the new service cases. Latest suite: 71 deadlines tests (70 passed, one optional PDF test skipped). This hook proposes the reminder but does not yet persist the deadline in `DeadlineBook` or deliver its deadline event. Only the verified reminder path is connected so far; continue with persistent deadline recording and event delivery.
+
+### Persistent Never Default deadlines checkpoint (2026-12-07)
+
+Verified OATH hearings now persist as keyed `oath_hearing` deadlines in SQLite. `deadlines_for` reads the durable records, filters by the user's key hashes, and recomputes `upcoming`/`due`/`passed` using New York dates. A five-minute job enqueues `deadline.due` events into the same outbox; service-level `due_events` and `ack_due` use durable state in durable mode, while the existing dispatcher publishes and acknowledges after success. Due-event payload status is recalculated when emitted. Same-date re-verification preserves the deadline ID and emitted state; a changed date retires an obsolete undelivered event and creates a new occurrence ID. Past hearings are recorded even when no future reminder can be scheduled.
+
+Review caught and fixed stale-event risk, query routing, status transitions, and a concurrent recording race (`BEGIN IMMEDIATE` before reading prior state). Latest suite: 78 deadlines tests (77 passed, one optional PDF test skipped). Recent passed deadlines remain visible for a 30-day lookback. The owner scheduler/publisher still must be installed in deployment, and only the summons hearing deadline is handled; default/reopening deadline derivation and broader replay history remain follow-up work.
+
+### 75-day window safety checkpoint (2026-12-07)
+
+Closed date-state defects found in independent spec review: a default can no longer be calculated from a future hearing date; older fresh snapshots cannot overwrite newer deadline state; and an in-memory reopening window is removed when newer input no longer confirms a default or confirms a prior request. Added `DurableLedger.retire_deadline()` to atomically remove a stale deadline and any unpublished `deadline.due` event. Tests cover user/key isolation, delivered event history, pending event removal, and dry-run preservation. Focused playbook and durable-ledger suites pass (11 and 21 tests respectively).
+
+This is not yet an end-to-end missed-hearing card. The token-facing playbook remains fail-closed, and no trusted, consent-checked OATH status ingestion is connected to the durable reopening deadline or a once-per-summons card. The current source adapter only sanitizes the hearing date; source status/result vocabulary and proof of prior reopening request must be established from official OATH data before the handler can activate this path. A due event already copied by the publisher can still be in flight while retirement runs; subscribers must recheck the current deadline before acting. Next: add that bounded adapter contract and trusted handler, preserve the FAQ rule metadata, and render the cited, cautious hand-off without submitting a form.

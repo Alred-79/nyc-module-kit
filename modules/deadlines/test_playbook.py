@@ -31,8 +31,8 @@ class PlaybookTests(unittest.TestCase):
 
     def test_75_day_window_table(self):
         for missed, expected in [("2026-12-01", "2027-02-14"),
-                                 ("2027-01-01", "2027-03-17"),
-                                 ("2028-02-29", "2028-05-14")]:
+                                 ("2026-11-01", "2027-01-15"),
+                                 ("2024-02-29", "2024-05-14")]:
             with self.subTest(missed=missed):
                 data = trigger(missed, official_status="default", prior_reopen_request=False,
                                missed_hearing_date=missed)
@@ -49,6 +49,51 @@ class PlaybookTests(unittest.TestCase):
                 result = self.run_case(trigger("2026-12-01", official_status=status,
                                                prior_reopen_request=prior, missed_hearing_date="2026-12-01"))
                 self.assertEqual(len(result["deadlines"]), 1)
+
+    def test_future_missed_date_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "past or current"):
+            self.run_case(trigger("2026-12-20", official_status="default",
+                                  prior_reopen_request=False, missed_hearing_date="2026-12-20"))
+
+    def test_later_status_change_retires_old_reopening_window(self):
+        initial = trigger("2026-12-07", official_status="default",
+                          prior_reopen_request=False, missed_hearing_date="2026-12-07")
+        self.run_case(initial)
+        self.assertEqual(len(self.book.deadlines_for("person-1", now=NOW)), 2)
+        updated = trigger("2026-12-07", official_status="hearing_held",
+                          prior_reopen_request=False, missed_hearing_date="2026-12-07")
+        self.run_case(updated)
+        items = self.book.deadlines_for("person-1", now=NOW)
+        self.assertEqual([item["kind"] for item in items], ["oath_hearing"])
+        self.assertEqual([item["kind"] for item in self.book.due_events(now=NOW, lead_days=90)],
+                         ["oath_hearing"])
+
+    def test_prior_reopen_request_retires_old_window(self):
+        self.run_case(trigger("2026-12-07", official_status="default",
+                              prior_reopen_request=False, missed_hearing_date="2026-12-07"))
+        self.run_case(trigger("2026-12-07", official_status="default",
+                              prior_reopen_request=True, missed_hearing_date="2026-12-07"))
+        self.assertEqual([item["kind"] for item in self.book.deadlines_for("person-1", now=NOW)],
+                         ["oath_hearing"])
+
+    def test_dry_run_does_not_retire_existing_window(self):
+        self.run_case(trigger("2026-12-07", official_status="default",
+                              prior_reopen_request=False, missed_hearing_date="2026-12-07"))
+        self.run_case(trigger("2026-12-07", official_status="hearing_held",
+                              prior_reopen_request=False, missed_hearing_date="2026-12-07"), dry_run=True)
+        self.assertEqual([item["kind"] for item in self.book.deadlines_for("person-1", now=NOW)],
+                         ["oath_hearing", "oath_reopen_request"])
+
+    def test_older_fresh_snapshot_cannot_retire_newer_default(self):
+        self.run_case(trigger("2026-12-07", official_status="default",
+                              prior_reopen_request=False, missed_hearing_date="2026-12-07"))
+        stale = trigger("2026-12-07", official_status="hearing_held",
+                        prior_reopen_request=False, missed_hearing_date="2026-12-07",
+                        as_of="2026-12-07T09:00:00+00:00")
+        with self.assertRaisesRegex(ValueError, "older OATH evidence"):
+            self.run_case(stale)
+        self.assertEqual([item["kind"] for item in self.book.deadlines_for("person-1", now=NOW)],
+                         ["oath_hearing", "oath_reopen_request"])
 
     def test_dry_run_and_user_filter(self):
         self.run_case(trigger(), dry_run=True)

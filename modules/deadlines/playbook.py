@@ -42,6 +42,11 @@ class DeadlineBook:
         fetched = datetime.fromisoformat(trigger["as_of"].replace("Z", "+00:00"))
         if fetched.tzinfo is None or current.tzinfo is None or not timedelta(0) <= current - fetched <= timedelta(days=2):
             raise ValueError("OATH evidence must be fresh and timezone-aware")
+        previous = self._items.get((user_id, key_hash, "oath_hearing"))
+        if previous:
+            previous_as_of = datetime.fromisoformat(previous["source_fact"]["as_of"].replace("Z", "+00:00"))
+            if fetched < previous_as_of:
+                raise ValueError("older OATH evidence cannot replace newer deadline state")
         run_id = str(uuid4())
         common = dict(user_id=user_id, key_type="summons_number", key_hash=key_hash,
                       place_id=trigger.get("place_id"), source_fact={"dataset_id": "jz4z-kudi",
@@ -52,10 +57,12 @@ class DeadlineBook:
                        status="passed" if hearing_on < today else "due" if hearing_on == today else "upcoming")
         deadlines = [hearing]
         # A missing row or an unconfirmed default is never enough to infer a filing window.
-        if trigger.get("official_status") == "default" and trigger.get("prior_reopen_request") is False:
+        confirmed_default = (trigger.get("official_status") == "default"
+                             and trigger.get("prior_reopen_request") is False)
+        if confirmed_default:
             missed_on = _date(trigger["missed_hearing_date"])
-            if missed_on != hearing_on:
-                raise ValueError("missed date must match the cited hearing date")
+            if missed_on != hearing_on or missed_on > today:
+                raise ValueError("missed date must match a past or current cited hearing date")
             due_on = missed_on + timedelta(days=75)
             reopen = dict(common, deadline_id=str(uuid4()), kind="oath_reopen_request",
                           opens_on=missed_on.isoformat(), due_on=due_on.isoformat(),
@@ -64,6 +71,13 @@ class DeadlineBook:
                           status="passed" if due_on < today else "due" if due_on == today else "upcoming")
             deadlines.append(reopen)
         if not dry_run:
+            # Reconcile this summons' reopen window with the latest trusted status.
+            # A stale default must not remain queryable or emit a due event.
+            reopen_key = (user_id, key_hash, "oath_reopen_request")
+            if not confirmed_default:
+                self._items.pop(reopen_key, None)
+                self._emitted = {identity for identity in self._emitted
+                                 if identity[:3] != reopen_key}
             for deadline in deadlines:
                 # The same person's summons and kind has one current deadline.
                 self._items[(user_id, key_hash, deadline["kind"])] = deadline

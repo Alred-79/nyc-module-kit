@@ -55,5 +55,80 @@ class ServiceContractTests(unittest.TestCase):
             service._packet_pipeline = old
 
 
+    def test_outbox_dispatch_acks_only_successful_publication(self):
+        from durable_ledger import DurableLedger
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = DurableLedger(Path(directory) / 'ledger.sqlite')
+            future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+            action = ledger.propose_action('u', type='hearing_reminder', tier='A',
+                payload={'calendar_id': 'default', 'starts_at': future}, preview='Reminder', proposed_by='outside_ai')
+            old_ledger, old_publisher = service._ledger, service._event_publisher
+            delivered = []
+            try:
+                service._ledger = ledger
+                service.install_event_publisher(lambda topic, payload, event_id: delivered.append((topic, event_id)))
+                result = service.dispatch_ledger_events()
+                self.assertEqual(result['delivered'], 1)
+                self.assertEqual(delivered[0][0], 'action.proposed')
+                self.assertEqual(ledger.pending_events(), [])
+            finally:
+                service._ledger, service._event_publisher = old_ledger, old_publisher
+
+    def test_dispatch_keeps_event_when_publisher_fails(self):
+        from durable_ledger import DurableLedger
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = DurableLedger(Path(directory) / 'ledger.sqlite')
+            ledger.propose_action('u', type='hearing_reminder', tier='A',
+                payload={'calendar_id': 'default', 'starts_at': (datetime.now(timezone.utc)+timedelta(days=1)).isoformat()},
+                preview='Reminder', proposed_by='outside_ai')
+            old_ledger, old_publisher = service._ledger, service._event_publisher
+            try:
+                service._ledger = ledger
+                service.install_event_publisher(lambda *_: (_ for _ in ()).throw(RuntimeError('offline')))
+                with self.assertRaises(RuntimeError):
+                    service.dispatch_ledger_events()
+                self.assertEqual(len(ledger.pending_events()), 1)
+            finally:
+                service._ledger, service._event_publisher = old_ledger, old_publisher
+
+
+    def test_verified_summons_creates_module_reminder_proposal(self):
+        old = service._ledger
+        captured = {}
+        class Store:
+            def propose_action(self, user_id, **kwargs):
+                captured.update(user_id=user_id, **kwargs)
+                return {'status': 'proposed', 'action_id': 'a1', 'plan_hash': 'hash'}
+        try:
+            service._ledger = Store()
+            report = {'report_id': 'r1', 'kind': 'summons', 'state': 'verified',
+                      'subject_key': {'type': 'summons_number', 'value': 'hmac-sha256:' + 'a' * 64},
+                      'claim': {'field': 'hearing_date', 'value': '2026-12-20'}}
+            verification = {'verification_id': 'v1', 'report_id': 'r1', 'result': 'verified', 'official_status': 'agrees',
+                            'check_id': 'deadlines.summons@0.1.0',
+                            'sources': [{'dataset_id': 'jz4z-kudi', 'row_ref': 'oath-row', 'as_of': '2026-12-07T10:00:00-05:00'}]}
+            result = service.handle_verified_summons(report, verification, user_id='u1',
+                calendar_id='default', now='2026-12-07T12:00:00-05:00')
+            self.assertEqual(result['status'], 'proposed')
+            self.assertEqual(captured['proposed_by'], 'module')
+            self.assertEqual(captured['payload']['starts_at'], '2026-12-19T09:00:00-05:00')
+            self.assertEqual(captured['payload']['verification_id'], 'v1')
+        finally:
+            service._ledger = old
+
+    def test_verified_summons_rejects_unverified_or_mismatched_evidence(self):
+        report = {'report_id': 'r1', 'kind': 'summons', 'state': 'verified',
+                  'claim': {'field': 'hearing_date', 'value': '2026-12-20'}}
+        verification = {'report_id': 'other', 'result': 'verified', 'official_status': 'agrees',
+                        'check_id': 'deadlines.summons@0.1.0',
+                            'sources': [{'dataset_id': 'jz4z-kudi', 'row_ref': 'oath-row', 'as_of': '2026-12-07T10:00:00-05:00'}]}
+        with self.assertRaises(ValueError):
+            service.handle_verified_summons(report, verification, user_id='u1', calendar_id='default')
+
+
 if __name__ == "__main__":
     unittest.main()
