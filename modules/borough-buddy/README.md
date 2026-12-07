@@ -57,8 +57,14 @@ Each synthetic case records its expected and observed result. For each row, huma
 ## Still required before the hackathon demo is complete
 
 1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.
-2. Run a live E2B simulation. The Deep Agents copy writer and the separate planner activity suggestion have both been verified with Amazon Nova Lite. The live draft request carried the module tag and no tools. The synthetic meetup still required four approvals.
-3. Connect the injected `event_sink` to the owner's durable host bus and demonstrate the emitted group cards through the shared app. This module emits the `card.ready` contract but does not ship the owner's bus, web/MCP UI, or app shell.
+2. Demonstrate the emitted group cards through the shared app. The host
+   registration is ready for the owner's durable bus, web app, and MCP server.
+
+The live E2B run used 40 synthetic residents, produced six groups, and placed
+34 residents. The adapter closed its sandbox when the run finished. The Deep
+Agents copy writer and the separate planner activity suggestion were verified
+with Amazon Nova Lite. The copy request carried the module tag and no callable
+tools. Confirming a synthetic meetup still required four approvals.
 
 No model call chooses a match, place, time, plan version, RSVP, or consent result.
 
@@ -125,7 +131,7 @@ venues remain unverified. The mobile app supports the project's default
 magic-link template and validates callback sessions. The hosted project
 allowlists the standalone callback. Supabase's default mail sender only reaches project-team
 addresses and is limited to two messages per hour, so custom SMTP and the
-Borough Buddy HTTP host are still needed for a resident pilot. A live E2B run
-and curator venue reviews also remain acceptance gates.
+Borough Buddy HTTP host are still needed for a resident pilot, alongside
+curator venue reviews.
 See [`supabase/DEPLOYMENT.md`](supabase/DEPLOYMENT.md) for the verified setup and
 remaining steps.
