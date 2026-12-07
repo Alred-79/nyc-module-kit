@@ -21,10 +21,12 @@ credential.
 The Expo app now requests a Supabase magic link and accepts the returned deep
 link at `boroughbuddy://auth/callback` in a standalone build. It validates the
 access token against Supabase Auth before saving the access and refresh tokens
-securely. Add that callback URI to
-**Authentication → URL Configuration → Additional Redirect URLs**. Expo Go or
-web development may produce a different URL, which must also be allowlisted.
-The standalone app's scheme is `boroughbuddy` in `mobile/app.json`.
+securely. The standalone callback URI `boroughbuddy://auth/callback` is now
+present in **Authentication → URL Configuration → Redirect URLs**. This was
+visually verified in the hosted project on 2026-12-07. Expo Go or web
+development may produce a different URL, which must also be allowlisted before
+using those environments. The standalone app's scheme is `boroughbuddy` in
+`mobile/app.json`.
 
 The default email sender is suitable for a small team demo only. Supabase
 restricts it to addresses belonging to the project's organization and currently
@@ -39,11 +41,10 @@ only after the relevant email templates include `{{ .Token }}`. The dashboard
 requires custom SMTP before those templates can be edited. The app currently
 uses magic links by default.
 
-To finish that path:
+Remaining sign-in setup:
 
-1. Add the standalone callback `boroughbuddy://auth/callback` to the Supabase
-   redirect allowlist, plus the generated redirect for the environment being
-   tested.
+1. Add the generated redirect for the development environment being tested,
+   if it differs from `boroughbuddy://auth/callback`.
 2. Configure a project-owned SMTP sender in Supabase Authentication settings
    before testing with non-team resident addresses.
 3. Set `EXPO_PUBLIC_SUPABASE_URL` and
