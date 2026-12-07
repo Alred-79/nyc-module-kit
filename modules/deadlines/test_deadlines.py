@@ -759,6 +759,84 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertEqual(self.reserve(revised), [])
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=revised)["answer"], [])
 
+    def default_inputs(self, hearing="2026-12-31", delivered="2027-01-01"):
+        row = {**self.row, "hearing_date": hearing, "hearing_status": "DEFAULTED", "hearing_result": "DEFAULT"}
+        key = (self.watch["owner"], playbooks._summons_hash(self.secret, row["ticket_number"]))
+        return row, {key: {
+            "source": f"user:{self.watch['owner']}", "missed_hearing_on": hearing,
+            "default_notice_delivered_on": delivered,
+        }}
+
+    def run_default(self, row, notices=None, *, now=now, watches=None):
+        return playbooks.run_overnight_checks(
+            self.snapshot(row, now=now), [self.watch] if watches is None else watches,
+            now=now, key_secret=self.secret, default_notices=notices,
+        )
+
+    def test_confirmed_default_with_trusted_notice_persists_cited_deadline_and_deduplicates(self):
+        row, notices = self.default_inputs()
+        local_ledger = ledger.InMemoryLedger()
+        self.addCleanup(local_ledger.close)
+        with patch.object(ledger, "DEFAULT_LEDGER", local_ledger):
+            item, = self.run_default(row, notices)["changes"]
+            # A second call uses a new SQLite connection, including for notification deduplication.
+            self.assertEqual(self.run_default(row, notices, now="2027-01-02T12:00:00Z")["changes"], [])
+        deadline = item["deadline"]
+        self.assertEqual(deadline["playbook_id"], playbooks.MISSED_HEARING)
+        self.assertEqual(deadline["due_on"], "2027-03-17")
+        self.assertEqual(deadline["cite"], playbooks.FIRST_REQUEST_CITE)
+        self.assertEqual(deadline["source_fact"]["source"], f"user:{self.watch['owner']}")
+        self.assertEqual(item["handoff_urls"], [playbooks.OATH_REOPEN])
+        self.assertTrue(item["notification_due"])
+        self.assertEqual(local_ledger.actions, {})
+        self.assertEqual(self.reserve(), [])
+        current, = playbooks.deadlines_for(self.watch["owner"], now="2027-01-02T12:00:00Z")["answer"]
+        self.assertEqual(current["deadline_id"], deadline["deadline_id"])
+        self.assertEqual(current["due_on"], deadline["due_on"])
+
+    def test_default_without_notice_remains_unknown_until_a_bound_notice_arrives(self):
+        row, notices = self.default_inputs()
+        key, notice = next(iter(notices.items()))
+        # An API row, a different user, and an older missed date cannot supply this notice.
+        row["default_notice_delivered_on"] = "2027-01-01"
+        for untrusted in (
+            None, {key: {**notice, "source": "user:other-user"}},
+            {key: {**notice, "missed_hearing_on": "2026-12-30"}},
+            {key: {**notice, "default_notice_delivered_on": "2026-12-29"}},
+        ):
+            result = self.run_default(row, untrusted)
+            self.assertEqual(result["changes"], [])
+            unknown, = result["unknown_defaults"]
+            self.assertEqual(unknown["deadline"], "UNKNOWN")
+            self.assertFalse(unknown["notification_due"])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"], [])
+        item, = self.run_default(row, notices)["changes"]
+        self.assertTrue(item["notification_due"])
+
+    def test_reschedule_replaces_missed_deadline_and_old_notice_cannot_trigger_second_notice(self):
+        row, notices = self.default_inputs()
+        self.assertTrue(self.run_default(row, notices)["changes"][0]["notification_due"])
+        rescheduled = {**self.row, "hearing_status": "RESCHEDULED"}
+        item, = self.run_default(rescheduled, notices, now="2027-01-02T12:00:00Z")["changes"]
+        self.assertEqual(item["change"], "rescheduled")
+        self.assertEqual(item["deadline"]["playbook_id"], playbooks.NEVER_DEFAULT)
+        self.assertEqual(self.run_default(row, notices)["changes"], [])
+
+        later = "2027-01-10T12:00:00Z"
+        second, new_notice = self.default_inputs(hearing=self.row["hearing_date"], delivered="2027-01-10")
+        self.assertEqual(self.run_default(second, notices, now=later)["unknown_defaults"][0]["deadline"], "UNKNOWN")
+        item, = self.run_default(second, new_notice, now=later)["changes"]
+        self.assertFalse(item["notification_due"])
+
+    def test_revoked_watch_and_expired_window_do_not_reserve_notification(self):
+        row, notices = self.default_inputs()
+        revoked = [{**self.watch, "active": False}]
+        self.assertEqual(self.run_default(row, notices, watches=revoked)["changes"], [])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"], [])
+        expired, = self.run_default(row, notices, now="2027-03-18T12:00:00Z")["changes"]
+        self.assertEqual(expired["deadline"]["status"], "passed")
+        self.assertFalse(expired["notification_due"])
+
     def test_labelled_synthetic_lead_time_backtest(self):
         second = {**self.row, "ticket_number": "000000002X", "hearing_date": "2027-01-21"}
         absent = {**self.row, "ticket_number": "000000003X", "hearing_date": "2027-01-15"}
