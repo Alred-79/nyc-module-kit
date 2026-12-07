@@ -1,8 +1,9 @@
-"""Pick free public places for a group to meet. Deterministic.
+"""Pick reviewed free public places for a group to meet. Deterministic.
 
-Score (out of 100): distance 40, activity fit 30, open at the time 20, weather 10.
+Score (out of 100): distance 50, activity fit 30, opening-hours fit 20.
 Hard rules: free, open at the chosen time slot, within walking distance of the
-group's meeting area, indoor or step-free when the group asks for it.
+group's meeting area, indoor or step-free when the group asks for it. Weather is
+not ranked because no forecast feed is implemented.
 
 Input is a candidate group from matching.find_candidate_groups (no private data).
 Output carries public venue fields only.
@@ -13,7 +14,7 @@ from pathlib import Path
 from matching import distance_km
 
 VENUES_FILE = Path(__file__).with_name("venues.json")
-WEIGHTS = {"distance": 40, "activity": 30, "open": 20, "weather": 10}
+WEIGHTS = {"distance": 50, "activity": 30, "open": 20}
 MAX_WALK_KM = 1.5
 PUBLIC_FIELDS = ("venue_id", "name", "kind", "lat", "lon", "indoor", "note")
 
@@ -40,7 +41,7 @@ def find_suitable_venues(group, venues=None, slot=None, max_km=MAX_WALK_KM,
     centre = group["meeting_area"]
     results = []
     for v in venues:
-        if not v.get("free", False):
+        if not v.get("free", False) or v.get("verified") is not True:
             continue
         if need_indoor and not v.get("indoor"):
             continue
@@ -53,9 +54,7 @@ def find_suitable_venues(group, venues=None, slot=None, max_km=MAX_WALK_KM,
         if d > max_km:
             continue
         fit = len(tags & set(v.get("good_for", ()))) / len(tags) if tags else 0.0
-        evening = _part(when) == "evening"
-        weather = 1.0 if v.get("indoor") or not evening else 0.3
-        parts = {"distance": 1 - d / max_km, "activity": fit, "open": 1.0, "weather": weather}
+        parts = {"distance": 1 - d / max_km, "activity": fit, "open": 1.0}
         score = round(sum(WEIGHTS[k] * parts[k] for k in WEIGHTS), 1)
         why = [f"{d:.1f} km from the group's area", f"open {when.replace('-', ' ')}"]
         shared = sorted(tags & set(v.get("good_for", ())))

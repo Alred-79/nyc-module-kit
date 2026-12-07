@@ -1,35 +1,40 @@
-# borough-buddy
+# Borough Buddy
 
-Borough Buddy forms small groups (4 to 6) of nearby neighbours and picks a free public place for them to meet. Test region: New Brunswick, NJ. Spec: [specs/borough-buddy.md](../../specs/borough-buddy.md).
+Borough Buddy proposes small New Brunswick meetups from opted-in synthetic or demo profiles. Matching, event versions, venue ranking, quorum and building-group consent are deterministic code. The module does not own city reports; it consumes `route.affected` from enRoute and requires every participant to approve the changed plan version.
 
-Standard library only. No network, no keys.
+This implementation follows the approved [Borough Buddy spec](../../specs/borough-buddy.md) and fixed [shared contracts](../../plan/SHARED.md). It is a hackathon module, separate from the production app in the other repository.
 
-## Files
+## Current behavior
 
-| File | What it does |
-|---|---|
-| `matching.py` | `find_candidate_groups(residents)`: the deterministic matcher (ported from the team's TypeScript engine). Same input, same groups. |
-| `residents.py` | `make_residents(n, seed)`: made-up New Brunswick residents. No real people. |
-| `venues.json` | 16 free public places in New Brunswick (parks, libraries, plazas, free museums). Locations checked Dec 6 against the US Census geocoder, Wikipedia and USGS place names; 4 are marked `coords_checked: false` because they are only accurate to about 150-200 m. |
-| `venues.py` | `find_suitable_venues(group)`: ranks venues for a group by distance, activity fit, opening time and weather. |
-| `service.py` | `post_intent`, `list_matches` (names from [SHARED.md](../../plan/SHARED.md)). Applies the 15-person rule and builds proposed `Plan`s. |
+- Matching uses the agreed weights: proximity 35%, interests 25%, availability 25%, social preference 10%, and budget 5%. Hard exclusions include age under 18, no opt-in, suspension, blocks, missing shared time, and travel limits. Group size is 4–6; the minimum 15-person rule applies except for a logged four-person builder demo circle that the host must explicitly configure (an intent cannot grant itself this exemption).
+- `post_intent`, `list_matches`, `respond`, `solve_group`, and `building_group_consents` are exposed in `service.py`. A counter makes a new plan version; it does not approve it. `solve_group` confirms only after at least four members approve the same version. Three counter rounds are allowed; a missed response deadline cancels the plan.
+- Public wrappers require the host to inject the signed-in actor out-of-band; client-provided `user_id` is ignored and identity is not a manifest tool argument. The owner host must supply authenticated identity and group scope.
+- `route.affected` is ignored unless the host injects an event validator and it authenticates the event; then the service creates a new version, selects another eligible venue, clears approvals, and records only a coarse public explanation. Report-triggered events need both report and verification references. Every member must approve again.
+- Building consent is per member of a host-provisioned invited roster and can be withdrawn. Queries require the host's authorized group scope and return keyed pseudonyms/counts, not source member IDs. Production hosts must inject the same random pseudonym key from their secret store across workers; the local default key is process-local.
+- `venues.json` has 16 New Brunswick **candidate** places. They are intentionally marked unverified because hours, access and venue rules have not been reviewed. The matcher will not recommend them until a curator marks a record verified; tests use isolated verified fixtures. Do not call this a reviewed pilot venue catalog.
+- Venue score: distance 50%, activity fit 30%, opening hours 20%. Weather is excluded because no forecast integration is implemented.
+- Deep Agents drafts friendly copy from an allowlist of aggregate fields. Its filesystem, execution and subagent tools are hidden; it has no approval or notification ability. The model is AWS Bedrock Converse and each request carries `requestMetadata.module=borough-buddy`.
+- E2B generates its own 20–1,000 made-up residents and runs the actual matcher source in a fresh sandbox with public traffic disabled. It caps the run at 300 seconds, validates the small summary returned, and destroys the sandbox in `finally`.
 
-## Try it
+## Run and verify
 
 ```bash
 cd modules/borough-buddy
-python3 -c "from residents import make_residents; from matching import find_candidate_groups; from venues import find_suitable_venues; g = find_candidate_groups(make_residents(20))[0]; print(g); print(find_suitable_venues(g))"
-python3 -m unittest
+python3 -m unittest discover -v
 ```
 
-## Rules the code follows
+Core matching and tests use only Python's standard library. Sponsor integrations are imported lazily and require their optional packages and account configuration only when called:
 
-- **Matching:** score out of 100 = proximity 35, interests 25, availability 25, social vibe 10, budget 5. A group is never suggested if anyone is under 18, not opted in or suspended, if there is no shared free slot, if someone blocked someone else, or if the meeting area is past anyone's walking limit.
-- **15-person rule:** fewer than 15 opted-in people for one activity, time and area means no group. A demo circle (`circle_id`) is exempt, and the log says so.
-- **Privacy:** outputs never carry home locations, full availability, ages or block lists. The meeting area is rounded to about 500 m.
-- **Venues:** free only, open at the chosen time, within 1.5 km. "Step-free" is never promised until a venue's access is checked (`step_free` is `null` for all of them today).
+```bash
+python3 -m pip install deepagents langchain-aws e2b-code-interpreter
+```
 
-## Limits
+Set `BOROUGH_BUDDY_BEDROCK_MODEL`, AWS Bedrock credentials, and `E2B_API_KEY` in the runtime environment only. No API keys or resident data are sent to E2B.
 
-- Venue hours were entered by hand and are not checked. Four venue locations are approximate (see `coords_note`).
-- Not built yet: `respond`, `solve_group` (quorum on plan versions), re-plan on `route.affected`, building groups, E2B simulations, Deep Agents message writer.
+## Still required before the hackathon demo is complete
+
+1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.
+2. Run at least one real E2B simulation and one Bedrock-backed copy draft using the hackathon's temporary credentials. Automated tests exercise both adapters with fakes and do not prove cloud credentials or billing setup.
+3. Integrate the module with the owner's host/event bus and demonstrate its group card through the shared app. This module exposes the callable contract but does not ship the owner's web/MCP UI.
+
+No model call chooses a match, place, time, plan version, RSVP, or consent result.
