@@ -252,8 +252,9 @@ test("six resident signup through a confirmed, private follow-up", { timeout: 24
     const draft=await call(invited[0].cookie,"/api/events/"+eventId);
     assert.equal(draft.response.status,200);
     assert.equal(draft.payload.data.status,"draft");
-    assert.equal(draft.payload.data.venue.address,"");
-    assert.equal(draft.payload.data.venue.name,"Shared after confirmation");
+    // Invitees can inspect the verified public place before deciding whether to accept.
+    assert.equal(draft.payload.data.venue.address,"1 Test Street");
+    assert.equal(draft.payload.data.venue.name,"Public Test Cafe");
     assert.equal((await call(residents[8].cookie,"/api/events/"+eventId)).response.status,404);
 
     assert.equal((await call(invited[4].cookie,"/api/events/"+eventId+"/invitation","POST",{response:"accepted"})).response.status,200);
