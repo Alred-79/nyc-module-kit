@@ -1,12 +1,16 @@
 """Tests for verify_summons, playbooks, packets, and service contract (Track B)."""
-from datetime import date
+from datetime import date, datetime, timezone
+from email.message import Message
 import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 
+import collect_oath
 import ledger
 import packets
 import playbooks
@@ -206,6 +210,77 @@ class VerifySummonsTests(unittest.TestCase):
                         verify_summons.verify_summons(hostile, self.inputs),
                         verify_summons.verify_summons(clean, self.inputs),
                     )
+
+
+class OathCollectionTests(unittest.TestCase):
+    def test_collection_projects_fields_and_saves_only_sanitized_data(self):
+        metadata = {"rowsUpdatedAt": 1733011200}
+        page_index = 0
+
+        def fetch(url):
+            nonlocal page_index
+            if url == collect_oath.CATALOG:
+                return metadata
+            params = parse_qs(urlsplit(url).query)
+            self.assertEqual(params["$select"], [",".join(collect_oath.FIELDS)])
+            self.assertEqual(params["$where"], [list(collect_oath.STRATA.values())[page_index]])
+            offset = page_index * collect_oath.PAGE_SIZE
+            page_index += 1
+            return [{
+                "ticket_number": f"{index:010}",
+                "hearing_date": "2025-01-19T00:00:00.000",
+                "hearing_status": "DEFAULTED",
+                "hearing_result": "UNREVIEWED_PRIVATE_VALUE",
+                "respondent_last_name": "SYNTHETIC_PRIVATE_VALUE",
+            } for index in range(offset, offset + collect_oath.PAGE_SIZE)]
+
+        snapshot = collect_oath.collect(fetch)
+        self.assertEqual(snapshot["as_of"], "2024-12-01T00:00:00Z")
+        self.assertEqual(len(snapshot["oath_rows"]), 4 * collect_oath.PAGE_SIZE)
+        self.assertEqual(snapshot["quality"]["unreviewed_hearing_result_values_omitted"], 340)
+        self.assertEqual(snapshot["inventory"]["hearing_status"]["sample_value_counts"], {"DEFAULTED": 340})
+        serialized = json.dumps(snapshot)
+        self.assertNotIn("UNREVIEWED_PRIVATE_VALUE", serialized)
+        self.assertNotIn("SYNTHETIC_PRIVATE_VALUE", serialized)
+        self.assertNotIn('"0000000000"', serialized)
+        self.assertEqual(snapshot["oath_rows"][0]["hearing_result"], "UNKNOWN")
+
+    def test_duplicate_conflict_and_invalid_rows(self):
+        row = {"ticket_number": "0000000001", "hearing_date": "2027-01-19"}
+        bad_date = {"ticket_number": "0000000002", "hearing_date": "9999-01-01"}
+        rows, quality = collect_oath._sanitize(
+            [[row, row, {**row, "hearing_date": "2027-02-19"}, bad_date, {"ticket_number": "malformed"}]],
+            datetime(2026, 12, 7, tzinfo=timezone.utc),
+            b"synthetic-test-key",
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0]["hearing_date"])
+        self.assertEqual(quality["invalid_hearing_date"], 1)
+        self.assertEqual(quality["equivalent_duplicate_rows"], 1)
+        self.assertEqual(quality["conflicting_tickets_excluded"], 1)
+        self.assertEqual(quality["invalid_ticket_rows_skipped"], 1)
+
+    def test_collection_rejects_partial_or_changing_snapshot(self):
+        for changed, text in ((False, "at least 200"), (True, "updated OATH")):
+            stamps = iter([1733011200, 1733011200 + changed])
+
+            def fetch(url):
+                return {"rowsUpdatedAt": next(stamps)} if url == collect_oath.CATALOG else []
+
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, text):
+                collect_oath.collect(fetch)
+
+    def test_transport_retries_timeouts_and_honors_rate_limits(self):
+        with patch.object(collect_oath, "urlopen", side_effect=TimeoutError), patch.object(collect_oath, "sleep"):
+            with self.assertRaisesRegex(ValueError, "timed out"):
+                collect_oath._fetch_json(collect_oath.API)
+        headers = Message()
+        headers["Retry-After"] = "60"
+        limited = HTTPError(collect_oath.API, 429, "rate limited", headers, None)
+        with patch.object(collect_oath, "urlopen", side_effect=limited) as request:
+            with self.assertRaisesRegex(ValueError, "HTTP 429"):
+                collect_oath._fetch_json(collect_oath.API)
+            request.assert_called_once()
 
 
 class OfflinePlaybookTests(unittest.TestCase):
