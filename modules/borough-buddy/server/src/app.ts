@@ -4,6 +4,7 @@ import express from 'express';
 import { authenticate } from './auth';
 import { errorHandler } from './errors';
 import authRouter from './routes/auth';
+import groupsRouter from './routes/groups';
 import meRouter from './routes/me';
 import meetupsRouter from './routes/meetups';
 import recommendationsRouter from './routes/recommendations';
@@ -28,6 +29,7 @@ export function createApp(): express.Express {
   app.use('/me', authenticate, meRouter);
   app.use('/meetups', authenticate, meetupsRouter);
   app.use('/venues', authenticate, venuesRouter);
+  app.use('/groups', authenticate, groupsRouter);
   app.use('/getEventRecommendations', authenticate, recommendationsRouter);
 
   app.use((_req, res) => {

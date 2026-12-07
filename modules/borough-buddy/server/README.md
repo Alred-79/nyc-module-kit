@@ -156,3 +156,20 @@ server/
 - Real auth (Supabase or Better Auth) replaces the `/api/auth/*` handlers and the session table.
 - Passwords/refresh tokens, rate limiting, and email delivery are intentionally out of scope.
 - Add migrations (`prisma migrate dev`) before treating this beyond a local prototype.
+
+## Group matching
+
+`src/matching/` is the TypeScript port of the Python matcher (`../matching.py`,
+`../onboarding.py`): weights proximity 35, interests 25, availability 25, social 10,
+budget 5; groups of 4-6; hard rules (adult attestation, finished onboarding + invite
+consent, blocks both ways, shared slot, walking limit from the user's public area point,
+same building when known, each member's group-size cap, accessibility needs as hard venue
+requirements, 15-person minimum pool with a logged all-demo exemption) run before scoring.
+People who already share a group are never grouped together again.
+
+- `formNewGroups(prisma, { persist, allowDemoExemption })` loads users/groups/places and
+  returns new groups; `planNewGroups(...)` is the pure version.
+- `POST /groups/form` `{ "persist": false, "demo": false }` runs it. Responses carry only
+  group ids, names, shared tags/slots, scores, place ids, size and `includesYou`. Plan the
+  event afterwards with `POST /getEventRecommendations { groupId }`.
+- `pnpm test` runs the tests, including a parity check against `matching.py` output.
