@@ -7,7 +7,8 @@ import hashlib
 TEMPLATE = "nyc-pdf"
 
 
-def run_packet_code(code, *, log, sandbox_factory=None, input_hashes=()):
+def run_packet_code(code, *, log, sandbox_factory=None, input_hashes=(),
+                    input_files=None, output_path=None):
     """Run fixed, module-authored packet code with a 60-second sandbox limit.
 
     The host keeps its E2B API key; no keys, environment variables or raw
@@ -19,6 +20,16 @@ def run_packet_code(code, *, log, sandbox_factory=None, input_hashes=()):
         not isinstance(item, str) or not item.startswith("sha256:") for item in input_hashes
     ):
         raise ValueError("input hashes must be sha256 references")
+    input_files = {} if input_files is None else input_files
+    if (not isinstance(input_files, dict) or len(input_files) > 4 or
+        any(not isinstance(path, str) or not path.startswith("/tmp/deadlines_") or
+            "/" in path[len("/tmp/"):] or not isinstance(data, bytes) or len(data) > 100_000
+            for path, data in input_files.items())):
+        raise ValueError("bounded module input files required")
+    if output_path is not None and output_path != "/tmp/deadlines_packet.pdf":
+        raise ValueError("fixed packet output path required")
+    input_hashes = list(input_hashes) + [
+        "sha256:" + hashlib.sha256(data).hexdigest() for data in input_files.values()]
     if sandbox_factory is None:
         from e2b_code_interpreter import Sandbox
         sandbox_factory = Sandbox.create
@@ -42,10 +53,22 @@ def run_packet_code(code, *, log, sandbox_factory=None, input_hashes=()):
     job_error = None
     killed_at = None
     kill_error = None
+    output_hashes = []
     try:
+        for path, data in input_files.items():
+            sandbox.files.write(path, data)
         result = sandbox.run_code(code, timeout=45)
         if getattr(result, "error", None):
             raise RuntimeError("isolated packet job failed")
+        if output_path is not None:
+            info = sandbox.files.get_info(output_path)
+            if not isinstance(info.size, int) or not 1 <= info.size <= 5_000_000:
+                raise ValueError("packet output exceeds bounds")
+            pdf = bytes(sandbox.files.read(output_path, format="bytes"))
+            if len(pdf) != info.size or not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
+                raise ValueError("invalid packet output")
+            output_hashes = ["sha256:" + hashlib.sha256(pdf).hexdigest()]
+            result = {"pdf": pdf, "sandbox_run_id": job_id}
         exit_state = "success"
         return result
     except BaseException as exc:
@@ -66,6 +89,6 @@ def run_packet_code(code, *, log, sandbox_factory=None, input_hashes=()):
              "seconds": (finished - created_at).total_seconds(),
              "internet": False, "input_hashes": list(input_hashes) +
              ["sha256:" + hashlib.sha256(code.encode()).hexdigest()],
-             "output_hashes": [], "exit": exit_state, "est_cost": None})
+             "output_hashes": output_hashes, "exit": exit_state, "est_cost": None})
         if kill_error is not None and job_error is None:
             raise RuntimeError("sandbox kill failed") from kill_error

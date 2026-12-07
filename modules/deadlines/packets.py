@@ -90,13 +90,13 @@ def _pdf(lines, title):
     canvas.drawString(54, y, "UNVERIFIED PREVIEW - NOT FOR FILING")
     y -= 28
     for line in lines:
-        if y < 54:
-            canvas.showPage()
-            canvas.setFont("Helvetica", 10)
-            y = height - 54
         # Paragraph wrapping keeps long source URLs inside the page.
         chunks = [line[i:i + 90] for i in range(0, len(line), 90)] or [""]
         for chunk in chunks:
+            if y < 54:
+                canvas.showPage()
+                canvas.setFont("Helvetica", 10)
+                y = height - 54
             canvas.drawString(54, y, chunk)
             y -= 14
     canvas.save()

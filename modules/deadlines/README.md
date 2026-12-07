@@ -60,3 +60,11 @@ The approved scope is in [`specs/food-carts.md`](../../specs/food-carts.md); fix
 ### Startup watch fix prepared (2026-12-07)
 
 Replaced the blocked `pull_request_target` trigger with `workflow_run` after `check` completes in `.github/workflows/watch.yml`, at the user’s explicit request. Checkout remains pinned to `main`; no triggering-run artifacts are consumed. The schedule, main push and manual triggers remain. This must merge into main before it can fix live runs; a successful hosted run is still unverified. Local module validation and all 90 discovered tests completed successfully (one optional PDF integration test skipped). Existing uncommitted `sandbox_runtime.py` and `e2b_packets.py` work was preserved and is not part of this fix.
+
+### Reviewed packet adapter checkpoint (2026-12-07)
+
+Completed the pre-existing `e2b_packets.py` and `sandbox_runtime.py` work: fixed-code rendering uploads JSON separately, uploads the module layout, checks output metadata before downloading, returns PDF bytes plus a sandbox receipt, and hashes inputs/outputs in the lifecycle log. The adapter can now be loaded by absolute path from the repo root. Fixed wrapped PDF lines overflowing the bottom margin.
+
+Two independent review stages ran: a spec reviewer identified host import, file-I/O test coverage, pagination, and missing template gaps; a third agent audited that review and confirmed the remaining template blocker. Regression tests now cover root-context loading, wrapped pagination, upload/metadata/download failures, oversized and malformed output, data/code separation, cleanup, and single failure logs. Latest package-free checks: 98 tests discovered, 97 passed, one optional PDF integration skipped; module validation passed.
+
+**Next usable-product step:** supply the version-pinned `nyc-pdf` Dockerfile/template build recipe required by SHARED §5.6, including English/Spanish/Chinese fonts, then exercise this adapter with live E2B and trusted owner fact/storage callbacks. No live template, credentials, or S3 integration was provisioned in this checkpoint. Do not present fake-sandbox test results as live rendering. After packets, prioritize the durable ledger and a trusted verified-report-to-reminder flow over visual polish. Keep approval and grant enforcement in the authenticated host.
