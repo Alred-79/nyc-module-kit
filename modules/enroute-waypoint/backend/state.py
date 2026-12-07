@@ -42,6 +42,8 @@ class TripStore:
     def add_message(self, trip: Trip, role: str, content: str) -> None:
         trip.history.append({"role": role, "content": content})
         del trip.history[:-MAX_HISTORY]
+        while trip.history and trip.history[0]["role"] != "user":
+            del trip.history[0]  # Bedrock refuses a conversation that starts with the assistant
 
     def propose_stop(self, trip: Trip, candidate: Candidate) -> Proposal:
         """Record a stop the agent suggests. The route does not change until confirm()."""

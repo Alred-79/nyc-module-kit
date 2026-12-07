@@ -4,7 +4,7 @@ Plain dataclasses so tests run without pydantic. FastAPI accepts these as reques
 Field names follow the development plan; see docs/api-contracts.md.
 """
 from dataclasses import asdict, dataclass, field
-from typing import List, Optional
+from typing import List, Optional, Union
 
 DEFAULT_MAX_DETOUR_SECONDS = 300  # five minutes
 MAX_DETOUR_CEILING_SECONDS = 1800
@@ -125,6 +125,37 @@ class ChatResponse:
 class ConfirmRequest:
     proposal_id: str
     accept: bool
+
+
+@dataclass
+class IntakeRequest:
+    text: Optional[str] = None
+    photo: Optional[str] = None             # image data URL, faces already blurred; read once, never stored
+    kind: Optional[str] = None              # "elevator_out", "no_heat" or "summons"; guessed only if clear
+
+
+@dataclass
+class ReportRequest:
+    equipment_id: str                       # MTA elevator number, such as "EL708"
+    session_id: str                         # the app's trip_id; stored only as a pseudonym
+    observed_at: Optional[str] = None       # ISO time; now when missing
+    channel: str = "text"                   # "web", "text", "voice" or "photo"
+    media_hash: Optional[str] = None        # from /intake, for a photo
+    parse_confidence: float = 1.0           # from /intake
+
+
+@dataclass
+class DepartureRequest:
+    origin: Union[str, dict]                # station name, {"station_id"} or {"lat", "lon"}
+    destination: Union[str, dict]
+    arrive_by: str                          # ISO time; New York time when it has no offset
+    step_free: bool = False
+    session_id: Optional[str] = None        # with /transit-trips: lets the chat agent see the trip
+
+
+@dataclass
+class PlanRequest:
+    plan: dict
 
 
 def preference_errors(p: Preferences) -> List[str]:

@@ -11,6 +11,7 @@ MAX_IMAGE_SIDE = "max_image_side"
 DEFAULT_MAX_IMAGE_SIDE = 1024
 BEDROCK_RESPONSE_OBSERVER = "bedrock_response_observer"
 DEFAULT_MAX_TOKENS = 400
+MODULE = "enroute-waypoint"
 PHOTO_PROMPT = """Extract visible evidence from the supplied photo. Return exactly one JSON object with five keys: street_signs, landmarks, businesses, image_quality, and scene.
 
 For street_signs, include only readable street names printed on street signs. For landmarks and businesses, include only readable names visible in the photo. Copy the visible text exactly. Preserve spelling, capitalization, punctuation, and abbreviations. Use ["UNKNOWN"] when the relevant evidence is visible but unreadable, and [] when none is visible.
@@ -77,6 +78,7 @@ def default_bedrock_call(image_bytes, image_format, prompt, *, on_response=None)
             {"text": prompt},
         ]}],
         inferenceConfig={"maxTokens": max_tokens},
+        requestMetadata={"module": MODULE},  # so the owner can see our share of the Bedrock cost
     )
     blocks = response.get("output", {}).get("message", {}).get("content", [])
     model_text = "".join(block["text"] for block in blocks if isinstance(block.get("text"), str))

@@ -13,6 +13,7 @@ from navigation.http import HttpError
 from navigation.routing import RoutingError
 
 from . import agent as waypoint_agent
+from . import sandbox
 from .schemas import (ChatRequest, ChatResponse, ConfirmRequest, DiscoverRequest, DiscoverResponse, Preferences,
                       RemoveStopRequest, SeeRequest, TripRequest, location_errors, preference_errors)
 from .state import TripStore
@@ -21,6 +22,7 @@ from .trip_tools import TripTools, candidate_from_place
 log = logging.getLogger(__name__)
 store = TripStore()
 MAX_PHOTO_BYTES = 5_000_000
+USE_TOOLS = "\n[Call the elevator or trip tool for this message before you answer. Earlier answers are not enough.]"
 DISCOVER_WAIT_SECONDS = 1  # a GPS update never queues behind a long chat turn
 
 _locks_guard = threading.Lock()
@@ -66,16 +68,20 @@ def decode_photo(data_url):
     return data
 
 
-def create_app():
-    from fastapi import FastAPI, HTTPException
+def build_router(watch=None):
+    """Every endpoint. create_app serves it at the root; service.py gives it to the owner's host."""
+    from fastapi import APIRouter, HTTPException
+
+    from .elevator_api import add_routes
 
     # intelligence/vision.py reads this too; its own default (400) is too small for models that think first.
     os.environ.setdefault("BEDROCK_MAX_TOKENS", str(waypoint_agent.DEFAULT_MAX_TOKENS))
-    app = FastAPI(title="NYC Waypoint", version="0.2.0")
+    router = APIRouter()
+    add_routes(router, read_photo=lambda photo: read_photo(photo), watch=watch)
     trip_tools, agents = {}, {}  # by trip_id
 
     def tools_for(trip):
-        return trip_tools.setdefault(trip.trip_id, TripTools(trip, store))
+        return trip_tools.setdefault(trip.trip_id, TripTools(trip, store, watch=watch))
 
     def get_trip_or_404(trip_id):
         trip = store.get(trip_id)
@@ -111,11 +117,12 @@ def create_app():
         except ValueError as problem:
             raise HTTPException(422, str(problem))
 
-    @app.get("/health")
+    @router.get("/health")
     def health():
-        return {"ok": True, "bedrock_configured": not waypoint_agent.missing_env()}
+        return {"ok": True, "bedrock_configured": not waypoint_agent.missing_env(),
+                "sandbox_configured": sandbox.available()}
 
-    @app.post("/trips")
+    @router.post("/trips")
     def create_trip(req: TripRequest):
         check(location_errors(req.origin, req.destination))
         trip = store.get_or_create()
@@ -123,7 +130,7 @@ def create_app():
         routed(lambda: tools_for(trip).plan(req.origin, req.destination))
         return {"trip_id": trip.trip_id, "route": asdict(trip.route)}
 
-    @app.post("/chat")
+    @router.post("/chat")
     def chat(req: ChatRequest) -> ChatResponse:
         check(location_errors(req.origin, req.destination, req.location))
         photo = read_photo(req.photo) if req.photo else None
@@ -139,25 +146,35 @@ def create_app():
             if trip.trip_id not in agents:
                 agents[trip.trip_id] = waypoint_agent.build_agent(extra_tools=tools.agent_tools())
             tools.found.clear()
+            tools.transit.clear()
             tools.photo = (photo, req.step_index) if photo else None
-            context = (f"[trip preferences: {asdict(trip.preferences)}]\n"
+            context = (f"[New York time: {tools.watch.clock().isoformat(timespec='minutes')}]\n"
+                       f"[trip preferences: {asdict(trip.preferences)}]\n"
                        f"[current trip: {route_context(trip)}]\n"
                        + ("[a photo is attached to this message]\n" if photo else "") + req.message)
             store.add_message(trip, "user", context)
             before = set(trip.pending)
             try:
                 reply = waypoint_agent.run_turn(agents[trip.trip_id], trip.history)
-            except Exception:
+                if tools.needs_lookup(reply):  # try once more; check_reply removes the claim if this fails too
+                    reply = waypoint_agent.run_turn(agents[trip.trip_id], [
+                        *trip.history[:-1], {"role": "user", "content": context + USE_TOOLS}])
+            except Exception as problem:  # boto3 errors; boto3 is not imported here
                 trip.history.pop()  # an unanswered message would confuse the next turn
-                raise
+                log.warning("chat turn failed: %s", type(problem).__name__, exc_info=True)
+                busy = type(problem).__name__ == "ThrottlingException"
+                raise HTTPException(429 if busy else 502, "the assistant is busy; wait a moment and try again" if busy
+                                    else "the assistant is unavailable; try again")
             finally:
                 tools.photo = None
-            store.add_message(trip, "assistant", reply)
             new = [trip.pending[k] for k in trip.pending if k not in before]
+            waiting = new or list(trip.pending.values())
+            reply = tools.check_reply(reply, pending=waiting[-1].candidate.name if waiting else None)
+            store.add_message(trip, "assistant", reply)
             return ChatResponse(trip_id=trip.trip_id, reply=reply, candidates=unique_candidates(tools.found),
                                 pending=new[-1] if new else None)
 
-    @app.post("/see")
+    @router.post("/see")
     def see(req: SeeRequest):
         trip = get_trip_or_404(req.trip_id)
         check(location_errors(req.location))
@@ -174,7 +191,7 @@ def create_app():
             raise HTTPException(502, "photo check unavailable; follow the map")
         return {**result, "step_index": req.step_index}
 
-    @app.post("/discover")
+    @router.post("/discover")
     def discover(req: DiscoverRequest) -> DiscoverResponse:
         """The GPS handler: send every location update here. It never calls a model."""
         trip = get_trip_or_404(req.trip_id)
@@ -189,7 +206,7 @@ def create_app():
         finally:
             lock.release()
 
-    @app.post("/trips/{trip_id}/confirm")
+    @router.post("/trips/{trip_id}/confirm")
     def confirm(trip_id: str, req: ConfirmRequest):
         trip = get_trip_or_404(trip_id)
         with trip_lock(trip_id):
@@ -201,7 +218,7 @@ def create_app():
             except ValueError as problem:
                 raise HTTPException(409, str(problem))
 
-    @app.post("/trips/{trip_id}/remove-stop")
+    @router.post("/trips/{trip_id}/remove-stop")
     def remove_stop(trip_id: str, req: RemoveStopRequest):
         trip = get_trip_or_404(trip_id)
         with trip_lock(trip_id):
@@ -211,13 +228,21 @@ def create_app():
             except KeyError:
                 raise HTTPException(404, "that stop is not on the route")
 
-    @app.get("/trips/{trip_id}")
+    @router.get("/trips/{trip_id}")
     def get_trip(trip_id: str):
         trip = get_trip_or_404(trip_id)
         return {"trip_id": trip.trip_id, "preferences": asdict(trip.preferences),
                 "route": asdict(trip.route) if trip.route else None,
                 "pending": [asdict(p) for p in trip.pending.values()]}
 
+    return router
+
+
+def create_app():
+    from fastapi import FastAPI
+
+    app = FastAPI(title="NYC Waypoint", version="0.3.0")
+    app.include_router(build_router())
     return app
 
 

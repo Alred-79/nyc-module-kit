@@ -15,6 +15,8 @@ from navigation.detour import grade_meets
 from navigation.tools import NavigationTools
 
 from . import agent as waypoint_agent
+from . import elevator_tools, reply_check
+from . import watch as transit
 from .schemas import Candidate, LatLng, Route
 
 MAX_CATEGORIES = 3  # navigation searches at most three categories per Discover check
@@ -22,6 +24,7 @@ DEFAULT_INTERESTS = ("independent cafe", "local bookstore", "gallery")
 # Choices in the app's settings (frontend/src/lib/prefs.ts) that aren't a kind of business.
 LIKE_CATEGORIES = {"books": "local bookstore", "vegetarian-friendly": "vegetarian restaurant"}
 SEARCH_UNAVAILABLE = "search_unavailable"
+MAX_LOOKED_UP = 20
 
 
 def candidate_from_place(place):
@@ -75,11 +78,14 @@ def discover_categories(preferences):
 
 
 class TripTools:
-    def __init__(self, trip, store, nav=None, infer_categories=None, call_model=None, now=time.time):
+    def __init__(self, trip, store, nav=None, infer_categories=None, call_model=None, now=time.time, watch=None):
         self.trip, self.store = trip, store
         self.nav = nav or NavigationTools(self._endpoints, get_position=self._position)
         self.call_model = call_model          # None = Person 3's Bedrock call
         self.found = []                       # places found during the current chat turn
+        self.watch = watch or transit.shared()
+        self.transit = []                     # elevator and train results of the current chat turn
+        self.looked_up = []                   # inspection records read during this trip
         self.photo = None                     # (bytes, step_index), only while a chat turn runs
         self.session = discovery.DiscoverySession(
             get_gps=self._gps, get_now=now,
@@ -188,7 +194,9 @@ class TripTools:
         find_places.__doc__ = nav.find_places.__doc__
 
         def get_municipal_data(place_name: str, lat: Optional[float] = None, lng: Optional[float] = None) -> dict:
-            return nav.get_municipal_data(place_name, lat, lng)
+            found = nav.get_municipal_data(place_name, lat, lng)
+            self.looked_up = [*self.looked_up, {**found, "name": place_name}][-MAX_LOOKED_UP:]
+            return found
         get_municipal_data.__doc__ = nav.get_municipal_data.__doc__
 
         def find_similar_places(reference_name: str) -> list:
@@ -219,4 +227,20 @@ class TripTools:
 
         record = functools.partial(waypoint_agent.recording_tool, sink=self._record)
         return [nav.get_route, record(find_places), get_municipal_data, record(find_similar_places),
-                analyze_photo, propose_stop]
+                analyze_photo, propose_stop, *elevator_tools.agent_tools(
+                    self.watch, trip.trip_id, record=lambda *result: self.transit.append(result))]
+
+    def needs_lookup(self, reply):
+        """Did the model state a train time or a report's result without calling a tool for it?"""
+        return not self.transit and any(map(reply_check.is_transit_claim, reply_check.sentences(reply)))
+
+    def check_reply(self, reply, pending=None):
+        """The model's reply as plain text, with claims fixed to match this trip's data."""
+        places = {c.name.lower(): {"name": c.name, "inspection_grade": c.inspection_grade,
+                                   "detour_seconds": c.detour_seconds} for c in self.trip.known_places.values()}
+        for found in self.looked_up:
+            place = places.setdefault(found["name"].lower(), {"name": found["name"]})
+            place["inspection_grade"] = place.get("inspection_grade") or found.get("inspection_grade")
+        stops = [s.name for s in self.trip.route.stops] if self.trip.route else []
+        text = reply_check.check_reply(reply, places.values(), on_route=stops, pending=pending)
+        return reply_check.with_facts(text, elevator_tools.fact_lines(self.transit))

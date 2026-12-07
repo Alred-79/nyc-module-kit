@@ -46,7 +46,9 @@ class Navigation(Offline):
 
     def test_agent_gets_real_tools_with_docstrings(self):
         self.assertEqual(set(self.agent_tools), {"get_route", "find_places", "get_municipal_data",
-                                                 "find_similar_places", "analyze_photo", "propose_stop"})
+                                                 "find_similar_places", "analyze_photo", "propose_stop",
+                                                 "elevator_status", "verify_elevator_out", "latest_departure",
+                                                 "watch_trip", "route_affected"})
         self.assertTrue(all(t.__doc__ for t in self.agent_tools.values()))
 
     def test_search_uses_saved_limits_even_if_the_model_asks_for_more(self):

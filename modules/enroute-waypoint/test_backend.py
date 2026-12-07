@@ -89,5 +89,16 @@ class Context(unittest.TestCase):
             self.assertEqual(agent.missing_env(), ["AWS_REGION", "BEDROCK_MODEL_ID"])
 
 
+class History(unittest.TestCase):
+    def test_a_long_chat_still_starts_with_the_user(self):
+        store = TripStore()
+        trip = store.get_or_create()
+        for n in range(20):
+            store.add_message(trip, "user", str(n))
+            self.assertEqual(trip.history[0]["role"], "user")
+            self.assertLessEqual(len(trip.history), MAX_HISTORY)
+            store.add_message(trip, "assistant", str(n))
+
+
 if __name__ == "__main__":
     unittest.main()

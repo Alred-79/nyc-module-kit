@@ -1,11 +1,11 @@
-# Backend API (v0.2)
+# Backend API (v0.3)
 
 Source of truth: `backend/schemas.py`. Change it there and here together.
 `backend/trip_tools.py` connects the endpoints to `navigation/` and `intelligence/`.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/health` | | `{ok, bedrock_configured}` |
+| GET | `/health` | | `{ok, bedrock_configured, sandbox_configured}` |
 | POST | `/trips` | `{origin, destination, preferences?}` | `{trip_id, route}` |
 | GET | `/trips/{trip_id}` | | `{trip_id, preferences, route, pending[]}` |
 | POST | `/chat` | `{message, trip_id?, origin?, destination?, preferences?, location?, photo?, step_index?}` | `{trip_id, reply, candidates[], pending?}` |
@@ -13,6 +13,14 @@ Source of truth: `backend/schemas.py`. Change it there and here together.
 | POST | `/discover` | `{trip_id, location, preferences?}` | `{suggestions[], reason}` |
 | POST | `/trips/{trip_id}/confirm` | `{proposal_id, accept}` | the updated `route` |
 | POST | `/trips/{trip_id}/remove-stop` | `{place_id}` | the updated `route` |
+| GET | `/elevators?station=` | | reply: a station's elevators, MTA outages and rider reports |
+| POST | `/intake` | `{text}` or `{photo}`, `kind?` | reply: draft report, quotes, `missing[]`, `choices[]`; submits nothing |
+| POST | `/reports` | `{equipment_id, session_id, observed_at?, channel?, media_hash?, parse_confidence?}` | `{report, verification, sandbox}` |
+| POST | `/latest-departure` | `{origin, destination, arrive_by, step_free?}` | reply: `{leave_at, arrive_at, legs[], label}` |
+| POST | `/route-affected` | `{plan}` | reply: `{affected, severity, legs[], change_ids[], why}` |
+| POST | `/transit-trips` | same as `/latest-departure`, plus `session_id?` | reply: the saved trip |
+| GET | `/transit-trips/{trip_id}` | | the saved trip, re-checked; `replan` holds a proposed plan |
+| POST | `/transit-trips/{trip_id}/confirm` | `{proposal_id, accept}` | the saved trip |
 
 - Points are `{lat, lng}`. `route.polyline` is a Google encoded polyline (precision 5).
 - `photo` is a base64 image data URL, at most 5 MB. It is used once and never stored.
@@ -22,7 +30,13 @@ Source of truth: `backend/schemas.py`. Change it there and here together.
 - `preferences` replaces the saved ones, so send all of them: `max_detour_seconds`, `exclude_chains`,
   `min_inspection_grade`, `discover_opt_in`, `likes[]`, `cuisine`, `category`.
 - The route changes only through `/confirm` and `/remove-stop`. `pending` means "show a confirm card".
-- Errors: 404 unknown trip, proposal or stop; 409 over the detour limit; 422 bad input; 502 routing or
+- `reply` in `/chat` is plain text with no Markdown. The backend corrects grades, detour minutes and claims that an
+  unconfirmed stop was added, and writes elevator results and train times itself.
+- A "reply" from the elevator and trip endpoints is `{answer, reason, as_of, evidence[], status}`. `answer` is
+  `"UNKNOWN"` when the data can't support one. See [elevators.md](elevators.md).
+- `origin` and `destination` for subway trips are a station name (`"Kings Hwy (F)"`), `{station_id}` or `{lat, lon}`.
+  `session_id` is the app's `trip_id`.
+- Errors: 429 too many reports or the model is busy; 404 unknown trip, proposal or stop; 409 over the detour limit; 422 bad input; 502 routing or
   photo service down (nothing changed); 503 Bedrock not configured.
 
 ## Discover
@@ -47,5 +61,6 @@ To add a suggestion, ask in `/chat` (the agent calls `propose_stop` with its `pl
 ## Agent tools
 
 `get_route`, `find_places`, `get_municipal_data` (navigation), `find_similar_places`, `analyze_photo`
-(intelligence) and `propose_stop(place_id)`. Saved limits always apply, whatever the model asks for, and
+(intelligence), `propose_stop(place_id)`, and `elevator_status`, `verify_elevator_out`, `latest_departure`,
+`watch_trip` and `route_affected` (subway). Saved limits always apply, whatever the model asks for, and
 `propose_stop` accepts only places a search returned for this trip.

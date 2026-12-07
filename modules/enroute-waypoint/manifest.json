@@ -1,63 +1,46 @@
 {
   "module": "enroute-waypoint",
-  "version": "0.1.0",
-  "does": "Answers a question about street trees at a tax lot",
-  "for": "A resident asking about their lot",
-  "works_alone": "Fetches the data and answers by itself",
-  "sponsors": {"deepagents": "runs the agent", "gemini": "answers the question", "e2b": "runs approved model-written code"},
+  "version": "0.3.0",
+  "does": "Finds independent local businesses on a walking route, checks broken-elevator reports and re-plans step-free subway trips",
+  "for": "People walking in New York, and subway riders who can't use stairs",
+  "works_alone": "Walking routes, elevator checks and subway re-plans need no keys and no other module; chat and photos need AWS Bedrock",
+  "sponsors": {
+    "deepagents": "runs the chat agent behind Ask: it picks tools for routes, places, photos, elevators and trips, and can only propose changes",
+    "aws": "Bedrock answers chat and reads photos; every call is labelled module=enroute-waypoint",
+    "e2b": "runs verify_elevator_out and opens intake photos in a fresh sandbox with the internet off; without a key the check runs on our server and photos are not read"
+  },
   "sources": [
-    {
-      "id": "tree-census-2015",
-      "name": "2015 Street Tree Census, NYC Open Data",
-      "url": "https://data.cityofnewyork.us/d/uvpi-gqnh",
-      "access": "official public API, no key",
-      "terms_checked_on": "not checked",
-      "changes": "fixed 2015 survey"
-    }
+    {"id": "nyct-ene", "name": "MTA elevator and escalator outages, and the equipment list", "url": "https://api.mta.info/", "access": "official public feed, no key", "terms_checked_on": "not checked", "changes": "current; we keep a copy for one minute and call it stale after 15"},
+    {"id": "rc78-7x78", "name": "MTA elevator and escalator availability by month, data.ny.gov", "url": "https://data.ny.gov/d/rc78-7x78", "access": "official public API, no key", "terms_checked_on": "not checked", "changes": "monthly, about a month late"},
+    {"id": "39hk-dx4f", "name": "MTA subway stations, data.ny.gov", "url": "https://data.ny.gov/d/39hk-dx4f", "access": "official public API, no key", "terms_checked_on": "not checked", "changes": "rarely"},
+    {"id": "gtfs-supplemented", "name": "MTA supplemented subway timetable", "url": "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_supplemented.zip", "access": "official public file, no key", "terms_checked_on": "not checked", "changes": "hourly; includes planned work for about 7 days"},
+    {"id": "43nn-pn8j", "name": "DOHMH restaurant inspections, NYC Open Data", "url": "https://data.cityofnewyork.us/d/43nn-pn8j", "access": "official public API, token optional", "terms_checked_on": "not checked", "changes": "daily"},
+    {"id": "osm-osrm", "name": "OpenStreetMap walking routes from the FOSSGIS OSRM server", "url": "https://routing.openstreetmap.de/", "access": "shared public server, light use only", "terms_checked_on": "not checked", "changes": "current; used only inside this module, never in reports"},
+    {"id": "google-maps", "name": "Google Places and Routes", "url": "https://developers.google.com/maps/documentation/places/web-service", "access": "needs GOOGLE_MAPS_API_KEY; optional", "terms_checked_on": "not checked", "changes": "current; used only inside this module, never in reports"}
   ],
-  "place_keys": [
-    "bin",
-    "bbl"
+  "place_keys": ["station", "elevator", "route"],
+  "report_types": [
+    {"kind": "elevator_out", "city_key": "station_equipment_id", "expires_after": "4h", "official_source": "nyct-ene"}
   ],
-  "fact_fields": [
-    "kind",
-    "place",
-    "value",
-    "source",
-    "valid_from",
-    "valid_to",
-    "known_at",
-    "fetched_at",
-    "raw_hash"
-  ],
+  "verify_handlers": {"elevator_out": "verify_elevator_out"},
+  "replay_fixtures": {"elevator_out": "fixtures/elevator_cases.json"},
+  "card_layers": [],
   "exposes": [
-    {
-      "function": "trees_at",
-      "input": {
-        "bbl": "string"
-      },
-      "output": [
-        "answer or UNKNOWN",
-        "reason",
-        "as_of",
-        "evidence"
-      ]
-    }
+    {"function": "intake", "access": "token", "input": {"photo": "bytes", "audio": "bytes (not read yet)", "text": "string", "kind": "elevator_out|no_heat|summons, optional"}, "output": ["reply: draft Report, exact quotes, missing fields"]},
+    {"function": "latest_departure", "access": "open", "input": {"origin": "station name, station_id or lat and lon", "destination": "same", "arrive_by": "ISO time", "step_free": "bool", "ban": "elevator ids, optional"}, "output": ["reply: leave_at, arrive_at, legs, label"]},
+    {"function": "route_affected", "access": "open", "input": {"plan": "Plan with subway legs"}, "output": ["reply: affected, severity (ok|low|medium|high), legs, change_ids, why"]},
+    {"function": "watch_trip", "access": "token", "input": {"trip": "origin, destination, arrive_by, step_free"}, "output": ["reply: Trip"]}
   ],
+  "publishes": ["route.affected"],
+  "listens": ["report.verified", "report.expired"],
   "calls": [
-    {
-      "module": "external: Gemini API",
-      "function": "generate (receives the question and tool results)",
-      "if_missing": "the agent does not run; trees_at still works"
-    },
-    {
-      "module": "external: E2B sandbox",
-      "function": "run_code (model-written code, only after the person approves, internet off)",
-      "if_missing": "no code is run"
-    }
+    {"module": "owner: foundation/reports.py and foundation/verify.py", "function": "report_submit, verify_report", "if_missing": "a local in-memory stand-in (backend/reports.py) takes reports and runs the same check"},
+    {"module": "owner: foundation/bus.py", "function": "publish", "if_missing": "events are kept in memory only"},
+    {"module": "external: AWS Bedrock", "function": "Converse (receives chat messages, tool results and photos)", "if_missing": "chat and photos return 503; everything else works"},
+    {"module": "external: E2B sandbox", "function": "run fixed code from this repository, internet off, no keys", "if_missing": "the elevator check runs on our server and says so; intake photos are not read"}
   ],
   "safety": {
-    "personal_data": "none",
+    "personal_data": "trips and the last position are kept in memory only; photos are used once and never stored; reports keep a pseudonym and a photo hash",
     "acts_without_approval": false
   }
 }
