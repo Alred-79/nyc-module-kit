@@ -77,16 +77,16 @@ def list_grants(user_id: str) -> list[dict[str, Any]]:
     return DEFAULT_LEDGER.list_grants(user_id)
 
 
-def revoke_grant(grant_id: str) -> dict[str, Any]:
-    return DEFAULT_LEDGER.revoke_grant(grant_id)
+def revoke_grant(grant_id: str, *, user_id: str | None = None) -> dict[str, Any]:
+    return DEFAULT_LEDGER.revoke_grant(grant_id, user_id=user_id)
 
 
 def pause_autonomy(user_id: str, paused: bool) -> dict[str, Any]:
     return DEFAULT_LEDGER.pause_autonomy(user_id, paused)
 
 
-def undo(action_id: str) -> dict[str, Any]:
-    return DEFAULT_LEDGER.undo(action_id)
+def undo(action_id: str, *, user_id: str) -> dict[str, Any]:
+    return DEFAULT_LEDGER.undo(action_id, user_id=user_id)
 
 
 # ---- Event handlers (topics fixed in plan/SHARED.md §8) ----
@@ -235,15 +235,54 @@ jobs = [
 ]
 
 
-def build_router(ledger_instance: Any = None) -> Any:
-    """Build the FastAPI APIRouter lazily so CI stays package-free."""
+def build_router(
+    ledger_instance: Any = None,
+    *,
+    auth_dependency: Any = None,
+) -> Any:
+    """Build the FastAPI APIRouter lazily using authenticated session identities."""
     try:
-        from fastapi import APIRouter, HTTPException
+        from fastapi import APIRouter, Depends, HTTPException, Request
     except ImportError:
         return None
 
     target_ledger = ledger_instance if ledger_instance is not None else DEFAULT_LEDGER
     api = APIRouter()
+
+    def _default_session_user(request: Request) -> str:
+        state = getattr(request, "state", None)
+        uid = getattr(state, "user_id", None) if state is not None else None
+        if not uid and state is not None:
+            user_obj = getattr(state, "user", None)
+            if isinstance(user_obj, dict):
+                uid = user_obj.get("user_id")
+            elif user_obj is not None:
+                uid = getattr(user_obj, "user_id", None)
+        if not uid and state is not None:
+            session_obj = getattr(state, "session", None)
+            if isinstance(session_obj, dict):
+                uid = session_obj.get("user_id")
+            elif session_obj is not None:
+                uid = getattr(session_obj, "user_id", None)
+        if not isinstance(uid, str) or not uid.strip():
+            raise HTTPException(status_code=401, detail="Authenticated session required")
+        return uid.strip()
+
+    resolved_auth = auth_dependency if auth_dependency is not None else _default_session_user
+
+    def _require_session_user(session_user_id: Any) -> str:
+        if not isinstance(session_user_id, str) or not session_user_id.strip():
+            raise HTTPException(status_code=401, detail="Authenticated session required")
+        return session_user_id.strip()
+
+    def _reject_spoofed_user_id(body: dict[str, Any], session_user_id: str) -> None:
+        if isinstance(body, dict) and "user_id" in body and body["user_id"] is not None:
+            supplied = str(body["user_id"]).strip()
+            if supplied and supplied != session_user_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Caller-supplied user_id does not match authenticated session",
+                )
 
     def _raise_http(exc: Exception) -> None:
         if isinstance(exc, KeyError):
@@ -257,17 +296,27 @@ def build_router(ledger_instance: Any = None) -> Any:
         raise exc
 
     @api.get("/approvals")
-    def get_approvals(user_id: str, include_card_meta: bool = False) -> Any:
-        return target_ledger.list_pending_approvals(user_id, include_card_meta=include_card_meta)
+    def get_approvals(
+        include_card_meta: bool = False,
+        session_user_id: str = Depends(resolved_auth),
+    ) -> Any:
+        uid = _require_session_user(session_user_id)
+        return target_ledger.list_pending_approvals(uid, include_card_meta=include_card_meta)
 
     @api.post("/approvals/{action_id}/decide")
-    def post_decide(action_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    def post_decide(
+        action_id: str,
+        body: dict[str, Any],
+        session_user_id: str = Depends(resolved_auth),
+    ) -> dict[str, Any]:
+        uid = _require_session_user(session_user_id)
+        _reject_spoofed_user_id(body, uid)
         try:
             return target_ledger.decide(
                 action_id,
                 str(body.get("choice", "")),
                 plan_hash=str(body.get("plan_hash", "")),
-                user_id=str(body.get("user_id", "")),
+                user_id=uid,
                 edits=body.get("edits"),
             )
         except Exception as exc:
@@ -275,48 +324,67 @@ def build_router(ledger_instance: Any = None) -> Any:
             raise
 
     @api.post("/approvals/{action_id}/undo")
-    def post_undo(action_id: str) -> dict[str, Any]:
+    def post_undo(
+        action_id: str,
+        session_user_id: str = Depends(resolved_auth),
+    ) -> dict[str, Any]:
+        uid = _require_session_user(session_user_id)
         try:
-            return target_ledger.undo(action_id)
+            return target_ledger.undo(action_id, user_id=uid)
         except Exception as exc:
             _raise_http(exc)
             raise
 
     @api.get("/grants")
-    def get_grants(user_id: str) -> list[dict[str, Any]]:
-        return target_ledger.list_grants(user_id)
+    def get_grants(session_user_id: str = Depends(resolved_auth)) -> list[dict[str, Any]]:
+        uid = _require_session_user(session_user_id)
+        return target_ledger.list_grants(uid)
 
     @api.post("/grants")
-    def post_grant(body: dict[str, Any]) -> dict[str, Any]:
+    def post_grant(
+        body: dict[str, Any],
+        session_user_id: str = Depends(resolved_auth),
+    ) -> dict[str, Any]:
+        uid = _require_session_user(session_user_id)
+        _reject_spoofed_user_id(body, uid)
         try:
             return target_ledger.create_grant(
-                str(body.get("user_id", "")),
+                uid,
                 str(body.get("action_type", "")),
                 dict(body.get("scope") or {}),
                 limits=body.get("limits"),
                 expires_at=body.get("expires_at"),
                 tier=str(body.get("tier", "A")),
-                created_via=str(body.get("created_via", "web_app")),
+                created_via="web_app",
             )
         except Exception as exc:
             _raise_http(exc)
             raise
 
     @api.post("/grants/{grant_id}/revoke")
-    def post_revoke_grant(grant_id: str) -> dict[str, Any]:
+    def post_revoke_grant(
+        grant_id: str,
+        session_user_id: str = Depends(resolved_auth),
+    ) -> dict[str, Any]:
+        uid = _require_session_user(session_user_id)
         try:
-            return target_ledger.revoke_grant(grant_id)
+            return target_ledger.revoke_grant(grant_id, user_id=uid)
         except Exception as exc:
             _raise_http(exc)
             raise
 
     @api.post("/autonomy/pause")
-    def post_pause_autonomy(body: dict[str, Any]) -> dict[str, Any]:
+    def post_pause_autonomy(
+        body: dict[str, Any],
+        session_user_id: str = Depends(resolved_auth),
+    ) -> dict[str, Any]:
+        uid = _require_session_user(session_user_id)
+        _reject_spoofed_user_id(body, uid)
         try:
             return target_ledger.pause_autonomy(
-                str(body.get("user_id", "")),
+                uid,
                 bool(body.get("paused", True)),
-                via=str(body.get("via", "web_app")),
+                via="web_app",
             )
         except Exception as exc:
             _raise_http(exc)

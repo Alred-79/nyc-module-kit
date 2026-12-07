@@ -173,6 +173,41 @@ def _extract_summons_from_dict(item: dict[str, Any]) -> str | None:
     return None
 
 
+def _format_material_fact_lines(action: dict[str, Any], *, max_facts: int = 10) -> list[str]:
+    """Format sanitized material facts from action payload (such as PDF packet facts)."""
+    payload = action.get("payload")
+    if not isinstance(payload, dict):
+        return []
+    raw_facts = payload.get("facts")
+    if not isinstance(raw_facts, list) or not raw_facts:
+        return []
+    lines: list[str] = []
+    valid_facts = [f for f in raw_facts if isinstance(f, dict)]
+    for idx, fact in enumerate(valid_facts[:max_facts], start=1):
+        source = str(fact.get("source") or "UNKNOWN")
+        details: list[str] = []
+        val = fact.get("value")
+        if isinstance(val, dict):
+            for k in sorted(val.keys()):
+                v = val[k]
+                if v is None or v == "" or isinstance(v, (dict, list)):
+                    continue
+                details.append(f"{k}: {v}")
+        elif val is not None and val != "":
+            details.append(f"value: {val}")
+        fetched_at = fact.get("fetched_at")
+        if isinstance(fetched_at, str) and fetched_at.strip():
+            details.append(f"as of {fetched_at.strip()}")
+        detail_str = f" — {', '.join(details)}" if details else ""
+        lines.append(f"[{idx}] {source}{detail_str}")
+    if len(valid_facts) > max_facts:
+        lines.append(f"(+{len(valid_facts) - max_facts} more cited facts)")
+    pdf_sha = payload.get("pdf_sha256")
+    if isinstance(pdf_sha, str) and pdf_sha.strip():
+        lines.append(f"PDF SHA-256: {pdf_sha.strip()[:16]}")
+    return lines
+
+
 def approval_text_fallback(
     actions: list[dict[str, Any]] | dict[str, Any] | None,
     *,
@@ -199,6 +234,11 @@ def approval_text_fallback(
         masked_summons = _extract_summons_from_dict(action)
         summons_part = f" | Summons: {masked_summons}" if masked_summons else ""
         lines.append(f"[{idx}] {preview} (Tier {tier}, status: {status}, id: {action_id}{summons_part})")
+        fact_lines = _format_material_fact_lines(action)
+        if fact_lines:
+            lines.append("    Material facts:")
+            for fl in fact_lines:
+                lines.append(f"      - {fl}")
         if _is_done_for_you(action):
             lines.append("    Done for you. Options: Undo | Pause these")
         else:
@@ -352,6 +392,12 @@ def render_approval_html(
                 if masked_summons
                 else ""
             )
+            fact_lines = _format_material_fact_lines(action)
+            if fact_lines:
+                li_items = "".join(f"<li>{_esc(fl)}</li>" for fl in fact_lines)
+                facts_html = f'<div class="meta"><strong>Material facts:</strong><ul>{li_items}</ul></div>'
+            else:
+                facts_html = ""
 
             if _is_done_for_you(action):
                 badge = '<span class="badge badge-done">Done for you</span>'
@@ -379,6 +425,7 @@ def render_approval_html(
                 f"{badge}<strong>{_esc(preview)}</strong>"
                 f'<div class="meta">Tier {_esc(tier)} &middot; Status: {_esc(status)}</div>'
                 f"{summons_html}"
+                f"{facts_html}"
                 f'<div class="actions">{buttons}</div>'
                 f"</div>"
             )
