@@ -10,9 +10,11 @@ The Codex Pro coordinator workflow proposes small private gatherings, requires e
 - Fastify API with Better Auth, Zod request validation, invite redemption, tenant-scoped event, chat, feedback, report/block, notification and push-token routes.
 - PostgreSQL 16/PostGIS schema with separate runtime roles, RLS, audited operator actions, scoped aggregate planner context, event publication policy, and forward-only SQL migrations.
 - pg-boss worker for weekly coordinator runs, invitation quorum and expiry, lifecycle transitions, message/feedback/reminder notices, quiet hours, weekly push limits, and Expo Push delivery.
-- Deterministic event planner that selects from a small approved activity catalog, only using aggregate signals and verified public venues. It fails closed until real pilot boundary and venue data are loaded and the global and building switches are enabled.
+- Deterministic event planner that checks shared interests, exact compatible time windows, walking limits, accessibility, and verified free public venues. Bedrock can rank only those already-valid choices; malformed responses, provider errors, or a timeout fall back to the deterministic choice.
+- Lifecycle re-planning that checks future agent meetups for venue changes. If the venue becomes unavailable, it proposes a currently verified alternative for the same time only when the original invitees still fit the rules, increments the plan version, clears stale approvals, and asks residents to respond again. If planning is paused or there is no valid replacement, it cancels the meetup with an explanation.
+- Draft venue details are visible only to the private invitation cohort so residents can review the public place and accessibility before responding.
 
-The planner does not currently call an LLM or external place/weather feed. No resident, venue, or event data is fabricated by the seed command.
+The planner does not use an external place or weather feed. No resident, venue, or event data is fabricated by the seed command. The resident TypeScript service uses Bedrock for bounded activity ranking; Deep Agents member-facing copy remains a separate integration to complete before describing the hosted resident app as using Deep Agents.
 
 ## Repository layout
 

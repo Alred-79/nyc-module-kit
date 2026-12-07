@@ -8,11 +8,15 @@ The database acceptance run used synthetic accounts and the actual API and worke
 
 - Email OTP, a one-use invite under concurrent requests, onboarding, adult profile enforcement, and tenant isolation using two buildings.
 - Planner role denial for direct resident, raw venue, and feedback reads and for direct publication. A scoped run created a private draft with six eligible invitees. Repeated calls in the same week produced no second proposal.
-- Private venue details before quorum. Confirmation after four acceptances. Concurrent confirmation attempts produced one transition. A paused building or an expired venue blocked confirmation.
+- Confirmation after four acceptances. Concurrent confirmation attempts produced one transition. A paused building or an expired venue blocked confirmation. Draft records are readable only by invited residents, who can inspect the verified public venue and accessibility before deciding.
 - Final-seat contention, one FIFO waitlist promotion, and one promotion notice. Chat visibility and block behavior. Completion, private feedback, fresh repeat invitations, and low RSVP cancellation.
 - Captured API logs excluded the fixture email, invite code, chat message, and private feedback.
 
-The API privacy tests verify event disclosure before and after confirmation. Planner and worker tests cover deterministic input ordering, venue and active-event gates, scoped aggregate validation, building-local ISO week and DST, and simulated push outcomes. The push checks distinguish provider acceptance, skipped delivery, invalid tokens, and transient failures.
+The API tests verify that invited residents can review the verified venue in a draft and after confirmation. Planner and worker tests cover deterministic input ordering, venue and active-event gates, scoped aggregate validation, building-local ISO week and DST, and simulated push outcomes. The push checks distinguish provider acceptance, skipped delivery, invalid tokens, and transient failures.
+
+## Hosted venue re-planning check (synthetic fixture)
+
+The forward-only venue-replanning migration was applied to the hosted Supabase project. In an isolated synthetic building, a previously confirmed event's venue was marked unavailable and replaced with a second synthetic verified public venue. The scoped worker function produced a new draft version, reissued invitations to four still-eligible residents, and cleared stale RSVPs. This exercised database policy and state changes only; the coordinator worker and resident UI changes still need deployment before the hosted app automatically performs or displays this flow.
 
 ## Pilot readiness preflight
 

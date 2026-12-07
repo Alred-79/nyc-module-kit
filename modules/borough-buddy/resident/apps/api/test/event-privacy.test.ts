@@ -23,17 +23,15 @@ const baseRow = {
   accessibility: [],
 };
 
-describe("event venue privacy", () => {
-  it("withholds venue details from draft invitations", () => {
+describe("event venue visibility", () => {
+  it("shows verified public venue details to invited residents reviewing a draft", () => {
     const event = shapeEvent({ ...baseRow, status: "draft" });
-    assert.equal(event.venue.name, "Shared after confirmation");
-    assert.equal(event.venue.address, "");
-    assert.equal(event.venue.neighborhood, "");
-    assert.ok(!JSON.stringify(event).includes("Private Cafe Address"));
-    assert.ok(!JSON.stringify(event).includes("123 Private Street"));
+    assert.equal(event.venue.name, "Private Cafe Address");
+    assert.equal(event.venue.address, "123 Private Street");
+    assert.equal(event.venue.neighborhood, "East Village");
   });
 
-  it("shares the verified venue after the event is confirmed", () => {
+  it("continues to show the verified venue after the event is confirmed", () => {
     const event = shapeEvent({ ...baseRow, status: "published" });
     assert.equal(event.venue.name, "Private Cafe Address");
     assert.equal(event.venue.address, "123 Private Street");

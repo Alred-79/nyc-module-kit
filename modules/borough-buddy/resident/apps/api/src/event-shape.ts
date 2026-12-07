@@ -15,21 +15,14 @@ export function shapeEvent(row: Record<string, unknown>) {
     myRsvp: row.my_rsvp ?? null,
     myInvitation: row.my_invitation ?? null,
     feedbackSubmitted: row.feedback_submitted,
-    venue:
-      row.status === "draft"
-        ? {
-            name: "Shared after confirmation",
-            address: "",
-            neighborhood: "",
-            kind: "amenity",
-            accessibility: [],
-          }
-        : {
-            name: row.venue_name,
-            address: row.venue_address,
-            neighborhood: row.neighborhood,
-            kind: row.venue_kind,
-            accessibility: row.accessibility,
-          },
+    // Draft events are visible only to their invitation cohort. Residents need
+    // the actual public place and accessibility to make an informed choice.
+    venue: {
+      name: row.venue_name,
+      address: row.venue_address,
+      neighborhood: row.neighborhood,
+      kind: row.venue_kind,
+      accessibility: row.accessibility,
+    },
   };
 }

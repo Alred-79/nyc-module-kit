@@ -239,6 +239,16 @@ async function processBuildingLifecycle(
     await client.query("select set_config('app.building_id', $1, true)", [
       buildingId,
     ]);
+    const replannable = await client.query(
+      "select id from events where building_id = $1 and source = 'agent' and status in ('draft', 'published') and starts_at > now() + interval '48 hours' order by starts_at, id",
+      [buildingId],
+    );
+    for (const event of replannable.rows) {
+      await client.query(
+        "select public.replan_unavailable_agent_venue($1, $2)",
+        [event.id, buildingId],
+      );
+    }
     const due = await client.query(
       "select id, title, starts_at, ends_at, capacity, min_participants, status from events where building_id = $1 and status = 'published' and (ends_at <= now() or starts_at <= now() + interval '48 hours') order by starts_at, id for update",
       [buildingId],
