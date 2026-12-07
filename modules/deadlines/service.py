@@ -11,6 +11,7 @@ _ROOT = Path(__file__).resolve().parent
 _ledger = None
 _deadlines = None
 _packet_pipeline = None
+_event_publisher = None
 
 
 def _load(name):
@@ -121,6 +122,32 @@ def expire_ledger_items():
 
 
 jobs = [{"name": "expire-ledger-items", "every": "1m", "run": expire_ledger_items}]
+
+
+def install_event_publisher(publisher):
+    """Trusted host startup hook; publisher(topic, payload, event_id) is idempotent."""
+    global _event_publisher
+    if not callable(publisher):
+        raise ValueError("event publisher callback required")
+    _event_publisher = publisher
+
+
+def dispatch_ledger_events(limit=100):
+    """Deliver durable outbox events and ack only successful publishes."""
+    store = _store()
+    if _event_publisher is None or not hasattr(store, "pending_events"):
+        count = store.pending_event_count() if hasattr(store, "pending_event_count") else None
+        return {"delivered": 0, "pending": count, "configured": False}
+    delivered = 0
+    for event in store.pending_events(limit=limit):
+        _event_publisher(event["topic"], event["payload"], event["event_id"])
+        if store.ack_event(event["event_id"]):
+            delivered += 1
+    pending = store.pending_event_count() if hasattr(store, "pending_event_count") else None
+    return {"delivered": delivered, "pending": pending, "configured": True}
+
+
+jobs.append({"name": "dispatch-ledger-events", "every": "10s", "run": dispatch_ledger_events})
 
 
 def render_packet(kind, facts, *, user_id, lang="en", goal_id=None):

@@ -55,5 +55,46 @@ class ServiceContractTests(unittest.TestCase):
             service._packet_pipeline = old
 
 
+    def test_outbox_dispatch_acks_only_successful_publication(self):
+        from durable_ledger import DurableLedger
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = DurableLedger(Path(directory) / 'ledger.sqlite')
+            future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+            action = ledger.propose_action('u', type='hearing_reminder', tier='A',
+                payload={'calendar_id': 'default', 'starts_at': future}, preview='Reminder', proposed_by='outside_ai')
+            old_ledger, old_publisher = service._ledger, service._event_publisher
+            delivered = []
+            try:
+                service._ledger = ledger
+                service.install_event_publisher(lambda topic, payload, event_id: delivered.append((topic, event_id)))
+                result = service.dispatch_ledger_events()
+                self.assertEqual(result['delivered'], 1)
+                self.assertEqual(delivered[0][0], 'action.proposed')
+                self.assertEqual(ledger.pending_events(), [])
+            finally:
+                service._ledger, service._event_publisher = old_ledger, old_publisher
+
+    def test_dispatch_keeps_event_when_publisher_fails(self):
+        from durable_ledger import DurableLedger
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = DurableLedger(Path(directory) / 'ledger.sqlite')
+            ledger.propose_action('u', type='hearing_reminder', tier='A',
+                payload={'calendar_id': 'default', 'starts_at': (datetime.now(timezone.utc)+timedelta(days=1)).isoformat()},
+                preview='Reminder', proposed_by='outside_ai')
+            old_ledger, old_publisher = service._ledger, service._event_publisher
+            try:
+                service._ledger = ledger
+                service.install_event_publisher(lambda *_: (_ for _ in ()).throw(RuntimeError('offline')))
+                with self.assertRaises(RuntimeError):
+                    service.dispatch_ledger_events()
+                self.assertEqual(len(ledger.pending_events()), 1)
+            finally:
+                service._ledger, service._event_publisher = old_ledger, old_publisher
+
+
 if __name__ == "__main__":
     unittest.main()

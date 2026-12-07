@@ -104,3 +104,14 @@ class DurableLedgerTests(unittest.TestCase):
         self.assertEqual(ledger.expire_due(), {'expired_actions': 0, 'expired_grants': 0})
         self.assertEqual(len(DurableLedger(self.path, self.clock).pending_events()), count)
         self.assertEqual([event['topic'] for event in ledger.pending_events()].count('action.expired'), 1)
+
+    def test_user_pause_and_resume_events_ignore_inactive_grants(self):
+        ledger = DurableLedger(self.path, self.clock)
+        active = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'calendar', 'id': 'default'},
+                                     {'max_per_day': 3}, (self.now + timedelta(days=3)).isoformat())
+        paused = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'goal', 'id': 'g1'},
+                                     {'max_per_day': 3}, (self.now + timedelta(days=3)).isoformat())
+        ledger._call('pause_autonomy', 'u1', True)
+        ledger._call('pause_autonomy', 'u1', False)
+        changes = [e['payload']['change'] for e in ledger.pending_events() if e['topic'] == 'grant.changed']
+        self.assertEqual(changes, ['created', 'created', 'paused', 'paused', 'resumed', 'resumed'])
