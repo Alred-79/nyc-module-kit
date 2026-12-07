@@ -56,3 +56,7 @@ On 2026-12-07, recent `check` pull-request runs passed, while `watch` runs on `p
 The bot already scans all open PRs, and the 30-minute schedule remains as a fallback. Verify a new PR update produces a successful `watch` run. The alternative is an explicit repository Actions event policy permitting `pull_request_target`, which carries a larger security surface. The team branch may only change `modules/deadlines/`, so this workflow change must be made by the repository maintainer on `main`.
 
 The approved scope is in [`specs/food-carts.md`](../../specs/food-carts.md); fixed shapes and tool signatures are in [`plan/SHARED.md`](../../plan/SHARED.md). Keep code changes inside `modules/deadlines/` on this branch.
+
+### Startup watch fix prepared (2026-12-07)
+
+Replaced the blocked `pull_request_target` trigger with `workflow_run` after `check` completes in `.github/workflows/watch.yml`, at the user’s explicit request. Checkout remains pinned to `main`; no triggering-run artifacts are consumed. The schedule, main push and manual triggers remain. This must merge into main before it can fix live runs; a successful hosted run is still unverified. Local module validation and all 90 discovered tests completed successfully (one optional PDF integration test skipped). Existing uncommitted `sandbox_runtime.py` and `e2b_packets.py` work was preserved and is not part of this fix.
