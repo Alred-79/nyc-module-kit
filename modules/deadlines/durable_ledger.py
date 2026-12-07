@@ -108,7 +108,16 @@ class DurableLedger:
             old_actions = deepcopy(ledger._actions)
             old_grants = deepcopy(ledger._grants)
             old_paused = set(ledger._paused_users)
-            if method == 'calendar_events':
+            if method == 'propose_action' and isinstance(kwargs.get('payload'), dict) and kwargs['payload'].get('verification_id'):
+                match = next((a for a in ledger._actions.values()
+                              if a['user_id'] == args[0] and a['type'] == kwargs.get('type')
+                              and a.get('payload', {}).get('verification_id') == kwargs['payload']['verification_id']
+                              and a.get('payload', {}).get('calendar_id') == kwargs['payload'].get('calendar_id')), None)
+                if match:
+                    result = deepcopy(match)
+                else:
+                    result = getattr(ledger, method)(*args, **kwargs)
+            elif method == 'calendar_events':
                 result = deepcopy([event for event in ledger.calendar.values() if event['user_id'] == args[0]])
             elif method == 'set_autonomy_enabled':
                 ledger.autonomy_enabled = args[0]

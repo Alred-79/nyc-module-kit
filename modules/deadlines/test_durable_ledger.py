@@ -136,3 +136,13 @@ class DurableLedgerTests(unittest.TestCase):
             restarted.undo(first['action_id'], user_id='u1')
         topics_after_retry = [event['topic'] for event in restarted.pending_events()]
         self.assertEqual(topics_after_retry.count('action.undone'), 1)
+
+    def test_verified_reminder_proposal_deduplicates_atomically(self):
+        ledger = DurableLedger(self.path, self.clock)
+        kwargs = dict(type='hearing_reminder', tier='A',
+            payload={'calendar_id': 'default', 'starts_at': (self.now + timedelta(days=1)).isoformat(),
+                     'verification_id': 'verification-1'}, preview='Reminder', proposed_by='module')
+        first = ledger.propose_action('u1', **kwargs)
+        retry = DurableLedger(self.path, self.clock).propose_action('u1', **kwargs)
+        self.assertEqual(retry['action_id'], first['action_id'])
+        self.assertEqual(sum(e['topic'] == 'action.proposed' for e in ledger.pending_events()), 1)

@@ -99,6 +99,63 @@ def run_playbook(playbook_id, trigger, *, user_id, goal_id=None, now=None, dry_r
     return result
 
 
+def handle_verified_summons(report, verification, *, user_id, calendar_id, now=None):
+    """Internal host hook for a report. Caller must pass the harness result.
+
+    Dates and reminder timing are computed in plain code. This function is not
+    exposed as a model tool; caller must authenticate and consent-check user.
+    """
+    if (not isinstance(report, dict) or report.get('kind') != 'summons'
+            or report.get('state') != 'verified' or not report.get('report_id') or not user_id):
+        raise ValueError('verified summons report and authenticated user required')
+    if (not isinstance(verification, dict) or verification.get('report_id') != report.get('report_id')
+            or verification.get('result') != 'verified' or verification.get('official_status') != 'agrees'
+            or not verification.get('verification_id')
+            or verification.get('check_id') != 'deadlines.summons@0.1.0'
+            or not isinstance(verification.get('sources'), list)
+            or any(not isinstance(source, dict) for source in verification['sources'])
+            or not any(source.get('dataset_id') == 'jz4z-kudi'
+                       and source.get('row_ref') and source.get('as_of')
+                       for source in verification.get('sources', []) if isinstance(source, dict))):
+        raise ValueError('verified OATH evidence for this report required')
+    if not isinstance(calendar_id, str) or not calendar_id.strip():
+        raise ValueError('app calendar selection required')
+    claim = report.get('claim', {})
+    if claim.get('field') != 'hearing_date':
+        raise ValueError('verified hearing date claim required')
+    from datetime import date, datetime, timedelta
+    from zoneinfo import ZoneInfo
+    current = datetime.fromisoformat(now.replace('Z', '+00:00')) if now else datetime.now(ZoneInfo('America/New_York'))
+    if current.tzinfo is None:
+        raise ValueError('now must be timezone-aware')
+    current_utc = current.astimezone(ZoneInfo('UTC'))
+    import re
+    for source in verification['sources']:
+        if source.get('dataset_id') != 'jz4z-kudi':
+            continue
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', source['row_ref']):
+            raise ValueError('invalid OATH row reference')
+        observed = datetime.fromisoformat(source['as_of'].replace('Z', '+00:00'))
+        if observed.tzinfo is None or not timedelta(0) <= current_utc - observed.astimezone(ZoneInfo('UTC')) <= timedelta(days=2):
+            raise ValueError('OATH verification source must be fresh and timezone-aware')
+    hearing = date.fromisoformat(claim['value'])
+    reminder = datetime.combine(hearing - timedelta(days=1), datetime.min.time(), tzinfo=ZoneInfo('America/New_York')).replace(hour=9)
+    if reminder <= current:
+        reminder = datetime.combine(hearing, datetime.min.time(), tzinfo=ZoneInfo('America/New_York')).replace(hour=9)
+    if reminder <= current:
+        return {'status': 'no_future_reminder', 'action': None}
+    action = _store().propose_action(
+        user_id, type='hearing_reminder', tier='A',
+        payload={'calendar_id': calendar_id, 'starts_at': reminder.isoformat(),
+                 'report_id': report['report_id'], 'verification_id': verification['verification_id'],
+                 'hearing_date': hearing.isoformat()},
+        preview=f'Add a reminder for your OATH hearing on {hearing.isoformat()}.',
+        proposed_by='module',
+    )
+    return {'status': 'proposed' if action['status'] == 'proposed' else 'executed',
+            'action': action}
+
+
 def deadlines_for(user_id, *, keys=None, horizon_days=90, now=None):
     return _book().deadlines_for(user_id, keys=keys, horizon_days=horizon_days, now=now)
 

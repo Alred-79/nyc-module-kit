@@ -96,5 +96,38 @@ class ServiceContractTests(unittest.TestCase):
                 service._ledger, service._event_publisher = old_ledger, old_publisher
 
 
+    def test_verified_summons_creates_module_reminder_proposal(self):
+        old = service._ledger
+        captured = {}
+        class Store:
+            def propose_action(self, user_id, **kwargs):
+                captured.update(user_id=user_id, **kwargs)
+                return {'status': 'proposed', 'action_id': 'a1', 'plan_hash': 'hash'}
+        try:
+            service._ledger = Store()
+            report = {'report_id': 'r1', 'kind': 'summons', 'state': 'verified',
+                      'claim': {'field': 'hearing_date', 'value': '2026-12-20'}}
+            verification = {'verification_id': 'v1', 'report_id': 'r1', 'result': 'verified', 'official_status': 'agrees',
+                            'check_id': 'deadlines.summons@0.1.0',
+                            'sources': [{'dataset_id': 'jz4z-kudi', 'row_ref': 'oath-row', 'as_of': '2026-12-07T10:00:00-05:00'}]}
+            result = service.handle_verified_summons(report, verification, user_id='u1',
+                calendar_id='default', now='2026-12-07T12:00:00-05:00')
+            self.assertEqual(result['status'], 'proposed')
+            self.assertEqual(captured['proposed_by'], 'module')
+            self.assertEqual(captured['payload']['starts_at'], '2026-12-19T09:00:00-05:00')
+            self.assertEqual(captured['payload']['verification_id'], 'v1')
+        finally:
+            service._ledger = old
+
+    def test_verified_summons_rejects_unverified_or_mismatched_evidence(self):
+        report = {'report_id': 'r1', 'kind': 'summons', 'state': 'verified',
+                  'claim': {'field': 'hearing_date', 'value': '2026-12-20'}}
+        verification = {'report_id': 'other', 'result': 'verified', 'official_status': 'agrees',
+                        'check_id': 'deadlines.summons@0.1.0',
+                            'sources': [{'dataset_id': 'jz4z-kudi', 'row_ref': 'oath-row', 'as_of': '2026-12-07T10:00:00-05:00'}]}
+        with self.assertRaises(ValueError):
+            service.handle_verified_summons(report, verification, user_id='u1', calendar_id='default')
+
+
 if __name__ == "__main__":
     unittest.main()
