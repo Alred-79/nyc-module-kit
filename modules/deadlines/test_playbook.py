@@ -64,6 +64,17 @@ class PlaybookTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.run_case(data)
 
+    def test_due_events_are_deduplicated_and_date_bounded(self):
+        self.run_case(trigger("2026-12-10"))
+        self.run_case(trigger("2026-12-20", key_hash="hmac-sha256:" + "b" * 64))
+        first = self.book.due_events(now=NOW, lead_days=7)
+        self.assertEqual([item["due_on"] for item in first], ["2026-12-10"])
+        self.assertEqual(self.book.due_events(now=NOW, lead_days=7), first)
+        self.assertTrue(self.book.ack_due(first[0]["deadline_id"]))
+        self.assertEqual(self.book.due_events(now=NOW, lead_days=7), [])
+        later = self.book.due_events(now="2026-12-15T12:00:00+00:00", lead_days=7)
+        self.assertEqual([item["due_on"] for item in later], ["2026-12-20"])
+
 
 if __name__ == "__main__":
     unittest.main()

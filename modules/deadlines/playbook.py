@@ -20,6 +20,7 @@ class DeadlineBook:
 
     def __init__(self):
         self._items = {}
+        self._emitted = set()
 
     def run_playbook(self, playbook_id, trigger, *, user_id, goal_id=None, now=None, dry_run=False):
         if playbook_id != "oath-never-default":
@@ -80,3 +81,31 @@ class DeadlineBook:
         return deepcopy([item for (owner, key, _), item in self._items.items()
                          if owner == user_id and (allowed is None or key in allowed)
                          and today <= _date(item["due_on"]) <= today + timedelta(days=horizon_days)])
+
+    def due_events(self, *, now=None, lead_days=7):
+        """Return unacknowledged deadline.due payloads for host publication.
+
+        A changed deadline gets a fresh deadline_id and can generate a new
+        event. This process-local dedupe is replaced by durable state in cloud.
+        """
+        current = datetime.fromisoformat(now.replace("Z", "+00:00")) if now else datetime.now(timezone.utc)
+        if current.tzinfo is None:
+            raise ValueError("now must be timezone-aware")
+        if isinstance(lead_days, bool) or not isinstance(lead_days, int) or not 0 <= lead_days <= 90:
+            raise ValueError("lead_days must be 0..90")
+        today = current.astimezone(NYC).date()
+        events = []
+        for item in self._items.values():
+            due = _date(item["due_on"])
+            identity = (item["user_id"], item["key_hash"], item["kind"], item["due_on"])
+            if today <= due <= today + timedelta(days=lead_days) and identity not in self._emitted:
+                events.append(deepcopy(item))
+        return events
+
+    def ack_due(self, deadline_id):
+        """Host calls only after its bus confirms publication."""
+        for item in self._items.values():
+            if item["deadline_id"] == deadline_id:
+                self._emitted.add((item["user_id"], item["key_hash"], item["kind"], item["due_on"]))
+                return True
+        return False

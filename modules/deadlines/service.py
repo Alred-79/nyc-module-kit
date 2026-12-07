@@ -96,3 +96,13 @@ def run_playbook(playbook_id, trigger, *, user_id, goal_id=None, now=None, dry_r
 
 def deadlines_for(user_id, *, keys=None, horizon_days=90, now=None):
     return _book().deadlines_for(user_id, keys=keys, horizon_days=horizon_days, now=now)
+
+
+def due_events(*, now=None, lead_days=7):
+    """Internal scheduler hook; host publishes returned items as deadline.due."""
+    return _book().due_events(now=now, lead_days=lead_days)
+
+
+def ack_due(deadline_id):
+    """Internal bus hook; acknowledge only after publication succeeds."""
+    return _book().ack_due(deadline_id)
