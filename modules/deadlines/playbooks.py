@@ -482,7 +482,9 @@ def deadlines_for(
         rows = _authorized_deadlines(connection, watches or (), clock, user_id=user_id)
     deadlines = [
         deadline for deadline, _, _ in rows
-        if today.isoformat() <= deadline["due_on"] <= through.isoformat()
+        if (today.isoformat() <= deadline["due_on"] <= through.isoformat()
+            or (deadline["playbook_id"] == NEVER_DEFAULT and deadline["due_on"] < today.isoformat()
+                and today.isoformat() <= deadline["source_fact"]["value"]["hearing_on"] <= through.isoformat()))
         and (selected is None or deadline["key_hash"] in selected)
     ]
     deadlines.sort(key=lambda deadline: (deadline["due_on"], deadline["key_hash"]))
@@ -660,6 +662,21 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                         f"DELETE FROM {table} WHERE user_id = ? AND bbl = ? AND consent_at != '' AND consent_at < ?",
                         (owner, location, consent_at),
                     )
+        # Only the recorder can attest complete lot coverage. A missing ticket
+        # in a partial selection is no evidence that its hearing changed.
+        complete = snapshot.get("complete_bbls")
+        complete = set(complete) if isinstance(complete, list) and all(isinstance(bbl, str) for bbl in complete) else set()
+        if complete:
+            seen = {(derive_bbl(row), _summons_hash(key_secret, ticket)) for ticket, matches in by_ticket.items() for row in matches}
+            for location in sorted(complete & by_bbl.keys()):
+                for owner, consent_at in by_bbl[location].items():
+                    prior = connection.execute(
+                        "SELECT key_hash FROM watch_deadlines WHERE user_id = ? AND bbl = ? AND observed_at < ?",
+                        (owner, location, observed.isoformat(timespec="microseconds")),
+                    ).fetchall()
+                    for (key_hash,) in prior:
+                        if (location, key_hash) not in seen:
+                            _withhold_deadline(connection, owner, key_hash, observed, bbl=location, consent_at=consent_at)
         for ticket, matches in sorted(by_ticket.items()):
             locations = {derive_bbl(row) for row in matches} - {None}
             watched = locations & by_bbl.keys()
@@ -829,7 +846,8 @@ def dispatch_deadline_event(event, watches, *, now: str, accept) -> bool:
     """Revalidate immediately before delivery and acknowledge only durable acceptance.
 
     The trusted adapter must return True only after durable acceptance of the
-    supplied ID. The outbox and its consumers must deduplicate that ID.
+    supplied ID. Keep acceptance bounded and do not reenter deadline storage.
+    The outbox and its consumers must deduplicate that ID.
     """
     clock = _parse_instant(now)
     today = _ny_day(clock) if clock is not None else None
@@ -837,58 +855,52 @@ def dispatch_deadline_event(event, watches, *, now: str, accept) -> bool:
         raise ValueError("Invalid deadline delivery clock.")
     event_id, token = event["event_id"], event["lease_token"]
     missed = event.get("kind") == "missed_hearing_notification"
+    dispatch_token = uuid4().hex
     with closing(_open_deadlines()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
-        pending = connection.execute(
-            """SELECT 1 FROM deadline_event_delivery
+        lease = connection.execute(
+            """UPDATE deadline_event_delivery SET lease_token = ?, available_at = ?
                WHERE event_id = ? AND lease_token = ? AND delivered = 0 AND available_at > ?""",
-            (event_id, token, clock.isoformat(timespec="microseconds")),
-        ).fetchone()
-        if pending is None:
+            (dispatch_token, (clock + EVENT_LEASE_DURATION).isoformat(timespec="microseconds"),
+             event_id, token, clock.isoformat(timespec="microseconds")),
+        )
+        if lease.rowcount != 1:
             return False
-        candidates = _delivery_candidates(connection, watches, clock, today, missed=missed, horizon_days=90)
-        deadline = next(
-            (row for candidate_id, row, revision in candidates if candidate_id == event_id and token.endswith(f".{revision}")),
-            None,
-        )
-        if deadline is not None:
-            # Consume this lease token before calling the adapter so concurrent
-            # dispatches cannot both call it. Give the adapter a full lease.
-            dispatch_token = uuid4().hex
-            connection.execute(
-                "UPDATE deadline_event_delivery SET lease_token = ?, available_at = ? WHERE event_id = ?",
-                (dispatch_token, (clock + EVENT_LEASE_DURATION).isoformat(timespec="microseconds"), event_id),
-            )
-    if deadline is None:
-        _finish_deadline_event(event_id, token, delivered=False, now=now)
-        return False
-    message = {"event_id": event_id, "payload": deadline}
-    if missed:
-        message["kind"] = "missed_hearing_notification"
-    else:
-        message["topic"] = "deadline.due"
     try:
-        accepted = accept(message) is True
+        with closing(_open_deadlines()) as connection, connection:
+            # Serialize local withdrawal and revision writes with acceptance.
+            connection.execute("BEGIN IMMEDIATE")
+            if not connection.execute(
+                "SELECT 1 FROM deadline_event_delivery WHERE event_id = ? AND lease_token = ? AND delivered = 0",
+                (event_id, dispatch_token),
+            ).fetchone():
+                return False
+            candidates = _delivery_candidates(connection, watches, clock, today, missed=missed, horizon_days=90)
+            deadline = next((row for key, row, revision in candidates if key == event_id and token.endswith(f".{revision}")), None)
+            accepted = False
+            if deadline is not None:
+                message = {"event_id": event_id, "payload": deadline}
+                if missed:
+                    message["kind"] = "missed_hearing_notification"
+                else:
+                    message["topic"] = "deadline.due"
+                accepted = accept(message) is True
+            _finish_deadline_event(connection, event_id, dispatch_token, delivered=accepted, clock=clock)
+            return accepted
     except Exception:
-        _finish_deadline_event(event_id, dispatch_token, delivered=False, now=now)
+        with closing(_open_deadlines()) as connection, connection:
+            _finish_deadline_event(connection, event_id, dispatch_token, delivered=False, clock=clock)
         raise
-    acknowledged = _finish_deadline_event(event_id, dispatch_token, delivered=accepted, now=now)
-    return accepted and acknowledged
 
 
-def _finish_deadline_event(event_id: str, lease_token: str, *, delivered: bool, now: str) -> bool:
+def _finish_deadline_event(connection, event_id, lease_token, *, delivered, clock):
     """Acknowledge durable bus acceptance or schedule a retry in one minute."""
-    clock = _parse_instant(now)
-    if clock is None or type(delivered) is not bool or not isinstance(lease_token, str) or not lease_token:
-        raise ValueError("Invalid deadline event acknowledgement.")
     available = (clock + timedelta(minutes=1)).isoformat(timespec="microseconds")
-    with closing(_open_deadlines()) as connection, connection:
-        cursor = connection.execute(
-            """UPDATE deadline_event_delivery SET available_at = ?, lease_token = NULL, delivered = ?
-               WHERE event_id = ? AND lease_token = ? AND delivered = 0""",
-            (available, int(delivered), event_id, lease_token),
-        )
-        return cursor.rowcount == 1
+    connection.execute(
+        """UPDATE deadline_event_delivery SET available_at = ?, lease_token = NULL, delivered = ?
+           WHERE event_id = ? AND lease_token = ? AND delivered = 0""",
+        (available, int(delivered), event_id, lease_token),
+    )
 
 
 def backtest_lead_time(frames, watches, labels, *, key_secret: bytes):

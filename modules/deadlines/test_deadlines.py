@@ -885,7 +885,9 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         delivered = []
 
         def durable_accept(message):
-            self.assertFalse(dispatch(final, watches, now=retry_at, accept=self.fail))
+            with closing(sqlite3.connect(os.environ["NYC_DEADLINES_DB"], timeout=0)) as concurrent:
+                with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
+                    concurrent.execute("BEGIN IMMEDIATE")
             delivered.append(message)
             return True
 
@@ -952,6 +954,28 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.run_checks(self.row)
         self.assertEqual(self.run_checks({**self.row, "hearing_date": "2027-01-10"}), [])
         self.assertEqual(self.reserve(), [])
+
+    def test_passed_prepare_by_does_not_hide_upcoming_hearing(self):
+        self.run_checks(self.row)
+        later = "2027-01-03T12:00:00Z"
+        arguments = {"now": later, "watches": [self.watch]}
+        stored, = playbooks.deadlines_for(self.watch["owner"], **arguments)["answer"]
+        self.assertEqual((stored["status"], stored["due_on"]), ("passed", "2027-01-02"))
+        self.assertEqual(stored["source_fact"]["value"]["hearing_on"], "2027-01-09")
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], horizon_days=5, **arguments)["answer"], [])
+        self.assertEqual(self.reserve(later), [])
+
+    def test_newer_complete_snapshot_withholds_missing_summons_and_invalidates_lease(self):
+        self.run_checks(self.row)
+        event, = self.reserve()
+        later = "2027-01-01T12:01:00Z"
+        self.run_checks(now=later)
+        owner = self.watch["owner"]
+        self.assertEqual(len(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"]), 1)
+        complete = {**self.snapshot(now=later), "complete_bbls": [self.watch["key_value"]]}
+        playbooks.run_overnight_checks(complete, [self.watch], now=later, key_secret=self.secret)
+        self.assertEqual(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"], [])
+        self.assertFalse(playbooks.dispatch_deadline_event(event, [self.watch], now=later, accept=self.fail))
 
     def test_consent_freshness_and_conflicting_evidence(self):
         for watch in (

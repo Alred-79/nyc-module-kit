@@ -276,7 +276,9 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     metadata = fetch(CATALOG)
     as_of = _source_time(metadata, clock())
     pages = []
+    complete_bbls = set()
     for bbl in sorted(authorized):
+        coverage_ok = True
         for offset in range(0, MAX_WATCH_ROWS, PAGE_SIZE):
             limit = min(PAGE_SIZE, MAX_WATCH_ROWS - offset)
             params = {
@@ -287,8 +289,11 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
             if not isinstance(page, list) or len(page) > limit:
                 raise ValueError("NYC Open Data returned an unexpected row response.")
             # Check each page against the specific building requested, even if another watch is active.
+            coverage_ok &= all(isinstance(row, dict) and derive_bbl(row) == bbl and _valid_ticket(row.get("ticket_number")) for row in page)
             pages.append([row for row in page if not isinstance(row, dict) or derive_bbl(row) == bbl])
             if len(page) < limit:
+                if coverage_ok:
+                    complete_bbls.add(bbl)
                 break
         else:
             raise ValueError("OATH building selection reached the row limit; no partial snapshot returned.")
@@ -305,6 +310,7 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
         "api_url": API, "metadata_url": CATALOG,
         "as_of": _iso(as_of), "fetch_started_at": _iso(started_at), "fetched_at": _iso(retrieved_at),
         "selected_fields": list(OPERATIONAL_FIELDS), "quality": quality, "oath_rows": rows,
+        "complete_bbls": sorted(complete_bbls & authorized),
     }
 
 
