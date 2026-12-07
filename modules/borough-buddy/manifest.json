@@ -49,6 +49,7 @@
     "personal_data": "home location, availability, age and block lists stay inside the service; outputs carry ids, shared tags and a meeting area rounded to about 500 m",
     "acts_without_approval": false,
     "verified_only_venues": true,
-    "planner_model_calls": false
+    "planner_model_calls": true,
+    "planner_model_scope": "Optional Bedrock call suggests one allowlisted activity; matching, venue, time, quorum, and publication remain deterministic"
   }
 }

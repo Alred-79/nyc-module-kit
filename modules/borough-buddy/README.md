@@ -106,13 +106,18 @@ To wire the coordinator into the shared host:
 4. Schedule `coordinator.store.flush_events(publish)` to retry pending events.
    The coordinator also attempts immediate delivery after each committed write.
    A delivery can be repeated if the publisher succeeds and the acknowledgment
-   fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
-   and its event identifiers as appropriate.
+fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
+and its event identifiers as appropriate.
 
 Profiles, intents, plans, versioned responses, and building consent are stored
 behind a private schema. Each mutation locks the coordinator state row and
 commits its outgoing events in the same transaction. This uses one writer at a
 time for the pilot. The venue catalog and recipient-scoped card projections are
-the separate Data API surfaces. The Expo mock preview and the separate resident
-app still need host wiring to use this cloud path. A hosted Supabase project,
-curated venues, and credentialed Bedrock and E2B runs remain acceptance gates.
+the separate Data API surfaces. The hosted Supabase database is provisioned and
+its three migrations plus the candidate seed are applied. All 16 candidate
+venues remain unverified, and the project's default email template does not
+match the app's code-entry flow. Custom SMTP, an OTP template, and the Borough
+Buddy HTTP host are still needed for live resident sign-in. Credentialed
+Bedrock and E2B runs and curator venue reviews also remain acceptance gates.
+See [`supabase/DEPLOYMENT.md`](supabase/DEPLOYMENT.md) for the verified setup and
+remaining steps.
