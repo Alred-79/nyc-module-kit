@@ -1,0 +1,12 @@
+{
+  "note": "Simulated places for offline mode only. Names are invented; no ratings are given because none were observed. Food places in offline mode come from the saved DOHMH snapshot instead.",
+  "places": [
+    {"place_id": "sim-books-1", "name": "Sim Corner Bookshop", "lat": 40.7398, "lng": -73.9893, "categories": ["bookstore", "local bookstore"], "primary_type": "book_store"},
+    {"place_id": "sim-books-2", "name": "Sim Second Chapter Used Books", "lat": 40.7372, "lng": -73.9918, "categories": ["bookstore", "used bookstore"], "primary_type": "book_store"},
+    {"place_id": "sim-vintage-1", "name": "Sim Thread Vintage", "lat": 40.7381, "lng": -73.9896, "categories": ["vintage store", "clothing store"], "primary_type": "clothing_store"},
+    {"place_id": "sim-discount-1", "name": "Sim Bargain Bin", "lat": 40.7366, "lng": -73.9902, "categories": ["discount store"], "primary_type": "discount_store"},
+    {"place_id": "sim-gallery-1", "name": "Sim Fifth Floor Gallery", "lat": 40.7405, "lng": -73.9905, "categories": ["gallery", "art gallery"], "primary_type": "art_gallery"},
+    {"place_id": "sim-art-1", "name": "Sim Ink & Paper Art Supply", "lat": 40.7389, "lng": -73.9912, "categories": ["art supply store"], "primary_type": "store"},
+    {"place_id": "sim-chain-1", "name": "Barnes & Noble", "lat": 40.7370, "lng": -73.9906, "categories": ["bookstore"], "primary_type": "book_store"}
+  ]
+}
