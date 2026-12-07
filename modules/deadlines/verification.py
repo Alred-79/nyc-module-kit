@@ -4,6 +4,7 @@ No fetching, raw summons numbers, media, names, model calls or action tools.
 """
 from datetime import date, datetime, timedelta
 from uuid import uuid4
+import re
 
 
 def _time(value):
@@ -20,14 +21,16 @@ def verify_summons(report, inputs):
     adapter must consent-check and HMAC the same summons key on both sides.
     A BBL alone cannot identify a person's summons and is never sufficient.
     """
-    now = _time(inputs["now"])
-    result = dict(verification_id=str(uuid4()), report_id=report["report_id"],
+    result = dict(verification_id=str(uuid4()), report_id=report.get("report_id") if isinstance(report, dict) else None,
                   check_id="deadlines.summons@0.1.0", sources=[], result="unverifiable",
                   official_status="silent", score={"replay_precision": None,
                   "replay_recall": None, "n_cases": 0, "scored_at": None},
                   explanation="No usable exact summons match.",
-                  sandbox_run_id=inputs.get("sandbox_run_id"), ran_at=now.isoformat())
+                  sandbox_run_id=inputs.get("sandbox_run_id") if isinstance(inputs, dict) else None,
+                  ran_at=None)
     try:
+        now = _time(inputs["now"])
+        result["ran_at"] = now.isoformat()
         age = now - _time(inputs["fetched_at"])
         if not inputs.get("complete") or not timedelta(0) <= age <= timedelta(days=2):
             result["explanation"] = "Snapshot incomplete, stale or future-dated."
@@ -49,7 +52,7 @@ def verify_summons(report, inputs):
         official_date = date.fromisoformat(rows[0]["hearing_date"])
         if not 2000 <= official_date.year <= now.year + 2:
             return result
-        if not isinstance(rows[0]["row_ref"], str) or not rows[0]["row_ref"]:
+        if not isinstance(rows[0]["row_ref"], str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", rows[0]["row_ref"]):
             return result
         result["sources"] = [{"name": "OATH Hearings Division Case Status",
                               "dataset_id": "jz4z-kudi", "row_ref": rows[0]["row_ref"],

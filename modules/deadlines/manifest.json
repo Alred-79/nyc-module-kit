@@ -8,7 +8,19 @@
     "deepagents": "Planned approval pause and wording; dates and decisions stay in plain code"
   },
   "report_types": ["summons"],
-  "checks": ["verify_summons"],
+  "verify_handlers": {"summons": "verify_summons"},
+  "exposes": [
+    {"function": "propose_action", "access": "token"},
+    {"function": "list_pending_approvals", "access": "token"},
+    {"function": "decide", "access": "web_only"},
+    {"function": "create_grant", "access": "web_only"},
+    {"function": "list_grants", "access": "token"},
+    {"function": "revoke_grant", "access": "token"},
+    {"function": "pause_autonomy", "access": "token"},
+    {"function": "undo", "access": "token"},
+    {"function": "run_playbook", "access": "token"},
+    {"function": "deadlines_for", "access": "token"}
+  ],
   "card_layers": ["hearing"],
   "safety": {
     "personal_data": "Only consented keyed summons hashes in host-supplied input; no names or photos",

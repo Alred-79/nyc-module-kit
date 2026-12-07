@@ -55,6 +55,17 @@ class SummonsVerificationTests(unittest.TestCase):
         self.assertEqual(result["result"], "contradicted")
         self.assertEqual(len(result["sources"]), 1)
 
+    def test_malformed_harness_input_is_unverifiable(self):
+        self.assertEqual(verify_summons({}, {})["result"], "unverifiable")
+        self.assertEqual(verify_summons(None, None)["result"], "unverifiable")
+
+    def test_row_reference_cannot_echo_free_text(self):
+        inputs = deepcopy(BASE_INPUTS)
+        inputs["rows"][0]["row_ref"] = "name: person@example.com"
+        result = verify_summons(BASE_REPORT, inputs)
+        self.assertEqual(result["result"], "unverifiable")
+        self.assertNotIn("person@example.com", str(result))
+
 
 if __name__ == "__main__":
     unittest.main()

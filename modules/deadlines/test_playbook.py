@@ -1,0 +1,69 @@
+import unittest
+from datetime import date, timedelta
+
+from playbook import DeadlineBook, OATH_MISSED_HEARING_RULE
+
+
+KEY = "hmac-sha256:" + "a" * 64
+NOW = "2026-12-07T12:00:00+00:00"
+
+
+def trigger(hearing_date="2026-12-20", **changes):
+    value = {"key_hash": KEY, "hearing_date": hearing_date, "row_ref": "synthetic-row",
+             "as_of": "2026-12-07T10:00:00+00:00"}
+    value.update(changes)
+    return value
+
+
+class PlaybookTests(unittest.TestCase):
+    def setUp(self):
+        self.book = DeadlineBook()
+
+    def run_case(self, data, dry_run=False):
+        return self.book.run_playbook("oath-never-default", data, user_id="person-1",
+                                      now=NOW, dry_run=dry_run)
+
+    def test_hearing_date_has_official_source(self):
+        item = self.run_case(trigger())["deadlines"][0]
+        self.assertEqual(item["due_on"], "2026-12-20")
+        self.assertEqual(item["source_fact"]["dataset_id"], "jz4z-kudi")
+        self.assertEqual(item["status"], "upcoming")
+
+    def test_75_day_window_table(self):
+        for missed, expected in [("2026-12-01", "2027-02-14"),
+                                 ("2027-01-01", "2027-03-17"),
+                                 ("2028-02-29", "2028-05-14")]:
+            with self.subTest(missed=missed):
+                data = trigger(missed, official_status="default", prior_reopen_request=False,
+                               missed_hearing_date=missed)
+                result = self.run_case(data)
+                reopen = result["deadlines"][1]
+                self.assertEqual(reopen["due_on"], expected)
+                self.assertEqual(reopen["cite"], OATH_MISSED_HEARING_RULE)
+                self.assertEqual(reopen["confidence"], "possible")
+                self.assertEqual(date.fromisoformat(reopen["due_on"]) - date.fromisoformat(missed), timedelta(days=75))
+
+    def test_no_window_without_confirmed_default_and_no_prior_request(self):
+        for status, prior in [(None, False), ("default", True), ("default", None)]:
+            with self.subTest(status=status, prior=prior):
+                result = self.run_case(trigger("2026-12-01", official_status=status,
+                                               prior_reopen_request=prior, missed_hearing_date="2026-12-01"))
+                self.assertEqual(len(result["deadlines"]), 1)
+
+    def test_dry_run_and_user_filter(self):
+        self.run_case(trigger(), dry_run=True)
+        self.assertEqual(self.book.deadlines_for("person-1", now=NOW), [])
+        self.run_case(trigger())
+        self.assertEqual(len(self.book.deadlines_for("person-1", now=NOW)), 1)
+        self.assertEqual(self.book.deadlines_for("person-2", now=NOW), [])
+
+    def test_stale_or_unsafe_source_refused(self):
+        for data in [trigger(as_of="2026-12-01T10:00:00+00:00"),
+                     trigger(row_ref="name: Jane Doe"), trigger(key_hash="raw-number")]:
+            with self.subTest(data=data):
+                with self.assertRaises(ValueError):
+                    self.run_case(data)
+
+
+if __name__ == "__main__":
+    unittest.main()

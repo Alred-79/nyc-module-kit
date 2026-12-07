@@ -53,6 +53,60 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.ledger.propose_action("person-1", type="hearing_reminder", tier="A", payload={}, preview="Add", ttl_seconds=901)
 
+    def test_matching_grant_auto_executes_but_outside_ai_asks(self):
+        self.ledger.create_grant("person-1", "hearing_reminder", {"kind": "calendar", "id": "main"},
+                                 {"max_per_day": 3}, (self.now + timedelta(days=30)).isoformat())
+        auto = self.ledger.propose_action("person-1", type="hearing_reminder", tier="A",
+                                          payload={"calendar_id": "main"}, preview="Add")
+        self.assertEqual(auto["status"], "executed")
+        self.assertTrue(auto["decided_by"].startswith("grant:"))
+        asked = self.ledger.propose_action("person-1", type="hearing_reminder", tier="A",
+                                           payload={"calendar_id": "main"}, preview="Add",
+                                           proposed_by="outside_ai")
+        self.assertEqual(asked["status"], "proposed")
+
+    def test_grant_limits_pause_and_undo(self):
+        grant = self.ledger.create_grant("person-1", "hearing_reminder", {"kind": "calendar", "id": "main"},
+                                         {"max_per_day": 2}, (self.now + timedelta(days=1)).isoformat())
+        def offer():
+            return self.ledger.propose_action("person-1", type="hearing_reminder", tier="A",
+                                              payload={"calendar_id": "main"}, preview="Add")
+        first, second = offer(), offer()
+        self.assertEqual(offer()["status"], "proposed")
+        self.ledger.undo(first["action_id"], user_id="person-1")
+        self.ledger.undo(second["action_id"], user_id="person-1")
+        self.assertIn("paused_at", self.ledger.list_grants("person-1")[0])
+        self.assertEqual(offer()["status"], "proposed")
+        self.assertEqual(self.ledger.list_grants("person-1")[0]["uses"], 2)
+        self.ledger.revoke_grant(grant["grant_id"], user_id="person-1")
+        self.assertEqual(offer()["status"], "proposed")
+
+    def test_user_pause_and_global_switch(self):
+        self.ledger.create_grant("person-1", "hearing_reminder", {"kind": "calendar", "id": "main"},
+                                 {"max_per_day": 3}, (self.now + timedelta(days=1)).isoformat())
+        self.ledger.pause_autonomy("person-1")
+        action = self.ledger.propose_action("person-1", type="hearing_reminder", tier="A",
+                                            payload={"calendar_id": "main"}, preview="Add")
+        self.assertEqual(action["status"], "proposed")
+        self.ledger.pause_autonomy("person-1", False)
+        self.ledger.autonomy_enabled = False
+        action = self.ledger.propose_action("person-1", type="hearing_reminder", tier="A",
+                                            payload={"calendar_id": "main"}, preview="Add")
+        self.assertEqual(action["status"], "proposed")
+
+    def test_eleventh_automatic_action_asks(self):
+        for n in range(10):
+            self.ledger.create_grant("person-1", "hearing_reminder", {"kind": "calendar", "id": str(n)},
+                                     {"max_per_day": 1}, (self.now + timedelta(days=1)).isoformat())
+            action = self.ledger.propose_action("person-1", type="hearing_reminder", tier="A",
+                                                payload={"calendar_id": str(n)}, preview="Add")
+            self.assertEqual(action["status"], "executed")
+        self.ledger.create_grant("person-1", "hearing_reminder", {"kind": "calendar", "id": "11"},
+                                 {"max_per_day": 1}, (self.now + timedelta(days=1)).isoformat())
+        action = self.ledger.propose_action("person-1", type="hearing_reminder", tier="A",
+                                            payload={"calendar_id": "11"}, preview="Add")
+        self.assertEqual(action["status"], "proposed")
+
 
 if __name__ == "__main__":
     unittest.main()
