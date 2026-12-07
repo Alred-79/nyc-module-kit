@@ -1,5 +1,5 @@
 """Tests for verify_summons, playbooks, packets, and service contract (Track B)."""
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from copy import deepcopy
 from datetime import date, datetime, timezone
 from email.message import Message
@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -505,7 +507,8 @@ class OperationalOathCollectionTests(unittest.TestCase):
         change, = playbooks.run_overnight_checks(revised, [self.watch], now=second, key_secret=self.runner_secret)["changes"]
         self.assertEqual((initial["change"], change["change"]), ("new", "rescheduled"))
         self.assertEqual(initial["deadline"]["deadline_id"], change["deadline"]["deadline_id"])
-        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=second)["answer"][0]["due_on"], "2027-01-03")
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=second, watches=[self.watch])
+                         ["answer"][0]["due_on"], "2027-01-03")
         with self.assertRaisesRegex(ValueError, "public replay"):
             collect_oath._write_fixture(self.database.parent / "private.json", revised)
         self.assertFalse((self.database.parent / "private.json").exists())
@@ -780,18 +783,169 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         retried, = self.reserve("2027-01-01T12:05:00Z")
         self.assertEqual(first["event_id"], retried["event_id"])
         self.assertNotEqual(first["lease_token"], retried["lease_token"])
-        self.assertFalse(playbooks.finish_deadline_event(
-            first["event_id"], first["lease_token"], delivered=True, now="2027-01-01T12:05:00Z"
+        self.assertFalse(playbooks.dispatch_deadline_event(
+            first, [self.watch], accept=self.fail, now="2027-01-01T12:05:00Z"
         ))
-        self.assertTrue(playbooks.finish_deadline_event(
-            retried["event_id"], retried["lease_token"], delivered=False, now="2027-01-01T12:05:00Z"
+        self.assertFalse(playbooks.dispatch_deadline_event(
+            retried, [self.watch], accept=lambda _: False, now="2027-01-01T12:05:00Z"
         ))
         self.assertEqual(self.reserve("2027-01-01T12:05:59Z"), [])
         final, = self.reserve("2027-01-01T12:06:00Z")
-        self.assertTrue(playbooks.finish_deadline_event(
-            final["event_id"], final["lease_token"], delivered=True, now="2027-01-01T12:06:00Z"
+        self.assertTrue(playbooks.dispatch_deadline_event(
+            final, [self.watch], accept=lambda _: True, now="2027-01-01T12:06:00Z"
         ))
         self.assertEqual(self.reserve("2027-01-01T12:30:00Z"), [])
+
+    def test_watch_withdrawal_preserves_direct_authorization_and_other_users(self):
+        owner, bbl = self.watch["owner"], self.watch["key_value"]
+        other = {**self.watch, "owner": "other-synthetic-user"}
+        watches = [self.watch, other]
+        self.run_checks(self.row, watches=watches)
+        watched, = playbooks.deadlines_for(owner, now=self.now, watches=watches)["answer"]
+        self.assertEqual(watched["source_fact"]["place"], {"bbl": bbl})
+        for consent in ([], [other], [self.watch, {**self.watch, "active": False}]):
+            self.assertEqual(playbooks.deadlines_for(owner, now=self.now, watches=consent)["answer"], [])
+
+        direct = playbooks.run_playbook(playbooks.NEVER_DEFAULT, {
+            "source": playbooks.DATASET, "as_of": self.now, "key_hash": watched["key_hash"],
+            "hearing_date": "2027-01-10", "hearing_status": "NEW ISSUANCE",
+        }, user_id=owner, now=self.now)["answer"]["deadlines"][0]
+        lease = next(event for event in self.reserve(watches=watches) if event["payload"]["user_id"] == owner)
+        self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=self.now), 1)
+        self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=self.now), 0)
+        self.assertEqual(playbooks.deadlines_for(owner, now=self.now, watches=watches)["answer"], [direct])
+        remaining, = playbooks.deadlines_for(other["owner"], now=self.now, watches=watches)["answer"]
+        self.assertEqual(remaining["user_id"], other["owner"])
+        self.assertFalse(playbooks.dispatch_deadline_event(lease, watches, now=self.now, accept=self.fail))
+        later = "2027-01-02T12:00:00Z"
+        changes = self.run_checks({**self.row, "hearing_date": "2027-01-11"}, now=later, watches=watches)
+        self.assertEqual([item["deadline"]["user_id"] for item in changes], [other["owner"]])
+
+    def test_delayed_withdrawal_preserves_records_from_renewed_consent(self):
+        owner, bbl = self.watch["owner"], self.watch["key_value"]
+        self.run_checks(self.row)
+        old_lease, = self.reserve()
+        later = "2027-01-01T12:01:00Z"
+        renewed = [{**self.watch, "consent_at": later}]
+        self.assertEqual(playbooks.deadlines_for(owner, now=later, watches=renewed)["answer"], [])
+        self.run_checks(self.row, now=later, watches=renewed)
+        self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=self.now), 0)
+        self.assertEqual(len(playbooks.deadlines_for(owner, now=later, watches=renewed)["answer"]), 1)
+        self.assertFalse(playbooks.dispatch_deadline_event(old_lease, renewed, now=later, accept=self.fail))
+
+    def test_legacy_watch_deadline_requires_revalidation_before_it_can_surface(self):
+        saved, = self.run_checks(self.row)
+        deadline = saved["deadline"]
+        # Recreate the previous layout, where the watch row lived in deadlines.
+        with closing(sqlite3.connect(os.environ["NYC_DEADLINES_DB"])) as connection, connection:
+            connection.execute("DELETE FROM watch_deadlines")
+            connection.execute("INSERT INTO deadlines VALUES (?, ?, ?, ?, ?)", (
+                deadline["user_id"], deadline["key_hash"], "2027-01-01T12:00:00.000000+00:00",
+                deadline["due_on"], json.dumps(deadline),
+            ))
+            connection.execute("DROP TABLE watch_deadlines")
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])["answer"], [])
+        self.run_checks(self.row)
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])["answer"], [deadline])
+
+    def test_missed_lease_survives_reopen_and_retries_until_durable_acceptance(self):
+        row, notices = self.default_inputs()
+        self.run_default(row, notices)
+        watches = [self.watch]
+        reserve = playbooks.reserve_missed_hearing_notifications
+        dispatch = playbooks.dispatch_deadline_event
+        abandoned, = reserve(watches, now=self.now)
+
+        def reserve_after_restart(at):
+            command = (
+                "import json, sys, playbooks\n"
+                "print(json.dumps(playbooks.reserve_missed_hearing_notifications(json.loads(sys.argv[1]), now=sys.argv[2])))"
+            )
+            result = subprocess.check_output(
+                [sys.executable, "-B", "-c", command, json.dumps(watches), at],
+                cwd=Path(playbooks.__file__).resolve().parent, text=True,
+            )
+            return json.loads(result)
+
+        self.assertEqual(reserve_after_restart("2027-01-01T12:04:59Z"), [])
+        retry_at = "2027-01-01T12:05:00Z"
+        retry, = reserve_after_restart(retry_at)
+        self.assertEqual(abandoned["event_id"], retry["event_id"])
+        self.assertFalse(dispatch(abandoned, watches, now=retry_at, accept=self.fail))
+
+        def interrupted(message):
+            raise OSError("connection closed before acceptance was confirmed")
+
+        with self.assertRaisesRegex(OSError, "before acceptance"):
+            dispatch(retry, watches, now=retry_at, accept=interrupted)
+        self.assertEqual(reserve(watches, now="2027-01-01T12:05:59Z"), [])
+        retry_at = "2027-01-01T12:06:00Z"
+        final, = reserve(watches, now=retry_at)
+        delivered = []
+
+        def durable_accept(message):
+            self.assertFalse(dispatch(final, watches, now=retry_at, accept=self.fail))
+            delivered.append(message)
+            return True
+
+        self.assertTrue(dispatch(final, watches, now=retry_at, accept=durable_accept))
+        self.assertEqual([message["event_id"] for message in delivered], [abandoned["event_id"]])
+        self.assertFalse(dispatch(final, watches, now=retry_at, accept=self.fail))
+        self.assertEqual(reserve_after_restart("2027-01-01T12:30:00Z"), [])
+
+    def test_missed_delivery_retries_same_id_after_acceptance_receipt_is_lost(self):
+        row, notices = self.default_inputs()
+        self.run_default(row, notices)
+        watches = [self.watch]
+        reserve = playbooks.reserve_missed_hearing_notifications
+        dispatch = playbooks.dispatch_deadline_event
+        event, = reserve(watches, now=self.now)
+        sink = Path(os.environ["NYC_DEADLINES_DB"]).with_name("synthetic-sink.sqlite3")
+
+        def accept(message):
+            with closing(sqlite3.connect(sink)) as connection, connection:
+                connection.execute("CREATE TABLE IF NOT EXISTS accepted (event_id TEXT PRIMARY KEY)")
+                connection.execute("INSERT OR IGNORE INTO accepted VALUES (?)", (message["event_id"],))
+            return True
+
+        def accept_then_exit(message):
+            accept(message)
+            raise SystemExit("local worker exited before acknowledging durable acceptance")
+
+        late_dispatch = "2027-01-01T12:04:59Z"
+        with self.assertRaises(SystemExit):
+            dispatch(event, watches, now=late_dispatch, accept=accept_then_exit)
+        self.assertEqual(reserve(watches, now="2027-01-01T12:05:00Z"), [])
+        retry_at = "2027-01-01T12:09:59Z"
+        retry, = reserve(watches, now=retry_at)
+        self.assertEqual(retry["event_id"], event["event_id"])
+        self.assertTrue(dispatch(retry, watches, now=retry_at, accept=accept))
+        with closing(sqlite3.connect(sink)) as connection:
+            self.assertEqual(connection.execute("SELECT event_id FROM accepted").fetchall(), [(event["event_id"],)])
+        self.assertEqual(reserve(watches, now="2027-01-01T12:30:00Z"), [])
+
+    def test_missed_dispatch_revalidates_notice_correction_reschedule_and_revocation(self):
+        row, notices = self.default_inputs()
+        self.run_default(row, notices)
+        watches = [self.watch]
+        reserve = playbooks.reserve_missed_hearing_notifications
+        dispatch = playbooks.dispatch_deadline_event
+        first, = reserve(watches, now=self.now)
+        key, notice = next(iter(notices.items()))
+        corrected = {key: {**notice, "recorded_at": "2027-01-01T11:00:00Z",
+                           "default_notice_delivered_on": "2026-12-31"}}
+        self.run_default(row, corrected)
+        self.assertFalse(dispatch(first, watches, now=self.now, accept=self.fail))
+        minute_later = "2027-01-01T12:01:00Z"
+        revised, = reserve(watches, now=minute_later)
+        self.assertEqual(revised["event_id"], first["event_id"])
+        self.assertEqual(revised["payload"]["due_on"], "2027-03-16")
+        self.assertFalse(dispatch(revised, [{**self.watch, "active": False}], now=minute_later, accept=self.fail))
+        next_day = "2027-01-02T12:00:00Z"
+        retry, = reserve(watches, now=next_day)
+        self.run_checks({**self.row, "hearing_status": "RESCHEDULED"}, now=next_day)
+        self.assertFalse(dispatch(retry, watches, now=next_day, accept=self.fail))
+        self.assertEqual(reserve(watches, now=next_day), [])
 
     def test_conflicting_copies_of_the_same_snapshot_withhold_the_event(self):
         self.run_checks(self.row)
@@ -816,7 +970,7 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertEqual(self.reserve("2027-01-01T13:00:00Z", watches=[]), [])
         self.run_checks({**self.row, "hearing_status": "HEARING COMPLETED"}, now=revised)
         self.assertEqual(self.reserve(revised), [])
-        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=revised)["answer"], [])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=revised, watches=[self.watch])["answer"], [])
 
     def default_inputs(self, hearing="2026-12-31", delivered="2027-01-01"):
         row = {**self.row, "hearing_date": hearing, "hearing_status": "DEFAULTED", "hearing_result": "DEFAULT"}
@@ -850,7 +1004,7 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertTrue(item["notification_due"])
         self.assertEqual(local_ledger.actions, {})
         self.assertEqual(self.reserve(), [])
-        current, = playbooks.deadlines_for(self.watch["owner"], now="2027-01-02T12:00:00Z")["answer"]
+        current, = playbooks.deadlines_for(self.watch["owner"], now="2027-01-02T12:00:00Z", watches=[self.watch])["answer"]
         self.assertEqual(current["deadline_id"], deadline["deadline_id"])
         self.assertEqual(current["due_on"], deadline["due_on"])
 
@@ -886,7 +1040,8 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertEqual(revised["deadline"]["due_on"], "2027-03-16")
         self.assertEqual(first["deadline"]["deadline_id"], revised["deadline"]["deadline_id"])
         self.assertEqual(self.run_default(row, original)["changes"], [])
-        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"][0]["due_on"], "2027-03-16")
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])
+                         ["answer"][0]["due_on"], "2027-03-16")
 
     def test_known_prior_reopening_withholds_the_existing_first_request_deadline(self):
         row, notices = self.default_inputs()
@@ -896,7 +1051,7 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         unknown, = result["unknown_defaults"]
         self.assertEqual(unknown["deadline"], "UNKNOWN")
         self.assertFalse(unknown["notification_due"])
-        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"], [])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])["answer"], [])
 
     def test_reschedule_replaces_missed_deadline_and_old_notice_cannot_trigger_second_notice(self):
         row, notices = self.default_inputs()
