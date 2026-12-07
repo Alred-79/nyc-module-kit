@@ -12,12 +12,14 @@ from typing import Any
 try:
     from .cards_render import BANNED_PHRASES, UNOFFICIAL_NOTICE, mask_summons_number
     from .ledger import DEFAULT_LEDGER, SQLiteLedger
-    from .playbooks import FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE, OATH_RESCHEDULE
+    from .playbooks import (COMPUTATION_CITE, FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE,
+                            OATH_RESCHEDULE, _first_request_due, _ny_day, hearing_plan)
     from .verify_summons import _parse_instant, parse_sane_date
 except ImportError:
     from cards_render import BANNED_PHRASES, UNOFFICIAL_NOTICE, mask_summons_number
     from ledger import DEFAULT_LEDGER, SQLiteLedger
-    from playbooks import FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE, OATH_RESCHEDULE
+    from playbooks import (COMPUTATION_CITE, FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE,
+                           OATH_RESCHEDULE, _first_request_due, _ny_day, hearing_plan)
     from verify_summons import _parse_instant, parse_sane_date
 
 UNKNOWN = "UNKNOWN"
@@ -85,7 +87,14 @@ def _reading(value: Any) -> float | int | str:
     return UNKNOWN
 
 
-def _project_facts(kind: str, facts: list[dict[str, Any]], user_id: str, *, stored: bool = False) -> list[dict[str, Any]]:
+def _check_date_claim(values, keys, computed, reference):
+    if computed == UNKNOWN:
+        return
+    if any(_date_text(values[key], reference) != computed for key in keys if values.get(key) not in (None, UNKNOWN)):
+        raise ValueError("Packet contains contradictory deadline evidence.")
+
+
+def _project_facts(kind: str, facts: list[dict[str, Any]], user_id: str, *, stored=False, holiday_calendar=None):
     if not isinstance(facts, list) or not 1 <= len(facts) <= MAX_FACTS:
         raise ValueError(f"A packet requires 1 to {MAX_FACTS} facts.")
     projected = []
@@ -102,7 +111,7 @@ def _project_facts(kind: str, facts: list[dict[str, Any]], user_id: str, *, stor
                 **fact,
                 "value": {
                     **(source_values if isinstance(source_values, dict) else {}),
-                    **{key: deadline.get(key) for key in ("kind", "due_on", "cite")},
+                    **{key: deadline.get(key) for key in ("kind", "due_on")},
                 },
             }
         source = fact.get("source")
@@ -124,20 +133,10 @@ def _project_facts(kind: str, facts: list[dict[str, Any]], user_id: str, *, stor
             selected = HEAT_FIELDS_BY_SOURCE[source]
 
         fetched_at = _timestamp(fact.get("fetched_at") or fact.get("as_of"))
-        reference = date.fromisoformat(fetched_at[:10]) if fetched_at != UNKNOWN else None
+        instant = _parse_instant(fetched_at)
+        reference = _ny_day(instant) if instant is not None else None
         raw = fact.get("value")
         values = raw if isinstance(raw, dict) else {}
-        values = {**values}
-        # Accept the playbook's deadline shape only with the matching rule citation.
-        if kind == "hearing_checklist":
-            cite = values.get("cite")
-            cite_url = cite.get("url") if isinstance(cite, dict) else None
-            if values.get("kind") == "missed_hearing_first_request" and cite_url == FIRST_REQUEST_CITE["url"]:
-                values["request_by"] = values.get("due_on")
-            elif not stored:
-                values.pop("request_by", None)
-            if values.get("kind") == "hearing_preparation" and cite_url == OATH_HEARINGS:
-                values["prep_by"] = values.get("due_on")
         clean = {}
         for name in selected:
             _, aliases = fields[name]
@@ -156,6 +155,24 @@ def _project_facts(kind: str, facts: list[dict[str, Any]], user_id: str, *, stor
                 clean[name] = stamp if observed_day != UNKNOWN and stamp != UNKNOWN else observed_day
             else:
                 clean[name] = _date_text(value, reference)
+        if kind == "hearing_checklist" and not stored and reference is not None:
+            if source == OATH_SOURCE:
+                hearing = clean["hearing_on"]
+                _check_date_claim(values, HEARING_FIELDS["hearing_on"][1], hearing, reference)
+                clean["prep_by"] = hearing_plan(hearing, today=reference)["prep_by"]
+                _check_date_claim(values, ("prep_by", "prepare_by", "due_on"), clean["prep_by"], reference)
+                clean["notice_on"] = clean["request_by"] = UNKNOWN
+            else:
+                notice = clean["notice_on"]
+                missed = _date_text(values.get("missed_hearing_on"), reference)
+                _check_date_claim(values, HEARING_FIELDS["notice_on"][1], notice, reference)
+                if notice != UNKNOWN and (notice > reference.isoformat() or (missed != UNKNOWN and missed > notice)):
+                    raise ValueError("Packet contains contradictory notice evidence.")
+                result = None
+                if notice != UNKNOWN and missed != UNKNOWN and values.get("first_request_eligibility") in (None, UNKNOWN, "first_request_confirmed"):
+                    result = _first_request_due(date.fromisoformat(notice), holiday_calendar)
+                clean["request_by"] = result.isoformat() if result is not None else UNKNOWN
+                _check_date_claim(values, ("request_by", "due_on"), clean["request_by"], reference)
         projected.append({
             "source": source,
             "fetched_at": fetched_at,
@@ -164,6 +181,11 @@ def _project_facts(kind: str, facts: list[dict[str, Any]], user_id: str, *, stor
         })
     if not projected:
         raise ValueError("No supported source was supplied for this packet.")
+    if kind == "hearing_checklist":
+        for field in HEARING_FIELDS:
+            known = {fact["value"][field] for fact in projected if fact["value"].get(field, UNKNOWN) != UNKNOWN}
+            if len(known) > 1:
+                raise ValueError("Packet contains contradictory hearing evidence.")
     return projected
 
 
@@ -196,7 +218,9 @@ def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
         if fact["value"].get("prep_by", UNKNOWN) != UNKNOWN:
             lines.append("The prepare-by date is a planning recommendation.")
         if fact["value"].get("request_by", UNKNOWN) != UNKNOWN:
+            lines.append("This date applies only if this is your first request.")
             lines.append(f"First-request rule: {FIRST_REQUEST_CITE['url']}")
+            lines.extend(("Time computation rule:", COMPUTATION_CITE["url"]))
         lines.append("")
     if any(phrase in "\n".join(lines).lower() for phrase in BANNED_PHRASES):
         raise ValueError("Packet wording failed validation.")
@@ -246,15 +270,16 @@ def render_packet(
     lang: str = "en",
     goal_id: str | None = None,
     ledger: SQLiteLedger | None = None,
+    holiday_calendar=None,
 ) -> dict[str, Any]:
-    """Propose a tier-L action with sanitized facts bound to the approval hash."""
+    """Propose from trusted, authorized source facts and an optional reviewed holiday calendar."""
     if not isinstance(kind, str) or kind not in SUPPORTED_KINDS:
         raise ValueError("Unsupported packet kind.")
     if lang != "en":
         raise ValueError("Only the reviewed English packet templates are available.")
     if not isinstance(user_id, str) or not user_id.strip():
         raise ValueError("A packet requires a user.")
-    facts = _project_facts(kind, facts_list, user_id)
+    facts = _project_facts(kind, facts_list, user_id, holiday_calendar=holiday_calendar)
     pdf_hash = sha256(_pdf_document(TITLES[kind], _packet_lines(kind, facts))).hexdigest()
     target_ledger = ledger if ledger is not None else DEFAULT_LEDGER
     return target_ledger.propose_action(
@@ -271,6 +296,7 @@ def render_packet(
             "pdf_sha256": pdf_hash,
         },
         preview=f"Build {TITLES[kind]} PDF ({len(facts)} cited facts). {UNOFFICIAL_NOTICE}.",
+        plan_id=f"packet-v2:{pdf_hash}",
         goal_id=goal_id,
     )
 
@@ -294,6 +320,7 @@ def approved_packet_pdf(action_id: str, *, user_id: str, ledger: SQLiteLedger | 
         raise ValueError("The approved action is not a supported PDF packet.")
     facts = _project_facts(kind, payload.get("facts"), user_id, stored=True)
     pdf = _pdf_document(TITLES[kind], _packet_lines(kind, facts))
-    if sha256(pdf).hexdigest() != payload.get("pdf_sha256"):
+    digest = sha256(pdf).hexdigest()
+    if digest != payload.get("pdf_sha256") or action.get("plan_id") != f"packet-v2:{digest}":
         raise ValueError("Packet contents changed. Preview and approve a new packet.")
     return pdf

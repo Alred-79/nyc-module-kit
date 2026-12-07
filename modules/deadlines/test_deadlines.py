@@ -17,6 +17,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
+import cards_render
 import collect_oath
 import ledger
 import packets
@@ -1152,6 +1153,8 @@ class OfflinePdfPacketTests(unittest.TestCase):
         content = self.download(action)
         self.assert_pdf_structure(content)
         self.assertEqual(sha256(content).hexdigest(), action["payload"]["pdf_sha256"])
+        preview = cards_render.approval_text_fallback(action)
+        self.assertIn("2027-01-12", preview)
         for text in (
             b"Hearing checklist", b"Hearing date: 2027-01-19 [1]", b"Prepare by: 2027-01-12 [1]",
             b"******678X", b"2026-12-07T12:00:00Z", b"jz4z-kudi", b"Replayed data",
@@ -1194,19 +1197,35 @@ class OfflinePdfPacketTests(unittest.TestCase):
     def test_missed_hearing_packet_cites_notice_and_first_request_rule(self):
         source = {
             "kind": "oath_default_notice", "source": "user:u1", "fetched_at": self.fetched_at,
-            "value": {"default_notice_delivered_on": "2026-12-01"},
+            "value": {"default_notice_delivered_on": "2026-12-01", "missed_hearing_on": "2026-11-30"},
         }
         deadline = {
-            "user_id": "u1", "kind": "missed_hearing_first_request", "due_on": "2027-02-14",
+            "user_id": "u1", "kind": "missed_hearing_first_request", "due_on": "2027-02-16",
             "source_fact": source, "cite": playbooks.FIRST_REQUEST_CITE,
         }
-        action = self.propose("hearing_checklist", [deadline])
+        unknown = self.propose("hearing_checklist", [deadline])
+        self.decide(unknown)
+        self.assertIn(b"First-request deadline: UNKNOWN", self.download(unknown))
+        synthetic_calendar = {"valid_from": "2027-02-14", "valid_through": "2027-02-16", "holidays": ["2027-02-15"]}
+        with self.assertRaisesRegex(ValueError, "contradictory deadline"):
+            self.propose("hearing_checklist", [{**deadline, "due_on": "2027-02-14"}], holiday_calendar=synthetic_calendar)
+        action = self.propose("hearing_checklist", [deadline], holiday_calendar=synthetic_calendar)
         self.decide(action)
         content = self.download(action)
         self.assertIn(b"User-provided OATH default notice", content)
         self.assertIn(b"2026-12-01 [1]", content)
-        self.assertIn(b"First-request deadline: 2027-02-14 [1]", content)
+        self.assertIn(b"First-request deadline: 2027-02-16 [1]", content)
         self.assertIn(b"subchapter-e-defaults.page", content)
+        self.assertIn(b"subchapter-a-general-matters.page", content)
+
+    def test_checklist_rejects_conflicting_hearing_dates_and_prepare_by(self):
+        fact = {"source": "jz4z-kudi", "fetched_at": self.fetched_at, "value": {"hearing_on": "2027-01-19"}}
+        for candidates in (
+            [fact, {**fact, "value": {"hearing_date": "2027-01-20"}}],
+            [{**fact, "value": {"hearing_on": "2027-01-19", "prep_by": "2027-01-13"}}],
+        ):
+            with self.assertRaisesRegex(ValueError, "contradictory"):
+                self.propose("hearing_checklist", candidates)
 
     def test_rejected_or_edited_pdf_cannot_be_delivered(self):
         fact = {"source": "KNYC", "fetched_at": self.fetched_at, "value": {"temperature_f": 41}}
@@ -1217,6 +1236,12 @@ class OfflinePdfPacketTests(unittest.TestCase):
             self.download(action)
         with self.assertRaisesRegex(ValueError, "contents changed"):
             self.download(edited)
+        other = self.propose("heat_log", [{**fact, "value": {"temperature_f": 90}}])
+        original = self.propose("heat_log", [fact])
+        both_edited = self.decide(original, "edit", edits=other["payload"])
+        self.decide(both_edited)
+        with self.assertRaisesRegex(ValueError, "contents changed"):
+            self.download(both_edited)
 
     def test_invalid_packet_inputs_and_multipage_structure(self):
         for kind, facts, options in (

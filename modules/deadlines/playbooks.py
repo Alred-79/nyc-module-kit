@@ -238,7 +238,8 @@ def _store_deadline(
         previous_version = prior_fact.get("known_at", "")
         version = current_fact.get("known_at", "")
         notice_updated = version > previous_version
-        prior_values = {"first_request_eligibility": facts.UNKNOWN, **prior_fact["value"]}
+        prior_values = {"first_request_eligibility": facts.UNKNOWN,
+                        "missed_hearing_on": current_fact["value"]["missed_hearing_on"], **prior_fact["value"]}
         if version < previous_version or (not notice_updated and prior_values != current_fact["value"]):
             return None, False
         # The reviewed calendar can also correct a deadline for unchanged
@@ -408,7 +409,8 @@ def run_playbook(
         source_fact = {
             "kind": "oath_default_notice",
             "place": {},
-            "value": {"default_notice_delivered_on": delivered_on.isoformat(), "first_request_eligibility": eligibility},
+            "value": {"default_notice_delivered_on": delivered_on.isoformat(), "first_request_eligibility": eligibility,
+                      "missed_hearing_on": hearing_on.isoformat()},
             "source": f"user:{user_id}",
             "fetched_at": recorded_at.isoformat() if recorded_at is not None else run_at,
         }
