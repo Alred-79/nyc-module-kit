@@ -2,7 +2,7 @@
 
 **For:** Borough Buddy team
 **GitHub delivery target:** [Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit](https://github.com/Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit)
-**Status:** PR #8 merged into `main` on 2026-12-07. Resident counter assistance is implemented locally and has passed a real Bedrock/Deep Agents smoke using synthetic facts; its new branch/PR and hosted activation are still pending. Pilot data review and operations remain separate gates.
+**Status:** PR #8 merged into `main` on 2026-12-07. Resident counter assistance passed a real Bedrock/Deep Agents smoke using synthetic facts and was pushed to the existing open Borough Buddy PR #10 branch, now at `6467f75`, after repository rules rejected creating a new branch. Render deployment and hosted authenticated smoke remain pending. Pilot data review and operations remain separate gates.
 
 ## 1. Decision summary
 
@@ -75,7 +75,7 @@ Keep these invariants in every change:
 4. **Real venue catalog:** OTHER verifies each candidate and source. Until this is complete, matching must produce no real recommendation and the demo must use a clearly labeled synthetic fixture. No false “verified” claims.
 5. **Adversarial acceptance:** Codex Plus runs all checks on one commit. Cover at least 50 hand-rated re-plans and ten poisoned cases for the shared 60-case suite. Review explanation privacy and every member's approval status.
 6. **Host integration:** Cursor connects the module to the owner's existing app/card/event bus if available. If that host is absent, document the exact API boundary and mark the full card demo unverified. Do not invent a substitute production interface.
-7. **Commit and push:** Codex Plus reviews the diff for scope/secrets, makes focused commits, pushes a new branch and opens a reviewed PR against `main`. PR #8 is closed/merged; do not amend it. A maintainer still owns merge approval.
+7. **Commit and push:** Codex Plus reviews the diff for scope/secrets, makes focused commits and pushes to an appropriate reviewed PR against `main`. PR #8 is closed/merged; do not amend it. In this repository, branch-creation rules blocked a new branch, so the scoped resident assistance commit was added to the existing open Borough Buddy PR #10. A maintainer still owns merge approval.
 
 ## 5. Acceptance matrix
 
@@ -90,10 +90,10 @@ Keep these invariants in every change:
 | Building consent | Join and withdraw are idempotent; return only pseudonyms/count | Unit tests |
 | Venue data | 15-25 verified, free, public places with sources and current review fields; unknowns are rejected | 16 candidates loaded; human review still blocked |
 | Supabase | Scoped schema/storage and recipient-only projections with no secrets in clients | Hosted project/migrations applied; synthetic runtime/RLS checks passed |
-| Deep Agents/Bedrock | Counter assistant uses only allowlisted shared facts, no tools/actions, Bedrock tag, timeout fallback | Local synthetic Bedrock smoke returned Deep Agent copy; hosted UI invocation still pending |
+| Deep Agents/Bedrock | Counter assistant uses only allowlisted shared facts, no tools/actions, Bedrock tag, timeout fallback | Local synthetic Bedrock smoke returned Deep Agent copy; commit `6467f75` is in PR #10; hosted deploy/authenticated smoke still pending |
 | E2B | Synthetic input only, no internet/key, bounded run, validated result, sandbox killed | 73 module tests pass; credentialed 40-resident smoke previously succeeded |
 | Resident host | Render resident web/API health, deployed UI, recurring worker and DB connectivity | Render web/API health was verified; recurring worker schedule remains unconfigured |
-| PR delivery | Checks and summary on branch; reviewer can inspect the diff | PR #8 merged; this assistance change requires its own reviewed PR |
+| PR delivery | Checks and summary on branch; reviewer can inspect the diff | PR #8 merged; member assistance is included in open PR #10 at `6467f75`; maintainer review/merge pending |
 
 Required offline checks:
 

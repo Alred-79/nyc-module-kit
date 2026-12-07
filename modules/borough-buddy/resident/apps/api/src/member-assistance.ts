@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 
 const contextSchema = z.strictObject({
@@ -28,17 +29,30 @@ function messageText(value: unknown): string | null {
   return parts.length ? parts.join(" ") : null;
 }
 
+async function bedrockBearerToken(): Promise<string | null> {
+  const environmentToken = process.env.AWS_BEARER_TOKEN_BEDROCK?.trim();
+  if (environmentToken) return environmentToken;
+  try {
+    const mountedSecret = await readFile(
+      "/etc/secrets/bedrock-bearer-token",
+      "utf8",
+    );
+    return mountedSecret.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function draftCounterAssistance(input: unknown): Promise<{
   text: string;
   source: "deep_agent" | "fallback";
 }> {
   const parsed = contextSchema.safeParse(input);
   if (!parsed.success) return { text: fallback, source: "fallback" };
-  if (
-    process.env.BOROUGH_BUDDY_MEMBER_AGENT_ENABLED !== "true" ||
-    !process.env.AWS_BEARER_TOKEN_BEDROCK
-  )
+  if (process.env.BOROUGH_BUDDY_MEMBER_AGENT_ENABLED !== "true")
     return { text: fallback, source: "fallback" };
+  const bearerToken = await bedrockBearerToken();
+  if (!bearerToken) return { text: fallback, source: "fallback" };
 
   try {
     const [
@@ -67,7 +81,7 @@ export async function draftCounterAssistance(input: unknown): Promise<{
     const model = new ChatBedrockConverse({
       model: modelId,
       region: process.env.AWS_REGION ?? "us-east-2",
-      bedrockBearerToken: process.env.AWS_BEARER_TOKEN_BEDROCK,
+      bedrockBearerToken: bearerToken,
       temperature: 0,
       maxTokens: 180,
       maxRetries: 0,
