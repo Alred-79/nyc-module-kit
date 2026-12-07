@@ -57,7 +57,7 @@ Each synthetic case records its expected and observed result. For each row, huma
 ## Still required before the hackathon demo is complete
 
 1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.
-2. Run at least one live E2B simulation and one Bedrock-backed Deep Agents copy draft. The separate activity suggestion was verified through the AWS SDK with Amazon Nova Lite and a synthetic coordinator proposal. The live test still required four explicit approvals before the plan confirmed.
+2. Run a live E2B simulation. The Deep Agents copy writer and the separate planner activity suggestion have both been verified with Amazon Nova Lite. The live draft request carried the module tag and no tools. The synthetic meetup still required four approvals.
 3. Connect the injected `event_sink` to the owner's durable host bus and demonstrate the emitted group cards through the shared app. This module emits the `card.ready` contract but does not ship the owner's bus, web/MCP UI, or app shell.
 
 No model call chooses a match, place, time, plan version, RSVP, or consent result.
@@ -88,6 +88,9 @@ short-lived local check, the SDK can read `AWS_BEARER_TOKEN_BEDROCK` from the
 server environment. Set `AWS_DEFAULT_REGION` to the key's region and use an
 available model or inference profile. The verified check used `us-east-2` and
 `us.amazon.nova-lite-v1:0`.
+Set `BOROUGH_BUDDY_ENABLE_MODEL_COPY=1` to enable Deep Agents copy in private
+counter previews. Install `deepagents` and `langchain-aws` for this feature.
+If copy generation fails, the structured counter remains available.
 
 Install the PostgreSQL driver with `python3 -m pip install -r requirements-cloud.txt`.
 Provision a dedicated PostgreSQL login that inherits `borough_buddy_runtime`, then
@@ -123,7 +126,7 @@ venues remain unverified. The mobile app supports the project's default
 magic-link template and validates callback sessions. The hosted project
 allowlists the standalone callback. Supabase's default mail sender only reaches project-team
 addresses and is limited to two messages per hour, so custom SMTP and the
-Borough Buddy HTTP host are still needed for a resident pilot. Credentialed
-Deep Agents and E2B runs and curator venue reviews also remain acceptance gates.
+Borough Buddy HTTP host are still needed for a resident pilot. A live E2B run
+and curator venue reviews also remain acceptance gates.
 See [`supabase/DEPLOYMENT.md`](supabase/DEPLOYMENT.md) for the verified setup and
 remaining steps.

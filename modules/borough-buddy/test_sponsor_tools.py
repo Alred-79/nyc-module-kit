@@ -62,13 +62,16 @@ class SponsorAdapters(unittest.TestCase):
         registered = {}
         class Events:
             def register(self, name, callback):
-                registered["name"], registered["callback"] = name, callback
+                registered[name] = callback
         client = type("Client", (), {"meta": type("Meta", (), {"events": Events()})()})()
         _tag_bedrock_client(client)
-        params = {}
-        registered["callback"](params)
-        self.assertEqual(registered["name"], "before-parameter-build.bedrock-runtime.Converse")
-        self.assertEqual(params["requestMetadata"]["module"], "borough-buddy")
+        for operation in ("Converse", "ConverseStream"):
+            callback = registered[f"before-parameter-build.bedrock-runtime.{operation}"]
+            params = {}
+            callback(params)
+            self.assertEqual(params["requestMetadata"]["module"], "borough-buddy")
+            with self.assertRaisesRegex(RuntimeError, "cannot send model tools"):
+                callback({"toolConfig": {"tools": [{"toolSpec": {"name": "read_file"}}]}})
 
 
 if __name__ == "__main__":

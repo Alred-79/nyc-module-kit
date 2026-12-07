@@ -8,7 +8,7 @@ from uuid import UUID
 
 from persistence import PostgresStore
 from service import Service
-from sponsor_tools import suggest_activity_bedrock
+from sponsor_tools import draft_friendly_message, suggest_activity_bedrock
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -97,6 +97,8 @@ def build_cloud_service(*, publish, **service_options):
     subscribes Supabase.publish_card to card.ready using its retrying outbox.
     """
     planner = suggest_activity_bedrock if os.getenv("BOROUGH_BUDDY_BEDROCK_MODEL") else None
+    if planner and os.getenv("BOROUGH_BUDDY_ENABLE_MODEL_COPY") == "1":
+        service_options.setdefault("counter_writer", draft_friendly_message)
     store = PostgresStore(os.environ["BOROUGH_BUDDY_DATABASE_URL"])
     supabase = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"],
                         card_store=store)

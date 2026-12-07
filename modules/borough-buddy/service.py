@@ -433,10 +433,15 @@ class Service:
         if self.counter_writer:
             # The model sees only the proposed group time and public venue. The
             # original request, actor and private reason never leave this method.
-            reply["message"] = self.counter_writer({
-                "shared_time": [counter["start"], plan["end"]],
-                "public_venue": plan["venue"]["name"],
-            })
+            try:
+                message = self.counter_writer({
+                    "shared_time": [counter["start"], plan["end"]],
+                    "public_venue": plan["venue"]["name"],
+                })
+                if message:
+                    reply["message"] = message
+            except Exception:
+                self.log.append("Optional counter copy unavailable.")
         return reply
 
     def _validate_counter(self, plan, counter):

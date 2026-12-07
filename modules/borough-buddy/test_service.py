@@ -198,6 +198,21 @@ class Service15PersonRule(unittest.TestCase):
         self.assertEqual(s.draft_member_counter(pid, actor, 1, "busy until 3:30")["status"], "stale")
         self.assertEqual(len(sent), 1)
 
+    def test_counter_remains_available_when_copy_provider_fails(self):
+        s, _ = setup(4, circle="builders")
+        plan, = s.form_groups()
+
+        def unavailable(_context):
+            raise RuntimeError("private provider details")
+
+        s.counter_writer = unavailable
+        draft = s.draft_member_counter(plan["plan_id"], plan["participants"][0], 1, "busy until 3")
+        self.assertEqual(draft["status"], "draft")
+        self.assertEqual(draft["counter"], {"start": "2026-12-12T15:00:00"})
+        self.assertNotIn("message", draft)
+        self.assertNotIn("private provider details", repr(s.log))
+        self.assertEqual(plan["version"], 1)
+
     def test_stale_plan_approval_is_rejected(self):
         s, _ = setup(4, circle="builders")
         plan = s.form_groups()[0]

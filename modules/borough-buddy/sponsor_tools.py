@@ -14,8 +14,11 @@ def _tag_bedrock_client(client):
     if not events:
         raise RuntimeError("Bedrock client does not expose request metadata tagging")
     def tag_bedrock_call(params, **_):
+        if params.get("toolConfig"):
+            raise RuntimeError("Borough Buddy copy generation cannot send model tools")
         params.setdefault("requestMetadata", {})["module"] = "borough-buddy"
     events("before-parameter-build.bedrock-runtime.Converse", tag_bedrock_call)
+    events("before-parameter-build.bedrock-runtime.ConverseStream", tag_bedrock_call)
 
 
 def simulate_neighborhood_e2b(n=200, seed=7, *, sandbox_factory=None):
@@ -66,6 +69,7 @@ def draft_friendly_message(aggregate_context, *, model_id=None, agent_factory=No
     if not isinstance(aggregate_context, dict) or set(aggregate_context) - allowed:
         raise ValueError("message context must contain approved aggregate fields only")
     if agent_factory is None:
+        from botocore.config import Config
         from deepagents import (create_deep_agent, HarnessProfile,
                                 GeneralPurposeSubagentProfile, register_harness_profile)
         from langchain_aws import ChatBedrockConverse
@@ -73,17 +77,15 @@ def draft_friendly_message(aggregate_context, *, model_id=None, agent_factory=No
         if not model_id:
             raise RuntimeError("BOROUGH_BUDDY_BEDROCK_MODEL is required")
         safe_profile = HarnessProfile(
-            excluded_tools=frozenset({"execute", "write_file", "read_file", "edit_file", "ls",
-                                      "glob", "grep", "task", "write_todos"}),
+            excluded_tools=frozenset({"execute", "write_file", "read_file", "edit_file", "delete",
+                                      "ls", "glob", "grep", "task", "write_todos"}),
             general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False))
-        register_harness_profile("bedrock_converse", safe_profile)
-        model = ChatBedrockConverse(model=model_id, temperature=0)
-        # ChatBedrockConverse reports the underlying model provider (for example,
-        # amazon or anthropic) to LangChain. Register an exact profile too, so
-        # the safety exclusions apply regardless of that provider naming.
-        reported_provider = getattr(model, "provider", None)
-        if reported_provider:
-            register_harness_profile(f"{reported_provider}:{model_id}", safe_profile)
+        # Deep Agents resolves pre-built ChatBedrockConverse models from their
+        # LangChain provider identifier, which is distinct from the model vendor.
+        register_harness_profile(f"amazon_bedrock:{model_id}", safe_profile)
+        model = ChatBedrockConverse(model=model_id, temperature=0, max_tokens=160,
+                                   config=Config(connect_timeout=2, read_timeout=6,
+                                                 retries={"total_max_attempts": 1}))
         # Bedrock Converse requestMetadata is written to invocation logs for cost
         # attribution. Add it at the botocore request boundary so every model call
         # through this chat model carries the same module tag.
@@ -98,7 +100,12 @@ def draft_friendly_message(aggregate_context, *, model_id=None, agent_factory=No
     result = agent.invoke({"messages": [{"role": "user", "content": json.dumps(aggregate_context)}]},
                           config={"metadata": {"module": "borough-buddy"}})
     messages = result.get("messages", []) if isinstance(result, dict) else []
-    return str(getattr(messages[-1], "content", ""))[:1000] if messages else ""
+    content = getattr(messages[-1], "content", "") if messages else ""
+    if isinstance(content, list):
+        content = " ".join(block["text"] for block in content
+                           if isinstance(block, dict) and block.get("type") == "text"
+                           and isinstance(block.get("text"), str))
+    return content.strip()[:1000] if isinstance(content, str) else ""
 
 
 def suggest_activity_bedrock(choices, *, model_id=None, client=None):
