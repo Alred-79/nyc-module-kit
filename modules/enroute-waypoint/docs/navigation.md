@@ -80,6 +80,41 @@ Pass `nav.discovery_candidates` as `find_candidates(categories)`. It:
 | `municipal_source` | Dataset and fetch date, for the card's provenance line |
 | `source` | `nyc-dohmh+google-places`, `nyc-dohmh`, `google-places` or `simulated` |
 
+## Transit routes: `plan_route` (`navigation/transit.py`)
+
+`plan_route(origin, dest, at, *, step_free=False, arrive_by=False, ban=None, profile="standard")`, from
+`plan/SHARED.md` section 7. Open data only: [Transitous](https://transitous.org) (public timetables and
+OpenStreetMap) and the MTA feeds in `backend/`. Never Google.
+
+- **Places:** `{lat, lng}` (or `lon`), a station name (`"Jay St-MetroTech"`, `"Kings Hwy (F)"`) or `{station_id}`.
+  A name that matches several stations raises `BadPlace` with the choices.
+- **Reply:** `{answer, reason, as_of, evidence, status}`. `answer` is `{options, left_out, step_free, profile,
+  attribution}`. Each option has `label`, `depart`, `arrive`, `duration_seconds`, `transfers`, `legs`,
+  `source` (`transitous` or `mta-timetable`) and `freshness` ("Scheduled times from Transitous, fetched 15:13;
+  elevator outages as of 15:13"). At most 3 options: earliest arrival first, or latest departure first with
+  `arrive_by`.
+- **Legs** use `latest_departure`'s shape. Subway legs carry MTA platforms (`from_stop: "R20S"`), so a chosen
+  option goes straight to `route_affected` and `watch_trip`.
+- **Step-free** (`step_free=True`, or `profile` `wheelchair` or `stroller`):
+  - Every subway platform where you board or leave goes through `timetable.StepFree`: listed accessible by
+    the MTA, and no elevator out at that time (MTA feed, verified rider reports, and `ban`).
+  - Buses and rail can't be checked with our data. Transitous marks even NYC buses `NOT_ACCESSIBLE`, so its
+    flag isn't used. Options with them go to `left_out` with the reason.
+  - Walking parts follow Transitous's wheelchair paths and are not checked. The label is always
+    "candidate step-free route", and the reason says to check the signs at each station.
+  - No outage feed means `status: "stale"`. Nothing confirmed means `UNKNOWN`, with every reason listed and
+    "That does not mean there is no way".
+- **Fallback:** if Transitous fails or finds nothing and `arrive_by` is set, the MTA timetable search
+  (`latest_departure`) is tried. It only uses platforms `StepFree` allows. Leaving at a time has no fallback.
+- `profile="ebike"` returns `UNKNOWN`: e-bike routes aren't built.
+- `NAV_MODE=offline` never calls Transitous.
+- **Transitous terms** (read 2026-12-07): a `User-Agent` with app name, version and a contact; a visible
+  link to https://transitous.org/sources/ (the `attribution` field); OpenStreetMap credit; open-source code.
+  Set `TRANSITOUS_CONTACT` to a team website or address before real use. Nothing personal is sent by default.
+- Tested live on 2026-12-07: Union Square → Jay St step-free kept 3 routes and left out 5 (Canal St, City Hall,
+  Prince St not accessible; Fulton St elevators out). Flatiron → Crown Heights step-free is `UNKNOWN`.
+  Transitous returned no trips at all with `transitModes=SUBWAY`, so we don't send it.
+
 ## Environment
 
 ```
@@ -88,6 +123,7 @@ SOCRATA_APP_TOKEN=       # optional; without it NYC Open Data throttles and some
 NAV_MODE=auto            # auto | nyc | local | osm | offline
 OSRM_BASE_URL=           # optional; default https://routing.openstreetmap.de/routed-foot
 KNOWN_CHAINS_FILE=       # optional extra chain names, one per line
+TRANSITOUS_CONTACT=      # website or address for Transitous's User-Agent rule; set before real use
 ```
 
 ## Sources and limits
@@ -99,6 +135,11 @@ KNOWN_CHAINS_FILE=       # optional extra chain names, one per line
     per CAMIS (the restaurant's permit ID).
   - Inspection date `1900-01-01` means the place has not been inspected yet.
   - Name-only lookups match exact names only. Partial-name scans time out on Socrata.
+  - The API often returns 503 or stops mid-reply, even for small queries (3 of 9 timed test queries
+    failed on 2026-12-07). We retry once, keep good answers for 10 minutes, and otherwise show
+    `inspection_status: "unavailable"`. A `SOCRATA_APP_TOKEN` raises the rate limit but does not stop the 503s.
+  - Names are compared without accents ("Devoción" = "DEVOCION"). A shared number alone is never a
+    match (":3 COFFEE" is not "Thai Mis Delicias (truck.3)").
 - **Google Places API (New)** and **Google Routes API**
   - Used inside this module only. Results are displayed live, and nothing is stored except place
     IDs (`plan/SHARED.md`, data rules).
@@ -111,10 +152,22 @@ KNOWN_CHAINS_FILE=       # optional extra chain names, one per line
   - It receives the start, stops and destination. Run your own OSRM and set `OSRM_BASE_URL` before real users.
   - Many NYC sidewalks have no name in OSM. Those parts say "Follow the path on the map", and See can't confirm them.
 - **The chain list** is hand-written (`navigation/chains.py`) and will miss small local chains.
-  Prefix matching can wrongly flag an independent business that starts with a chain's name.
-  A known example is "Subway Inn".
+  - Distinctive names match as a prefix: "Starbucks Reserve Roastery", "Chipotle Mexican Grill".
+  - Chains named with everyday words (Subway, Target, Gap, Dig, Cava, Fresh&Co, Burlington, Zara, H&M) match
+    only on their own or with store words ("Subway Restaurants", "Gap Kids"). So "Subway Inn", "Target
+    Practice Bar" and "Cava Wine Bar" are not flagged.
+  - A franchise with a location after its everyday-word name ("Subway Union Square") is missed. Add such
+    names to `KNOWN_CHAINS_FILE`.
 - **Corridor width** is fixed at 150 m.
 - **The NYC/local switch** uses a bounding box around the five boroughs. Edges in New Jersey and
   Nassau County count as NYC, and DOHMH then simply finds nothing there.
-- **Live Google calls have only been tested against recorded response shapes.** They still need a
-  run with a real key.
+- **Live Google test** (2026-12-07, Routes API + Places API (New), one key restricted to both):
+  - Passed: walking route Flatiron → Union Square (9 min, 657 m), the route through a confirmed stop,
+    the detour matrix, Ask with cuisine and minimum grade, Discover (5 cafés), and local mode in
+    New Brunswick, NJ (`not_applicable` inspections).
+  - Fixed after the run: step text with a line break inside ("Turn right⏎Destination will be on the
+    right"), a timeout mid-reply that crashed Discover instead of marking inspections unavailable, and the
+    two DOHMH matching errors above.
+  - Google's text search is loose: a nonsense query still returns something ("zzqx shop" found a spa).
+    The detour limit and chain filter still apply.
+  - Tests stay on hand-made response shapes, because Google data may not be saved in fixtures.

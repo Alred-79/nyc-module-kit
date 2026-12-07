@@ -45,6 +45,8 @@ class Http:
             raise HttpError(err.code, f"{endpoint}: {summarize_error(body)}") from None
         except urllib.error.URLError as err:
             raise HttpError(0, f"{endpoint}: {err.reason}") from None
+        except (OSError, ValueError) as err:  # timed out mid-reply, connection dropped, or not JSON
+            raise HttpError(0, f"{endpoint}: {type(err).__name__}") from None
 
 
 def summarize_error(body):

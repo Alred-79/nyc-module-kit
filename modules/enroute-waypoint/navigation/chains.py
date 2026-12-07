@@ -7,12 +7,13 @@ name per line.
 """
 import os
 import re
+import unicodedata
 
 DEFAULT_KNOWN_CHAINS = (
     "starbucks", "dunkin", "mcdonalds", "burger king", "wendys", "subway", "chipotle", "dominos",
     "pizza hut", "papa johns", "little caesars", "kfc", "popeyes", "taco bell", "shake shack",
     "sweetgreen", "panera bread", "pret a manger", "chick fil a", "five guys", "dig", "just salad",
-    "cava", "chopt", "fresh co", "le pain quotidien", "joe and the juice", "blue bottle coffee",
+    "cava", "chopt", "fresh co", "dig inn", "le pain quotidien", "joe and the juice", "blue bottle coffee",
     "tim hortons", "white castle", "panda express", "qdoba", "jamba", "smoothie king", "the halal guys",
     "insomnia cookies", "krispy kreme", "baskin robbins", "dairy queen", "carvel", "applebees",
     "olive garden", "red lobster", "ihop", "dennys", "buffalo wild wings", "cheesecake factory",
@@ -23,8 +24,10 @@ DEFAULT_KNOWN_CHAINS = (
 
 
 def normalize_name(name):
-    """Lowercase, drop apostrophes, punctuation, store numbers and filler words."""
-    text = (name or "").casefold().replace("'", "").replace("’", "").replace("&", " ")
+    """Lowercase, drop accents, apostrophes, punctuation, store numbers and filler words."""
+    text = unicodedata.normalize("NFKD", name or "")
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
+    text = text.replace("'", "").replace("’", "").replace("&", " ")
     text = re.sub(r"#\s*\d+|\bno\.?\s*\d+\b|\bstore\s*\d+\b", " ", text)
     text = re.sub(r"[^a-z0-9]+", " ", text)
     words = [w for w in text.split() if w not in ("the", "and", "inc", "llc", "corp", "co")]
@@ -43,11 +46,28 @@ def _load_chains():
 
 KNOWN_CHAINS = _load_chains()
 
+# Chains named with everyday words. These count only on their own or followed by store words, so
+# "Subway Inn", "Target Practice Bar" and "Cava Wine Bar" are not flagged. ("Fresh&Co" normalizes to "fresh".)
+AMBIGUOUS_CHAINS = frozenset({"subway", "target", "gap", "dig", "cava", "fresh", "burlington", "zara", "h m"})
+CHAIN_SUFFIXES = frozenset({"restaurant", "restaurants", "sandwiches", "store", "stores", "express", "outlet",
+                            "factory", "kids", "pharmacy", "grill"})
+
+
+def _matches(norm, chain):
+    if norm == chain:
+        return True
+    if not norm.startswith(chain + " "):
+        return False
+    if chain not in AMBIGUOUS_CHAINS:
+        return True   # "Starbucks Reserve", "Chipotle Mexican Grill", "Shake Shack Madison Square Park"
+    return all(word in CHAIN_SUFFIXES or word.isdigit() for word in norm[len(chain) + 1:].split())
+
 
 def is_known_chain(name, chains=None):
-    """True when the name starts with a known chain's words ("Starbucks Coffee #123" -> starbucks)."""
+    """True when the name starts with a known chain's words ("Starbucks Coffee #123" -> starbucks).
+    Chains named with everyday words need the name alone or with store words (AMBIGUOUS_CHAINS)."""
     chains = KNOWN_CHAINS if chains is None else frozenset(normalize_name(c) for c in chains)
     norm = normalize_name(name)
     if not norm:
         return False
-    return any(norm == c or norm.startswith(c + " ") for c in chains)
+    return any(_matches(norm, c) for c in chains)

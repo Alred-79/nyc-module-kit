@@ -23,7 +23,8 @@ ROUTE_RESPONSE = {"routes": [{
          "startLocation": {"latLng": {"latitude": 40.7411, "longitude": -73.9897}},
          "endLocation": {"latLng": {"latitude": 40.738, "longitude": -73.990}}},
         {"navigationInstruction": {}, "distanceMeters": 5},
-        {"navigationInstruction": {"instructions": "Turn left onto E 14th St"}, "distanceMeters": 240},
+        {"navigationInstruction": {"instructions": "Turn left onto E 14th St\nDestination will be on the right"},
+         "distanceMeters": 240},  # Google puts line breaks inside some instructions
     ]}],
 }]}
 
@@ -44,7 +45,8 @@ class Routes(unittest.TestCase):
         http = FakeHttp(ROUTE_RESPONSE)
         r = routing.compute_route(O, D, [S1], http=http, key="k")
         self.assertEqual((r["duration_seconds"], r["distance_meters"], r["polyline"]), (512, 640, "abc"))
-        self.assertEqual(r["steps"], ["Head south on Broadway", "Turn left onto E 14th St"])
+        self.assertEqual(r["steps"], ["Head south on Broadway",
+                                      "Turn left onto E 14th St Destination will be on the right"])
         self.assertEqual(r["destination"], {"lat": D[0], "lng": D[1]})
         self.assertEqual(r["stops"], [{"lat": S1[0], "lng": S1[1]}])
         url, _, headers = http.calls[0]
@@ -106,6 +108,30 @@ class Errors(unittest.TestCase):
     def test_plain_text_error(self):
         from navigation.http import summarize_error
         self.assertEqual(summarize_error("Service  down\n"), "Service down")
+
+    def test_timeout_mid_reply_becomes_http_error(self):
+        # Seen live: NYC Open Data stopped sending mid-reply, and socket.timeout escaped every handler.
+        import socket
+        from unittest import mock
+        from navigation.http import Http, HttpError
+
+        class Stalls:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                raise socket.timeout("The read operation timed out")
+
+        for failure in (Stalls(), ConnectionResetError(54, "reset")):
+            with self.subTest(failure):
+                opened = mock.Mock(side_effect=failure) if isinstance(failure, Exception) else mock.Mock(return_value=failure)
+                with mock.patch("urllib.request.urlopen", opened), self.assertRaises(HttpError) as caught:
+                    Http(retry=False).get_json("https://example.test/x", {"token": "secret"})
+                self.assertEqual(caught.exception.status, 0)
+                self.assertNotIn("secret", str(caught.exception))
 
 
 class Places(unittest.TestCase):
