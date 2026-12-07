@@ -16,14 +16,27 @@ The API tests verify that invited residents can review the verified venue in a d
 
 ## Hosted venue re-planning check (synthetic fixture)
 
-The forward-only venue-replanning migration was applied to the hosted Supabase project. In an isolated synthetic building, a previously confirmed event's venue was marked unavailable and replaced with a second synthetic verified public venue. The scoped worker function produced a new draft version, reissued invitations to four still-eligible residents, and cleared stale RSVPs. This exercised database policy and state changes only; the coordinator worker and resident UI changes still need deployment before the hosted app automatically performs or displays this flow.
+The forward-only venue-replanning migration was applied to the hosted Supabase project. In an isolated synthetic building, a previously confirmed event's venue was marked unavailable and replaced with a second synthetic verified public venue. The scoped worker function produced a new draft version, reissued invitations to four still-eligible residents, and cleared stale RSVPs. The resident API/UI and venue re-planning code is included in PR #8, which the maintainer merged on 2026-12-07. Render's resident web service reported the corresponding deployment live and `/health` returned `ok`. A recurring hosted worker schedule has not been configured, so automatic venue checks and weekly planning are not yet running in production.
+
+## Agent assistance and sponsor tools
+
+The worker's optional Bedrock activity ranking uses only prevalidated activity choices and falls back to the deterministic planner. The separate Borough Buddy module has a Deep Agents/Bedrock copy writer and a bounded E2B synthetic-neighborhood run; its verified E2B run used 40 generated residents, and its model call used the `borough-buddy` request tag with no tools. The resident counter-preview path now includes an opt-in no-tools Deep Agent for a short explanation of a database-validated later time. It receives only activity tags, the proposed shared time, and public venue name/neighborhood; it cannot submit the counter, and timeouts return fixed text. A local credentialed Bedrock/Deep Agents smoke using fictional facts returned member-facing copy with the Bedrock request tag. The hosted resident UI invocation still needs deployment and smoke verification.
 
 ## Pilot readiness preflight
 
 The `pnpm ops -- pilot:status <building-uuid>` command was smoke-checked against the isolated synthetic acceptance building. It checked pilot records without changing pilot settings, recorded an operator audit entry, and reported the test boundary, cohort, venue, and availability prerequisites as ready while both coordinator switches remained off. This result applies only to synthetic fixtures. The command does not certify source review, building authorization, resident consent, deployment secrets, production email, backups, or physical-device push.
 
+## Open pilot and integration items
+
+- The Supabase project and migrations are present, but the 16 seeded venue candidates remain unverified. A human curator must confirm source, hours, public/free access, rules, location and accessibility before they can be recommended.
+- The real East Village boundary, authorized building/facility records, resident opt-in/invite path, and pilot-owner go/no-go are not loaded or approved. Automated planning must remain disabled.
+- The resident web/API service is hosted on Render, but no hosted pg-boss worker schedule, production backup/restore evidence, or pilot support contact has been recorded.
+- Team-only resident-app testing can use Better Auth password mode with email verification disabled or the local Mailpit OTP flow. Supabase module test accounts can use the default organization sender, subject to its two-message-per-hour limit. Custom SMTP is only required before sending pilot sign-in email to external residents. Physical-device push still needs an EAS project/build configuration and device verification.
+- The current model code has deterministic fallback, but the new Deep Agent UI/API feature must be pushed, deployed, and smoke-checked with the API's Bedrock credential. Model prompt privacy/policy evaluation is still needed before real-pilot enablement.
+- The 50-case replanning CSV is synthetic and has not been completed by human reviewers; do not describe it as a human-rated evaluation.
+
 ## Migration and release notes
 
 Migrations 0011 through 0016 add push skip tracking, serialize RSVP changes, recheck policy at confirmation, revoke the planner's base-table reads, audit skipped plans, and require an accepted invitation for an invite-only RSVP. Existing push timestamps are retained. Any skipped notices recorded as sent by the old implementation age out of the seven-day quota window.
 
-Use PR #1's checks for CI against the current branch head. The passing local database and browser checks use synthetic fixtures. Person 3 owns approved pilot data, production email and deployment credentials, and physical device/EAS verification. Keep live pilot planning disabled until those checks pass.
+On 2026-12-07, `pnpm lint`, `pnpm typecheck`, and `pnpm test` passed after adding the member-facing assistance code. The separate Python module suite passed 73 tests; two PostgreSQL persistence tests were skipped because no disposable database was configured. `scripts/check_modules.py` found zero failing modules; its sponsor-field warning belongs to `agent-starter`, not Borough Buddy. The passing database and browser acceptance evidence above uses synthetic fixtures. PR #8 is merged; the new uncommitted member-assistance changes still need review/push/deployment. Keep live pilot planning disabled until pilot data and the separate operational readiness record are complete.
