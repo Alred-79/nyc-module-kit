@@ -1,40 +1,55 @@
 # Frontend ↔ backend
 
-The frontend runs in two modes, set by `VITE_API_MODE`:
+The app runs in two modes, set by `VITE_API_MODE`:
 
-- **mock** (default): everything is simulated in the browser. Every screen works, which makes it good for demos.
-- **live**: Ask and stop confirmation go to Person 1's FastAPI app (`backend/main.py`). Features the backend doesn't have yet say so on screen; they never show made-up answers.
+- **mock** (default): no backend needed. Walks use made-up places. The Subway tab replays real backend replies recorded on the MTA data saved on 7 December (`src/api/fixtures/subway.json`), with made-up riders. Every screen says it is simulated or replayed.
+- **live**: everything goes to the team's backend (`backend/main.py`, API v0.3 in `../docs/api-contracts.md`).
 
-The adapter is `src/api/live.ts`. Backend shapes are copied from `backend/schemas.py`, so field names match: `place_id`, `{lat, lng}`, `detour_seconds`, `is_known_chain`, `municipal_data_available`.
+`src/api/live.ts` and `src/api/subway.ts` turn backend shapes into the app's; screens never read raw backend JSON except the MTA text, which is shown unaltered.
 
-## What live mode uses today
+## What each screen calls (live mode)
 
-| Frontend action | Backend call | Notes |
+| Screen | Calls | Notes |
 |---|---|---|
-| Ask | `POST /chat` `{message, trip_id, origin, destination, preferences}` | `preferences` maps to the backend's: `max_detour_seconds`, `exclude_chains` (= "Hide known chains"), `min_inspection_grade`, `discover_opt_in`. "Avoid" goes into the message text. `trip_id` is kept from the first reply |
-| "Add stop" on a card | `POST /chat` "Add NAME (place_id ID) to my route as a stop." | Only the agent can propose a stop (`propose_stop`), so the app asks it to. The reply's `pending` opens the "Add to your route?" dialog |
-| "Yes, add stop" | `POST /trips/{trip_id}/confirm` `{proposal_id, accept: true}` | The returned route's `stops` are drawn |
-| "Not now" | `POST /trips/{trip_id}/confirm` `{proposal_id, accept: false}` | |
-| Error messages | 503 → agent not configured (Bedrock), 409 → over the detour limit, 404 → trip lost (server restarted), 422 → bad setting | |
+| Plan a walk | `POST /trips` | Typed places are matched to a few landmarks (`src/lib/places.ts`) until address lookup exists. The route polyline and step positions come from the backend |
+| Ask | `POST /chat` | All preferences are sent every time (the backend replaces them). "Avoid" goes into the message text |
+| "Add stop" on a card | `POST /chat` "Add NAME (place_id ID) to my route as a stop." | Only the agent can propose a stop. Its `pending` opens "Add to your route?" |
+| Yes / Not now | `POST /trips/{id}/confirm` `{proposal_id, accept}` | |
+| ✕ on a stop, Undo | `POST /trips/{id}/remove-stop` `{place_id}` | |
+| See | `POST /see` | The photo is shrunk, face-blurred and EXIF-free before sending. `status: "supported"` shows the match; anything else shows "follow the map". `description` is shown, and never as a confirmation |
+| Discover | `POST /discover`, on every location update (at most one every 3 s) | The backend applies the 200 m and 2-minute rules. Reason codes are shown in plain words |
+| Report elevator | `POST /intake` → person checks it → `POST /reports` → `GET /elevators` | Nothing is reported until "Submit report". Missing fields are filled in by the person |
+| Step-free trip | `POST /transit-trips`, `GET /transit-trips/{id}` every minute, `POST /transit-trips/{id}/confirm` | A `replan` shows old and new leave times. The trip changes only on Accept |
+| Station | `GET /elevators?station=` | The 2D and text station layer |
 
-## Still needed from the backend (for Person 1, 2 and 3)
+## Rules the screens keep
 
-1. **A route.** Polyline and steps from Person 2's navigation. The app draws a straight line with an estimated time until then, and says so under the trip.
-2. **Removing a stop** (and Undo). The ✕ and Undo are hidden in live mode until this exists.
-3. **`POST /see`** around `intelligence/vision.analyze_photo` and `intelligence/safety.validate_vision_result`. The app already sends a JPEG shrunk to 1024 px with EXIF removed, plus GPS and the step index. Face blur on the phone is still to do. Suggested reply: Person 3's `{status, observed, explanation, direction_icon, fallback}`.
-4. **`POST /discover`** (GPS update) around `intelligence/discovery.find_similar_places`. The app already applies the same 200 m and 2-minute rules first, so it calls this rarely.
-5. **Optional `ui` in `/chat` replies,** from a `show_ui` tool. See `GENUI.md`. Until then the app picks the layout itself from the real `candidates`.
-6. **Place lookup** for typed start points and destinations (the owner's address lookup). Until then the app knows a few landmarks (`src/lib/places.ts`).
-7. **Mounting under `/api/enroute-waypoint/`** in the owner's host. Locally, the dev server strips that prefix and forwards to port 8000.
+- The MTA's `mta` line is shown word for word ("no outage listed, as of 14:21"). The app never says "working". The legend has no such status.
+- Missing data says it's missing: "no rating", "No city inspection record found", "not in your report", "Detour time unknown".
+- A route or saved trip changes only after a tap.
+- Step-free trips are "candidate step-free route", never "safe".
+- Photos never leave the phone without the face check. If it can't run, the photo isn't sent.
+
+## For Person 1: station data the station layer needs
+
+The 2D and text layer work today from `/elevators`. To make them exact, and to feed the owner's 3D card shell, we need:
+
+1. **Levels per elevator:** `from_level` and `to_level` (street, mezzanine or platform). Today the app reads them from the MTA's `serving` sentence, which can miss unusual wording.
+2. **Platform direction and lines per end:** for example `{"direction": "Coney Island-bound", "lines": ["F"]}`, instead of reading "-bound" out of text.
+3. **Station position:** the complex id and centre point from MTA stations (`39hk-dx4f`), plus street entrances with a step-free flag from MTA entrances (`i9wp-a4ja`), to place the layer on a map or the 3D card.
+4. **Accessible platforms:** which platforms and directions the MTA lists as accessible (the step-free rule in `docs/elevators.md` already uses this).
+5. **Current and planned outages apart:** today planned outages are only in `evidence` (`isupcomingoutage: "Y"`); a `planned` list per elevator would be clearer.
+6. **One `station_card(station)` function:** returns this model, so the card shell, the app and outside AIs share it (plan/SHARED.md lists `station_card` as the layer source).
+7. **Matching station names:** `/elevators?station=Kings Hwy (F)` answers UNKNOWN, while `/transit-trips` accepts "Kings Hwy (F)". Accepting the line-suffixed names in `/elevators` too would let the trip screen link straight to its stations.
 
 ## Trying live mode without AWS keys
 
-`dev/stand_in_backend.py` runs the team's real `backend/main.py` and replaces only the AI model, with a few keyword rules that call the same tools (`find_places`, `propose_stop`). Trips, preferences, proposals and confirmation are the team's own code.
+`dev/stand_in_backend.py` runs the team's real `backend/main.py` with stand-ins for the two AI calls (chat and photo reading). Everything else is the team's code, on saved data (`NAV_MODE=offline`).
 
 ```bash
-pip install fastapi uvicorn
+pip install fastapi uvicorn pillow
 python3 modules/enroute-waypoint/frontend/dev/stand_in_backend.py          # :8000
 cd modules/enroute-waypoint/frontend && VITE_API_MODE=live npm run dev      # :5173
 ```
 
-Pick "Madison Square Park": the backend's sample places are next to it. With real Bedrock settings, run `uvicorn backend.main:app --port 8000` from `modules/enroute-waypoint` instead.
+Pick "Madison Square Park": the saved sample places are next to it. With real AWS settings, run `uvicorn backend.main:app --port 8000` from `modules/enroute-waypoint` instead.
