@@ -96,6 +96,26 @@ class Service15PersonRule(unittest.TestCase):
         result = s.route_affected({"plan_id": plan["plan_id"], "cause": "report", "severity": "high", "report_id": "r1"})
         self.assertEqual(result["status"], "invalid")
 
+    def test_verified_report_replan_requires_all_members_and_ignores_replay(self):
+        s, _ = setup(18)
+        plan = next(p for p in s.form_groups() if len(p["participants"]) > 4)
+        pid = plan["plan_id"]
+        for member in plan["participants"][:4]:
+            s.respond(pid, member, "accept", 1)
+        self.assertEqual(s.solve_group(pid)["status"], "confirmed")
+
+        event = {"plan_id": pid, "cause": "report", "severity": "high",
+                 "report_id": "report-1", "verification_id": "verification-1"}
+        self.assertEqual(s.route_affected(event)["status"], "changed")
+        for member in plan["participants"][:4]:
+            s.respond(pid, member, "accept", 2)
+        self.assertEqual(s.route_affected(event), {"status": "duplicate", "version": 2})
+        self.assertEqual(s.solve_group(pid)["status"], "waiting")
+        for member in plan["participants"][4:]:
+            s.respond(pid, member, "accept", 2)
+        self.assertEqual(s.solve_group(pid)["status"], "confirmed")
+        self.assertEqual(s.route_affected(event)["status"], "duplicate")
+
     def test_untrusted_route_event_cannot_change_plan(self):
         s, _ = setup(4, circle="builders")
         s.event_validator = None

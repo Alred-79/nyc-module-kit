@@ -14,7 +14,7 @@ Conflict Resolution Log wins).
 Requires Node 22 and pnpm.
 
 ```bash
-cd apps/mobile
+cd modules/borough-buddy/mobile
 pnpm install
 cp .env.example .env.local   # optional; defaults to mock mode
 pnpm start                   # Expo dev server (press w for web, or scan the QR code)

@@ -124,14 +124,14 @@ class Service:
                     "_candidate": group, "_slot": slot,
                     "_need_indoor": any(c.get("indoor") for c in constraints),
                     "_need_step_free": any(c.get("step_free") for c in constraints),
-                    "_countered_by": [], "_counter_rounds": 0}
+                    "_countered_by": [], "_counter_rounds": 0, "_route_changes": set()}
                 self.plans[plan_id] = plan
                 for u in ids:
                     by_user[u]["plan_id"] = plan_id
                 new.append(plan)
                 self._emit("negotiation.step", {"plan_id": plan_id, "version": 1, "round": 0,
-                    "seq": 1, "actor": "solver", "kind": "propose", "text": "A meetup was proposed.",
-                    "reason": "Shared activity, time and public venue.", "ts": common_start.isoformat()})
+                    "seq": len(self.events) + 1, "actor": "solver", "kind": "propose", "text": "A meetup was proposed.",
+                    "reason": "Shared activity, time and public venue.", "ts": self._timestamp()})
         return new
 
     def respond(self, plan_id, user_id, choice, version, counter=None):
@@ -172,7 +172,8 @@ class Service:
             plan["approvals"] = [u for u in plan["approvals"] if u != user_id]
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
             "round": plan["round"], "seq": len(self.events) + 1, "actor": "member",
-            "kind": choice, "text": "Response recorded.", "reason": "", "ts": self._timestamp()})
+            "kind": "approve" if choice == "accept" else "decision",
+            "text": "Response recorded.", "reason": "", "ts": self._timestamp()})
         return {"status": "ok", "version": plan["version"], "choice": choice}
 
     def solve_group(self, plan_id):
@@ -181,6 +182,8 @@ class Service:
             return {"status": "unknown", "reason": "plan unavailable"}
         if plan["status"] == "confirmed":
             return {"status": "confirmed", "version": plan["version"], "approvals": list(plan["approvals"])}
+        if plan["status"] == "cancelled":
+            return {"status": "cancelled", "version": plan["version"]}
         if self._past_cutoff(plan):
             plan["status"] = "cancelled"
             return {"status": "cancelled", "version": plan["version"], "reason": "response deadline passed"}
@@ -245,8 +248,20 @@ class Service:
         cause = payload.get("cause")
         if cause not in ("city_change", "report"):
             return {"status": "invalid", "reason": "unsupported cause"}
-        if cause == "report" and not (payload.get("report_id") and payload.get("verification_id")):
+        change_id = payload.get("change_id")
+        report_id = payload.get("report_id")
+        verification_id = payload.get("verification_id")
+        refs = (change_id, report_id, verification_id)
+        if any(ref is not None and (not isinstance(ref, str) or not ref.strip() or len(ref) > 128)
+               for ref in refs):
+            return {"status": "invalid", "reason": "invalid event reference"}
+        if cause == "report" and not (report_id and verification_id):
             return {"status": "invalid", "reason": "verified report reference required"}
+        change_key = ("change", change_id) if change_id else ("report", report_id, verification_id)
+        identified_change = bool(change_id or (cause == "report" and report_id))
+        seen = plan["_route_changes"]
+        if identified_change and change_key in seen:
+            return {"status": "duplicate", "version": plan["version"]}
         # Re-rank from the existing synthetic/aggregate candidate using the saved slot.
         # Public venue IDs and source fields come from our local catalogue, never event text.
         candidate = plan.get("_candidate")
@@ -262,10 +277,13 @@ class Service:
         plan["status"], plan["stage"] = "changed", "reveal"
         plan["approvals"] = []
         plan["responses"] = {}
+        plan["quorum"] = len(plan["participants"])
+        if identified_change:
+            seen.add(change_key)
         plan["round"] += 1
         plan["checks"] = [{"type": "route_affected", "severity": severity,
-            "change_id": payload.get("change_id"), "report_id": payload.get("report_id"),
-            "verification_id": payload.get("verification_id")}]
+            "change_id": change_id, "report_id": report_id,
+            "verification_id": verification_id}]
         plan["change_summary"] = "A route change requires a new plan review."
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
             "round": plan["round"], "seq": len(self.events) + 1, "actor": "city",
