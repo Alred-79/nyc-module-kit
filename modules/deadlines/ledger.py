@@ -457,6 +457,10 @@ class SQLiteLedger:
                 for r in rows
             ]
 
+    def emit_event(self, topic: str, payload: dict[str, Any], *, now: datetime | None = None) -> dict[str, Any]:
+        """Persist an event to the SQLite outbox and notify registered listeners."""
+        return self._emit(topic, payload, ts=_utc_now(now))
+
     def _emit(self, topic: str, payload: dict[str, Any], *, ts: datetime) -> dict[str, Any]:
         """Write an event to the SQLite outbox first, then notify registered listeners."""
         event_id = f"evt_{uuid.uuid4().hex[:12]}"
