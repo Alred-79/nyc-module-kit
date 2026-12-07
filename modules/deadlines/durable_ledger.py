@@ -10,6 +10,7 @@ from pathlib import Path
 import json
 import os
 import sqlite3
+from uuid import uuid4
 
 _spec = spec_from_file_location('deadlines_base_ledger', Path(__file__).with_name('ledger.py'))
 _base = module_from_spec(_spec)
@@ -65,6 +66,7 @@ class DurableLedger:
         self.clock = clock
         with sqlite3.connect(self.path) as db:
             db.execute('CREATE TABLE IF NOT EXISTS ledger_state (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS ledger_outbox (event_id TEXT PRIMARY KEY, topic TEXT NOT NULL, payload TEXT NOT NULL, delivered INTEGER NOT NULL DEFAULT 0)')
 
     def _call(self, method, *args, **kwargs):
         db = sqlite3.connect(self.path, timeout=30)
@@ -79,6 +81,8 @@ class DurableLedger:
                 ledger._paused_users = set(state['paused_users'])
                 ledger.autonomy_enabled = state['autonomy_enabled']
                 ledger.calendar = state['calendar']
+            old_actions = deepcopy(ledger._actions)
+            old_grants = deepcopy(ledger._grants)
             if method == 'calendar_events':
                 result = deepcopy([event for event in ledger.calendar.values() if event['user_id'] == args[0]])
             elif method == 'set_autonomy_enabled':
@@ -86,11 +90,33 @@ class DurableLedger:
                 result = {'enabled': args[0]}
             else:
                 result = getattr(ledger, method)(*args, **kwargs)
+            events = []
+            for action_id, action in ledger._actions.items():
+                old = old_actions.get(action_id)
+                if old is None or old.get('status') != action.get('status'):
+                    events.append(('action.' + action['status'], action))
+            for grant_id, grant in ledger._grants.items():
+                old = old_grants.get(grant_id)
+                if old is None:
+                    change = 'created'
+                elif old.get('revoked_at') != grant.get('revoked_at'):
+                    change = 'revoked'
+                elif old.get('paused_at') != grant.get('paused_at'):
+                    change = 'paused'
+                elif old.get('uses') != grant.get('uses'):
+                    continue
+                else:
+                    continue
+                events.append(('grant.changed', {'grant_id': grant_id, 'user_id': grant['user_id'],
+                              'action_type': grant['action_type'], 'change': change}))
             state = dict(actions=ledger._actions, grants=ledger._grants,
                          paused_users=sorted(ledger._paused_users),
                          autonomy_enabled=ledger.autonomy_enabled, calendar=ledger.calendar)
             db.execute('INSERT OR REPLACE INTO ledger_state VALUES (1, ?)',
                        (json.dumps(state, allow_nan=False),))
+            for topic, payload in events:
+                db.execute('INSERT INTO ledger_outbox(event_id, topic, payload) VALUES (?, ?, ?)',
+                           (str(uuid4()), topic, json.dumps(payload, allow_nan=False)))
             db.commit()
             return result
         except BaseException:
@@ -145,3 +171,15 @@ class DurableLedger:
 
     def calendar_events(self, user_id):
         return self._call('calendar_events', user_id)
+
+    def pending_events(self, limit=100):
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError('limit must be 1..1000')
+        with sqlite3.connect(self.path) as db:
+            rows = db.execute('SELECT event_id, topic, payload FROM ledger_outbox WHERE delivered=0 ORDER BY rowid LIMIT ?', (limit,)).fetchall()
+        return [{'event_id': eid, 'topic': topic, 'payload': json.loads(payload)} for eid, topic, payload in rows]
+
+    def ack_event(self, event_id):
+        with sqlite3.connect(self.path) as db:
+            result = db.execute('UPDATE ledger_outbox SET delivered=1 WHERE event_id=? AND delivered=0', (event_id,))
+            return result.rowcount == 1

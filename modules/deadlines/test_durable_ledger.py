@@ -48,3 +48,29 @@ class DurableLedgerTests(unittest.TestCase):
             with self.subTest(starts=starts), self.assertRaises(ValueError):
                 ledger.propose_action('u1', type='hearing_reminder', tier='A',
                     payload={'calendar_id': 'default', 'starts_at': starts}, preview='reminder')
+
+    def test_outbox_commits_with_decision_and_replays_until_ack(self):
+        ledger = DurableLedger(self.path, self.clock)
+        action = self.proposal(ledger)
+        ledger.decide(action['action_id'], 'approve', plan_hash=action['plan_hash'], user_id='u1')
+        events = DurableLedger(self.path, self.clock).pending_events()
+        self.assertEqual([e['topic'] for e in events], ['action.proposed', 'action.executed'])
+        self.assertFalse(ledger.ack_event('missing'))
+        self.assertTrue(ledger.ack_event(events[0]['event_id']))
+        self.assertEqual([e['topic'] for e in ledger.pending_events()], ['action.executed'])
+        self.assertTrue(ledger.ack_event(events[1]['event_id']))
+        self.assertEqual(ledger.pending_events(), [])
+
+    def test_grant_events_and_changes_are_durable(self):
+        ledger = DurableLedger(self.path, self.clock)
+        grant = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'calendar', 'id': 'default'},
+                                    {'max_per_day': 3}, (self.now + timedelta(days=5)).isoformat())
+        self.assertEqual(ledger.pending_events()[0]['payload']['change'], 'created')
+        ledger.revoke_grant(grant['grant_id'], user_id='u1')
+        self.assertEqual([e['payload']['change'] for e in ledger.pending_events()], ['created', 'revoked'])
+
+    def test_unsupported_grant_limits_fail_closed(self):
+        with self.assertRaises(ValueError):
+            DurableLedger(self.path, self.clock).create_grant('u1', 'hearing_reminder',
+                {'kind': 'calendar', 'id': 'default'}, {'max_per_day': 3, 'max_distance_km': 0},
+                (self.now + timedelta(days=5)).isoformat())
