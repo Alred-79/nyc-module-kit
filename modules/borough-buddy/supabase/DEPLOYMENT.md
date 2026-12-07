@@ -64,6 +64,16 @@ coordinator persistence smoke test. Adapter tests cover magic-link callback
 validation. Neither check verifies delivery to a real inbox or the missing HTTP
 host.
 
+The full PostgreSQL integration suite has also run against a fresh local
+database with all three migrations and the venue seed. It confirmed that the
+host bus delivers confirmed cards through the restricted runtime procedure
+and that only each intended recipient can read their card. For this check,
+provide `BOROUGH_BUDDY_TEST_DATABASE_URL` as a restricted runtime login and
+`BOROUGH_BUDDY_TEST_ADMIN_DATABASE_URL` as the owner of the same disposable
+`bb_disposable_*` database. The test inserts synthetic Auth users and uses
+`request.jwt.claim.sub` to select the test recipient. Keep both test
+connections pointed at the disposable database.
+
 ## Apply to another project
 
 Apply the three numbered migrations in order, followed by `seed.sql`. Use a
