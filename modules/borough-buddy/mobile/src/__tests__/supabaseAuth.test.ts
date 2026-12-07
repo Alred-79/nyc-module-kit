@@ -92,6 +92,18 @@ test('refreshes an expired access token using the secure refresh token', async (
   );
 });
 
+test('explains the Supabase default email delivery restrictions', async () => {
+  jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(response(400, { code: 'email_address_not_authorized' }));
+  const adapter = createSupabaseAuthAdapter(url, key, redirectUrl, 'link');
+
+  await expect(adapter.startEmailSignIn(user.email)).rejects.toMatchObject({
+    message:
+      'This demo can email only project-team addresses. Configure SMTP to invite other residents.',
+  });
+});
+
 test('sends default magic links to the app callback and validates the returned session', async () => {
   const fetch = jest
     .spyOn(globalThis, 'fetch')

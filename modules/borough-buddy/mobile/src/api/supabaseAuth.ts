@@ -5,6 +5,10 @@ import { AuthSessionSchema } from '@/api/contracts';
 import { ApiError } from '@/api/errors';
 
 const userSchema = z.object({ id: z.uuid(), email: z.email() });
+const authErrorSchema = z.object({
+  code: z.string().optional(),
+  error_code: z.string().optional(),
+});
 const verificationSchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().min(1).optional(),
@@ -48,8 +52,28 @@ export function createSupabaseAuthAdapter(
       throw new ApiError('network');
     }
     if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      const providerError = authErrorSchema.safeParse(body);
+      const code = providerError.success
+        ? (providerError.data.code ?? providerError.data.error_code)
+        : undefined;
+      if (code === 'email_address_not_authorized') {
+        throw new ApiError(
+          'validation',
+          'This demo can email only project-team addresses. Configure SMTP to invite other residents.',
+          response.status,
+        );
+      }
+      if (code === 'over_email_send_rate_limit') {
+        throw new ApiError(
+          'server',
+          'The demo email limit was reached. Wait before requesting another sign-in link.',
+          response.status,
+        );
+      }
       if (response.status === 401 || response.status === 403) throw new ApiError('unauthorized');
       if (response.status === 400 || response.status === 422) throw new ApiError('validation');
+      if (response.status === 429) throw new ApiError('server', undefined, response.status);
       throw new ApiError('server');
     }
     return response.status === 204 ? null : response.json().catch(() => null);
