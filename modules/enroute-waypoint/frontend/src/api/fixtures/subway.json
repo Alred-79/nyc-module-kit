@@ -1,0 +1,867 @@
+{
+ "elevators_kings_hwy": {
+  "answer": [
+   {
+    "equipment_id": "EL797",
+    "station": "Kings Hwy",
+    "serving": "Mezzanine to Coney Island-bound platform.",
+    "lines": "F",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL796",
+    "station": "Kings Hwy",
+    "serving": "Mezzanine to Manhattan-bound platform.",
+    "lines": "F",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL795",
+    "station": "Kings Hwy",
+    "serving": "Street (SE corner of Kings Highway and McDonald Av) to mezzanine.",
+    "lines": "F",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL761",
+    "station": "Kings Hwy",
+    "serving": "South side of Kings Hwy (west of 16 St) to Brighton Beach and Coney Island-bound platform.",
+    "lines": "B/Q",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL760",
+    "station": "Kings Hwy",
+    "serving": "South side of Kings Hwy (west of 16 St) to Manhattan-bound platform.",
+    "lines": "B/Q",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   }
+  ],
+  "reason": "The MTA feed lists outages only. No outage listed does not prove an elevator works.",
+  "as_of": "2026-12-07T14:21:09-05:00",
+  "evidence": [
+   {
+    "kind": "elevator_outage",
+    "place": {
+     "elevator": "EL795"
+    },
+    "value": {
+     "station": "Kings Hwy",
+     "borough": "",
+     "trainno": "F",
+     "equipment": "EL795",
+     "equipmenttype": "EL",
+     "serving": "Street (SE corner of Kings Highway and McDonald Av) to mezzanine.",
+     "ADA": "Y",
+     "outagedate": "12/23/2026 10:00:00 PM",
+     "estimatedreturntoservice": "12/24/2026 12:00:00 AM",
+     "reason": "Maintenance",
+     "isupcomingoutage": "Y",
+     "ismaintenanceoutage": "N"
+    },
+    "source": "nyct_ene",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:21:09-05:00",
+    "fetched_at": "2026-12-07T14:21:09-05:00",
+    "raw_hash": "sha256:3169cd3c0dc9d98e5de98e4a7084ce73d61558f9867fc772fd54e88fe3ba6418"
+   },
+   {
+    "kind": "elevator_outage",
+    "place": {
+     "elevator": "EL797"
+    },
+    "value": {
+     "station": "Kings Hwy",
+     "borough": "",
+     "trainno": "F",
+     "equipment": "EL797",
+     "equipmenttype": "EL",
+     "serving": "Mezzanine to Coney Island-bound platform.",
+     "ADA": "Y",
+     "outagedate": "12/23/2026 02:00:00 AM",
+     "estimatedreturntoservice": "12/23/2026 06:00:00 AM",
+     "reason": "Maintenance",
+     "isupcomingoutage": "Y",
+     "ismaintenanceoutage": "N"
+    },
+    "source": "nyct_ene",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:21:09-05:00",
+    "fetched_at": "2026-12-07T14:21:09-05:00",
+    "raw_hash": "sha256:3169cd3c0dc9d98e5de98e4a7084ce73d61558f9867fc772fd54e88fe3ba6418"
+   },
+   {
+    "kind": "elevator_outage",
+    "place": {
+     "elevator": "EL796"
+    },
+    "value": {
+     "station": "Kings Hwy",
+     "borough": "",
+     "trainno": "F",
+     "equipment": "EL796",
+     "equipmenttype": "EL",
+     "serving": "Mezzanine to Manhattan-bound platform.",
+     "ADA": "Y",
+     "outagedate": "12/23/2026 12:00:00 AM",
+     "estimatedreturntoservice": "12/23/2026 02:00:00 AM",
+     "reason": "Maintenance",
+     "isupcomingoutage": "Y",
+     "ismaintenanceoutage": "N"
+    },
+    "source": "nyct_ene",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:21:09-05:00",
+    "fetched_at": "2026-12-07T14:21:09-05:00",
+    "raw_hash": "sha256:3169cd3c0dc9d98e5de98e4a7084ce73d61558f9867fc772fd54e88fe3ba6418"
+   }
+  ],
+  "status": "ok"
+ },
+ "elevators_unknown": {
+  "answer": "UNKNOWN",
+  "reason": "No elevator in the MTA list matches that station name. That does not mean the station is accessible or not.",
+  "as_of": "2026-12-07T14:23:09-05:00",
+  "evidence": [],
+  "status": "unknown"
+ },
+ "intake_kings_hwy": {
+  "answer": {
+   "draft": {
+    "kind": "elevator_out",
+    "subject_key": {
+     "type": "station_equipment_id",
+     "value": "UNKNOWN"
+    },
+    "claim": {
+     "field": "status",
+     "value": "out"
+    },
+    "observed_at": "2026-12-07T14:23:09-05:00",
+    "channel": "text",
+    "media_hash": null,
+    "parse_confidence": 1.0,
+    "region": "nyc",
+    "state": "draft"
+   },
+   "fields": {
+    "equipment_id": {
+     "value": "UNKNOWN",
+     "quote": null
+    },
+    "station": {
+     "value": "Kings Hwy",
+     "quote": "Kings Hwy"
+    },
+    "status": {
+     "value": "out",
+     "quote": "is out"
+    },
+    "observed_at": {
+     "value": "2026-12-07T14:23:09-05:00",
+     "quote": "right now"
+    }
+   },
+   "missing": [
+    "equipment_id"
+   ],
+   "choices": [
+    {
+     "equipment_id": "EL797",
+     "station": "Kings Hwy",
+     "serving": "Mezzanine to Coney Island-bound platform."
+    },
+    {
+     "equipment_id": "EL796",
+     "station": "Kings Hwy",
+     "serving": "Mezzanine to Manhattan-bound platform."
+    },
+    {
+     "equipment_id": "EL795",
+     "station": "Kings Hwy",
+     "serving": "Street (SE corner of Kings Highway and McDonald Av) to mezzanine."
+    },
+    {
+     "equipment_id": "EL761",
+     "station": "Kings Hwy",
+     "serving": "South side of Kings Hwy (west of 16 St) to Brighton Beach and Coney Island-bound platform."
+    },
+    {
+     "equipment_id": "EL760",
+     "station": "Kings Hwy",
+     "serving": "South side of Kings Hwy (west of 16 St) to Manhattan-bound platform."
+    }
+   ]
+  },
+  "reason": "Draft only; nothing was submitted. Still needed: equipment_id.",
+  "as_of": "2026-12-07T14:23:09-05:00",
+  "evidence": [
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "station",
+     "quote": "Kings Hwy"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:555b746257b66ac2f1d0cd0e9f5a50cf9723a3cb6f3997907cda3ae6bf655c62"
+   },
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "status",
+     "quote": "is out"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:555b746257b66ac2f1d0cd0e9f5a50cf9723a3cb6f3997907cda3ae6bf655c62"
+   },
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "observed_at",
+     "quote": "right now"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:555b746257b66ac2f1d0cd0e9f5a50cf9723a3cb6f3997907cda3ae6bf655c62"
+   }
+  ],
+  "status": "ok"
+ },
+ "intake_jay_el708": {
+  "answer": {
+   "draft": {
+    "kind": "elevator_out",
+    "subject_key": {
+     "type": "station_equipment_id",
+     "value": "EL708"
+    },
+    "claim": {
+     "field": "status",
+     "value": "out"
+    },
+    "observed_at": "2026-12-06T23:05:00-05:00",
+    "channel": "text",
+    "media_hash": null,
+    "parse_confidence": 1.0,
+    "region": "nyc",
+    "state": "draft"
+   },
+   "fields": {
+    "equipment_id": {
+     "value": "EL708",
+     "quote": "EL708"
+    },
+    "station": {
+     "value": "Jay St-MetroTech",
+     "quote": "Jay St-MetroTech"
+    },
+    "status": {
+     "value": "out",
+     "quote": "broken"
+    },
+    "observed_at": {
+     "value": "2026-12-06T23:05:00-05:00",
+     "quote": "11:05 pm"
+    }
+   },
+   "missing": [],
+   "choices": []
+  },
+  "reason": "Draft only; nothing was submitted.",
+  "as_of": "2026-12-07T14:23:09-05:00",
+  "evidence": [
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "equipment_id",
+     "quote": "EL708"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:4e19a7b3f5b63d69c4701e655694d512482874aa6223809ff060d01196322c09"
+   },
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "station",
+     "quote": "Jay St-MetroTech"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:4e19a7b3f5b63d69c4701e655694d512482874aa6223809ff060d01196322c09"
+   },
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "status",
+     "quote": "broken"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:4e19a7b3f5b63d69c4701e655694d512482874aa6223809ff060d01196322c09"
+   },
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "observed_at",
+     "quote": "11:05 pm"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:4e19a7b3f5b63d69c4701e655694d512482874aa6223809ff060d01196322c09"
+   }
+  ],
+  "status": "ok"
+ },
+ "intake_vague": {
+  "answer": {
+   "draft": {
+    "kind": "elevator_out",
+    "subject_key": {
+     "type": "station_equipment_id",
+     "value": "UNKNOWN"
+    },
+    "claim": {
+     "field": "status",
+     "value": "out"
+    },
+    "observed_at": "UNKNOWN",
+    "channel": "text",
+    "media_hash": null,
+    "parse_confidence": 1.0,
+    "region": "nyc",
+    "state": "draft"
+   },
+   "fields": {
+    "equipment_id": {
+     "value": "UNKNOWN",
+     "quote": null
+    },
+    "station": {
+     "value": "UNKNOWN",
+     "quote": null
+    },
+    "status": {
+     "value": "out",
+     "quote": "broken"
+    },
+    "observed_at": {
+     "value": "UNKNOWN",
+     "quote": null
+    }
+   },
+   "missing": [
+    "equipment_id",
+    "station",
+    "observed_at"
+   ],
+   "choices": []
+  },
+  "reason": "Draft only; nothing was submitted. Still needed: equipment_id, station, observed_at.",
+  "as_of": "2026-12-07T14:23:09-05:00",
+  "evidence": [
+   {
+    "kind": "intake_quote",
+    "place": {},
+    "value": {
+     "field": "status",
+     "quote": "broken"
+    },
+    "source": "user:intake",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": "sha256:da45000d00fc665758bd1a863228c37df539593aecc993d64f6ed949b918c0bb"
+   }
+  ],
+  "status": "ok"
+ },
+ "transit_saved": {
+  "answer": {
+   "plan_id": "trip-e0b8b32c5714",
+   "trip_id": "trip-e0b8b32c5714",
+   "kind": "trip",
+   "version": 1,
+   "participants": [],
+   "origin": "Jay St-MetroTech",
+   "destination": "Kings Hwy (F)",
+   "arrive_by": "2026-12-08T00:30:00-05:00",
+   "step_free": true,
+   "profile": "wheelchair",
+   "start": "2026-12-07T23:52:30-05:00",
+   "end": "2026-12-08T00:22:00-05:00",
+   "legs": [
+    {
+     "mode": "subway",
+     "route": "F",
+     "from": "Jay St-MetroTech",
+     "from_stop": "A41S",
+     "to": "Kings Hwy",
+     "to_stop": "F35S",
+     "depart": "2026-12-07T23:52:30-05:00",
+     "arrive": "2026-12-08T00:22:00-05:00"
+    }
+   ],
+   "label": "candidate step-free route",
+   "status": "confirmed",
+   "state": "on_track",
+   "checks": [],
+   "replan": null,
+   "replayed_data": true
+  },
+  "reason": "MTA timetable as of 14:21; elevator outages as of 14:21. Candidate route: check the signs at the station.",
+  "as_of": "2026-12-07T14:21:09-05:00",
+  "evidence": [
+   {
+    "kind": "scheduled_train",
+    "place": {
+     "station": "A41S"
+    },
+    "value": {
+     "mode": "subway",
+     "route": "F",
+     "from": "Jay St-MetroTech",
+     "from_stop": "A41S",
+     "to": "Kings Hwy",
+     "to_stop": "F35S",
+     "depart": "2026-12-07T23:52:30-05:00",
+     "arrive": "2026-12-08T00:22:00-05:00"
+    },
+    "source": "gtfs_supplemented",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:21:17-05:00",
+    "fetched_at": "2026-12-07T14:21:17-05:00",
+    "raw_hash": null
+   }
+  ],
+  "status": "ok"
+ },
+ "report_first": {
+  "report": {
+   "report_id": "rep-a04f29e71cfe",
+   "kind": "elevator_out",
+   "subject_key": {
+    "type": "station_equipment_id",
+    "value": "EL708"
+   },
+   "claim": {
+    "field": "status",
+    "value": "out"
+   },
+   "observed_at": "2026-12-07T14:23:09-05:00",
+   "reported_at": "2026-12-07T14:23:09-05:00",
+   "reporter": "session-2348d5d1a8253a21",
+   "channel": "text",
+   "media_hash": null,
+   "parse_confidence": 1.0,
+   "region": "nyc",
+   "state": "unverifiable",
+   "replayed": false,
+   "origin": "builder",
+   "confirmations": {
+    "agree": 0,
+    "disagree": 0,
+    "unsure": 0
+   },
+   "expires_at": "2026-12-07T18:23:09-05:00",
+   "created_at": "2026-12-07T14:23:09-05:00"
+  },
+  "verification": {
+   "verification_id": "ver-20fd974a955ba773",
+   "report_id": "rep-a04f29e71cfe",
+   "check_id": "enroute-waypoint.elevator_out@1",
+   "sources": [
+    {
+     "name": "MTA elevator and escalator outages",
+     "dataset_id": "nyct_ene",
+     "row_ref": null,
+     "as_of": "2026-12-07T14:21:09-05:00"
+    },
+    {
+     "name": "Rider report",
+     "dataset_id": "reports",
+     "row_ref": "rep-a04f29e71cfe",
+     "as_of": "2026-12-07T14:23:09-05:00"
+    }
+   ],
+   "result": "unverifiable",
+   "official_status": "disagrees",
+   "score": {
+    "replay_precision": 1.0,
+    "replay_recall": 1.0,
+    "n_cases": 50,
+    "scored_at": "2026-12-07T14:21:09-05:00"
+   },
+   "explanation": "The MTA feed did not list an outage here as of 14:21, and 1 separate rider reported it out. That is not enough to confirm it either way.",
+   "sandbox_run_id": null,
+   "ran_at": "2026-12-07T14:23:09-05:00"
+  },
+  "sandbox": {
+   "used": false,
+   "note": "sandbox unavailable: E2B_API_KEY is not set. Checked on our server instead."
+  }
+ },
+ "report_second": {
+  "report": {
+   "report_id": "rep-ebdaaa2a5879",
+   "kind": "elevator_out",
+   "subject_key": {
+    "type": "station_equipment_id",
+    "value": "EL708"
+   },
+   "claim": {
+    "field": "status",
+    "value": "out"
+   },
+   "observed_at": "2026-12-07T14:23:09-05:00",
+   "reported_at": "2026-12-07T14:23:09-05:00",
+   "reporter": "session-09d0ca625934e40f",
+   "channel": "text",
+   "media_hash": null,
+   "parse_confidence": 1.0,
+   "region": "nyc",
+   "state": "verified",
+   "replayed": false,
+   "origin": "builder",
+   "confirmations": {
+    "agree": 0,
+    "disagree": 0,
+    "unsure": 0
+   },
+   "expires_at": "2026-12-07T18:23:09-05:00",
+   "created_at": "2026-12-07T14:23:09-05:00"
+  },
+  "verification": {
+   "verification_id": "ver-202ccc5c20b8d737",
+   "report_id": "rep-ebdaaa2a5879",
+   "check_id": "enroute-waypoint.elevator_out@1",
+   "sources": [
+    {
+     "name": "MTA elevator and escalator outages",
+     "dataset_id": "nyct_ene",
+     "row_ref": null,
+     "as_of": "2026-12-07T14:21:09-05:00"
+    },
+    {
+     "name": "Rider report",
+     "dataset_id": "reports",
+     "row_ref": "rep-ebdaaa2a5879",
+     "as_of": "2026-12-07T14:23:09-05:00"
+    },
+    {
+     "name": "Rider report",
+     "dataset_id": "reports",
+     "row_ref": "rep-a04f29e71cfe",
+     "as_of": "2026-12-07T14:23:09-05:00"
+    },
+    {
+     "name": "MTA elevator availability by month",
+     "dataset_id": "rc78-7x78",
+     "row_ref": "EL708 2026-05 to 2026-10",
+     "as_of": "2026-12-07T14:21:16-05:00"
+    }
+   ],
+   "result": "verified",
+   "official_status": "disagrees",
+   "score": {
+    "replay_precision": 1.0,
+    "replay_recall": 1.0,
+    "n_cases": 50,
+    "scored_at": "2026-12-07T14:21:09-05:00"
+   },
+   "explanation": "The MTA feed did not list an outage here as of 14:21, but 2 separate riders reported it out within 2 hours, and this elevator broke down unexpectedly in 5 of the last 6 months on record.",
+   "sandbox_run_id": null,
+   "ran_at": "2026-12-07T14:23:09-05:00"
+  },
+  "sandbox": {
+   "used": false,
+   "note": "sandbox unavailable: E2B_API_KEY is not set. Checked on our server instead."
+  }
+ },
+ "elevators_jay": {
+  "answer": [
+   {
+    "equipment_id": "EL708",
+    "station": "Jay St-Metro Tech",
+    "serving": "mezzanine to platform for Coney Island-bound F and Queens-bound A/C service",
+    "lines": "A/C/F",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [
+     {
+      "report_id": "rep-a04f29e71cfe",
+      "state": "unverifiable",
+      "seen": "2026-12-07T14:23:09-05:00",
+      "label": "builder report, 14:23"
+     },
+     {
+      "report_id": "rep-ebdaaa2a5879",
+      "state": "verified",
+      "seen": "2026-12-07T14:23:09-05:00",
+      "label": "builder report, 14:23"
+     }
+    ],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL707",
+    "station": "Jay St-Metro Tech",
+    "serving": "mezzanine to Manhattan-bound A/C/F platform",
+    "lines": "A/C/F",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL706",
+    "station": "Jay St-Metro Tech",
+    "serving": "Jay St & Willoughby St (NW corner) to mezzanine for A/C/F/R service in both directions",
+    "lines": "A/C/F/R",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL327X",
+    "station": "Jay St-MetroTech",
+    "serving": "Bridge St & Willoughby St (SE corner) to mezzanine for R service in both directions",
+    "lines": "R",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   },
+   {
+    "equipment_id": "EL709",
+    "station": "Jay St-MetroTech",
+    "serving": "mezzanine to R platform for service in both directions",
+    "lines": "R",
+    "mta": "no outage listed, as of 14:21",
+    "mta_rows": [],
+    "reports": [],
+    "alternative_from_mta": null
+   }
+  ],
+  "reason": "The MTA feed lists outages only. No outage listed does not prove an elevator works.",
+  "as_of": "2026-12-07T14:21:09-05:00",
+  "evidence": [
+   {
+    "kind": "elevator_report",
+    "place": {
+     "elevator": "EL708"
+    },
+    "value": {
+     "report_id": "rep-ebdaaa2a5879",
+     "verification_id": "ver-202ccc5c20b8d737",
+     "official_status": "disagrees"
+    },
+    "source": "reports",
+    "valid_from": null,
+    "valid_to": null,
+    "known_at": "2026-12-07T14:23:09-05:00",
+    "fetched_at": "2026-12-07T14:23:09-05:00",
+    "raw_hash": null
+   }
+  ],
+  "status": "ok"
+ },
+ "transit_at_risk": {
+  "plan_id": "trip-e0b8b32c5714",
+  "trip_id": "trip-e0b8b32c5714",
+  "kind": "trip",
+  "version": 1,
+  "participants": [],
+  "origin": "Jay St-MetroTech",
+  "destination": "Kings Hwy (F)",
+  "arrive_by": "2026-12-08T00:30:00-05:00",
+  "step_free": true,
+  "profile": "wheelchair",
+  "start": "2026-12-07T23:52:30-05:00",
+  "end": "2026-12-08T00:22:00-05:00",
+  "legs": [
+   {
+    "mode": "subway",
+    "route": "F",
+    "from": "Jay St-MetroTech",
+    "from_stop": "A41S",
+    "to": "Kings Hwy",
+    "to_stop": "F35S",
+    "depart": "2026-12-07T23:52:30-05:00",
+    "arrive": "2026-12-08T00:22:00-05:00"
+   }
+  ],
+  "label": "candidate step-free route",
+  "status": "confirmed",
+  "state": "at_risk",
+  "checks": [
+   {
+    "source_id": "nyct_ene",
+    "status": "block",
+    "as_of": "2026-12-07T14:23:09-05:00",
+    "note": "Elevator EL708 at Jay St-Metro Tech (mezzanine to platform for Coney Island-bound F and Queens-bound A/C service) is out according to a checked rider report"
+   }
+  ],
+  "replan": {
+   "proposal_id": "plan-feffe292",
+   "why": "Elevator EL708 at Jay St-Metro Tech (mezzanine to platform for Coney Island-bound F and Queens-bound A/C service) is out according to a checked rider report",
+   "found": true,
+   "version": 2,
+   "start": "2026-12-07T23:19:30-05:00",
+   "end": "2026-12-08T00:22:00-05:00",
+   "legs": [
+    {
+     "mode": "subway",
+     "route": "R",
+     "from": "Jay St-MetroTech",
+     "from_stop": "R29S",
+     "to": "DeKalb Av",
+     "to_stop": "R30S",
+     "depart": "2026-12-07T23:19:30-05:00",
+     "arrive": "2026-12-07T23:21:30-05:00"
+    },
+    {
+     "mode": "subway",
+     "route": "D",
+     "from": "DeKalb Av",
+     "from_stop": "R30N",
+     "to": "Broadway-Lafayette St",
+     "to_stop": "D21N",
+     "depart": "2026-12-07T23:26:30-05:00",
+     "arrive": "2026-12-07T23:36:30-05:00"
+    },
+    {
+     "mode": "subway",
+     "route": "F",
+     "from": "Broadway-Lafayette St",
+     "from_stop": "D21S",
+     "to": "Kings Hwy",
+     "to_stop": "F35S",
+     "depart": "2026-12-07T23:40:30-05:00",
+     "arrive": "2026-12-08T00:22:00-05:00"
+    }
+   ],
+   "label": "candidate step-free route",
+   "note": "MTA timetable as of 14:21; elevator outages as of 14:21. Candidate route: check the signs at the station."
+  },
+  "replayed_data": true
+ },
+ "transit_accepted": {
+  "plan_id": "trip-e0b8b32c5714",
+  "trip_id": "trip-e0b8b32c5714",
+  "kind": "trip",
+  "version": 2,
+  "participants": [],
+  "origin": "Jay St-MetroTech",
+  "destination": "Kings Hwy (F)",
+  "arrive_by": "2026-12-08T00:30:00-05:00",
+  "step_free": true,
+  "profile": "wheelchair",
+  "start": "2026-12-07T23:19:30-05:00",
+  "end": "2026-12-08T00:22:00-05:00",
+  "legs": [
+   {
+    "mode": "subway",
+    "route": "R",
+    "from": "Jay St-MetroTech",
+    "from_stop": "R29S",
+    "to": "DeKalb Av",
+    "to_stop": "R30S",
+    "depart": "2026-12-07T23:19:30-05:00",
+    "arrive": "2026-12-07T23:21:30-05:00"
+   },
+   {
+    "mode": "subway",
+    "route": "D",
+    "from": "DeKalb Av",
+    "from_stop": "R30N",
+    "to": "Broadway-Lafayette St",
+    "to_stop": "D21N",
+    "depart": "2026-12-07T23:26:30-05:00",
+    "arrive": "2026-12-07T23:36:30-05:00"
+   },
+   {
+    "mode": "subway",
+    "route": "F",
+    "from": "Broadway-Lafayette St",
+    "from_stop": "D21S",
+    "to": "Kings Hwy",
+    "to_stop": "F35S",
+    "depart": "2026-12-07T23:40:30-05:00",
+    "arrive": "2026-12-08T00:22:00-05:00"
+   }
+  ],
+  "label": "candidate step-free route",
+  "status": "confirmed",
+  "state": "on_track",
+  "checks": [
+   {
+    "source_id": "nyct_ene",
+    "status": "block",
+    "as_of": "2026-12-07T14:23:09-05:00",
+    "note": "Elevator EL708 at Jay St-Metro Tech (mezzanine to platform for Coney Island-bound F and Queens-bound A/C service) is out according to a checked rider report"
+   }
+  ],
+  "replan": null,
+  "replayed_data": true
+ },
+ "transit_unknown": {
+  "answer": "UNKNOWN",
+  "reason": "No candidate step-free route gets there by then in the timetable. That does not mean there is no other way.",
+  "as_of": "2026-12-07T14:23:09-05:00",
+  "evidence": [],
+  "status": "unknown"
+ },
+ "_about": "Recorded from backend/ (NAV_MODE=offline, MTA data saved 2026-12-07 14:21). Riders are made up."
+}
