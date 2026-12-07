@@ -46,29 +46,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const expiring = useRef(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [token, refreshToken] = await Promise.all([readAccessToken(), readRefreshToken()]);
-        const restored = token
-          ? await authAdapter.restoreSession(token, refreshToken ?? undefined)
-          : null;
-        if (token && !restored) await clearAccessToken();
-        if (restored) await saveSessionTokens(restored.accessToken, restored.refreshToken);
-        if (cancelled) return;
-        setSession(restored);
-        setStatus(restored ? 'signedIn' : 'signedOut');
-      } catch {
-        logger.warn('auth.restore_failed');
-        if (!cancelled) setStatus('signedOut');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const establish = useCallback(
     async (next: AuthSession) => {
       await saveSessionTokens(next.accessToken, next.refreshToken);
@@ -82,24 +59,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!authAdapter.acceptEmailLink) return;
     let active = true;
+    const restoration = (async () => {
+      try {
+        const [token, refreshToken] = await Promise.all([readAccessToken(), readRefreshToken()]);
+        const restored = token
+          ? await authAdapter.restoreSession(token, refreshToken ?? undefined)
+          : null;
+        if (!active) return;
+        if (token && !restored) await clearAccessToken();
+        if (restored) await saveSessionTokens(restored.accessToken, restored.refreshToken);
+        if (!active) return;
+        setSession(restored);
+        setStatus(restored ? 'signedIn' : 'signedOut');
+      } catch {
+        logger.warn('auth.restore_failed');
+        if (active) setStatus('signedOut');
+      }
+    })();
     const acceptLink = async (url: string) => {
       try {
+        // Restoring an older session must finish before a new link can replace it.
+        await restoration;
+        if (!active) return;
         const linkedSession = await authAdapter.acceptEmailLink?.(url);
         if (active && linkedSession) await establish(linkedSession);
       } catch {
         logger.warn('auth.email_link_failed');
       }
     };
-    const subscription = Linking.addEventListener('url', ({ url }) => void acceptLink(url));
-    void Linking.getInitialURL().then((url) => {
-      if (url) return acceptLink(url);
-      return undefined;
-    });
+    const subscription = authAdapter.acceptEmailLink
+      ? Linking.addEventListener('url', ({ url }) => void acceptLink(url))
+      : undefined;
+    if (subscription) {
+      void Linking.getInitialURL()
+        .then((url) => (url ? acceptLink(url) : undefined))
+        .catch(() => logger.warn('auth.email_link_failed'));
+    }
     return () => {
       active = false;
-      subscription.remove();
+      subscription?.remove();
     };
   }, [establish]);
 

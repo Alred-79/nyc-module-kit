@@ -116,8 +116,8 @@ time for the pilot. The venue catalog and recipient-scoped card projections are
 the separate Data API surfaces. The hosted Supabase database is provisioned and
 its three migrations plus the candidate seed are applied. All 16 candidate
 venues remain unverified. The mobile app supports the project's default
-magic-link template and validates callback sessions, but the callback URI must
-be allowlisted. Supabase's default mail sender only reaches project-team
+magic-link template and validates callback sessions. The hosted project
+allowlists the standalone callback. Supabase's default mail sender only reaches project-team
 addresses and is limited to two messages per hour, so custom SMTP and the
 Borough Buddy HTTP host are still needed for a resident pilot. Credentialed
 Bedrock and E2B runs and curator venue reviews also remain acceptance gates.
