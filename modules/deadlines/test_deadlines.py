@@ -238,6 +238,7 @@ class OathCollectionTests(unittest.TestCase):
 
         snapshot = collect_oath.collect(fetch)
         self.assertEqual(snapshot["as_of"], "2024-12-01T00:00:00Z")
+        self.assertEqual(snapshot["data_class"], collect_oath.PUBLIC_REPLAY)
         self.assertEqual(len(snapshot["oath_rows"]), 4 * collect_oath.PAGE_SIZE)
         self.assertEqual(snapshot["quality"]["unreviewed_hearing_result_values_omitted"], 340)
         self.assertEqual(snapshot["inventory"]["hearing_status"]["sample_value_counts"], {"DEFAULTED": 340})
@@ -246,6 +247,15 @@ class OathCollectionTests(unittest.TestCase):
         self.assertNotIn("SYNTHETIC_PRIVATE_VALUE", serialized)
         self.assertNotIn('"0000000000"', serialized)
         self.assertEqual(snapshot["oath_rows"][0]["hearing_result"], "UNKNOWN")
+        self.assertFalse(set(snapshot["oath_rows"][0]) & set(collect_oath.LOCATION_FIELDS))
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "public.json"
+            collect_oath._write_fixture(path, snapshot)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), snapshot)
+            raw_row = {**snapshot["oath_rows"][0], "ticket_number": "0000000000"}
+            with self.assertRaisesRegex(ValueError, "public replay"):
+                collect_oath._write_fixture(path, {**snapshot, "oath_rows": [raw_row]})
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), snapshot)
 
     def test_duplicate_conflict_and_invalid_rows(self):
         row = {"ticket_number": "0000000001", "hearing_date": "2027-01-19"}
@@ -283,6 +293,108 @@ class OathCollectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "HTTP 429"):
                 collect_oath._fetch_json(collect_oath.API)
             request.assert_called_once()
+
+
+class OperationalOathCollectionTests(unittest.TestCase):
+    secret = b"synthetic-collector-test-material"
+    runner_secret = b"synthetic-runner-test-material-32"
+    watch = {
+        "owner": "synthetic-user", "key_type": "bbl", "key_value": "3012340001",
+        "consent_at": "2026-12-01T00:00:00Z",
+    }
+    row = {
+        "ticket_number": "000000041B", "hearing_date": "2027-01-09T00:00:00.000",
+        "hearing_status": "NEW ISSUANCE", "violation_location_borough": "BROOKLYN",
+        "violation_location_block_no": "01234", "violation_location_lot_no": "1",
+        "respondent_name": "SYNTHETIC_PRIVATE_NAME", "violation_location_house": "PRIVATE_HOUSE",
+    }
+
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.database = Path(directory) / "deadlines.sqlite3"
+        self.enterContext(patch.dict(os.environ, {"NYC_DEADLINES_DB": str(self.database)}))
+
+    def collect(self, now, *rows):
+        at = datetime.fromisoformat(now)
+        metadata = {"rowsUpdatedAt": int(at.timestamp())}
+
+        def fetch(url):
+            if url == collect_oath.CATALOG:
+                return metadata
+            params = parse_qs(urlsplit(url).query)
+            self.assertEqual(params["$select"], [",".join(collect_oath.OPERATIONAL_FIELDS)])
+            self.assertIn("violation_location_borough = 'BROOKLYN'", params["$where"][0])
+            self.assertIn("violation_location_block_no IN ('1234', '01234')", params["$where"][0])
+            self.assertIn("violation_location_lot_no IN ('1', '01', '001', '0001')", params["$where"][0])
+            offset = int(params["$offset"][0])
+            return list(rows[offset:offset + int(params["$limit"][0])])
+
+        return collect_oath.collect_operational([self.watch], key_secret=self.secret, fetch=fetch, clock=lambda: at)
+
+    def test_operational_output_round_trips_into_verifier_and_overnight_runner(self):
+        first = "2027-01-01T12:00:00Z"
+        second = "2027-01-02T12:00:00Z"
+        outside = {**self.row, "violation_location_lot_no": "02", "ticket_number": "000000042B"}
+        with patch.object(collect_oath, "PAGE_SIZE", 1):
+            original = self.collect(first, outside, self.row)
+        revised = self.collect(second, {**self.row, "hearing_date": "2027-01-10", "hearing_status": "RESCHEDULED"})
+        alias = collect_oath.operational_ticket_alias(self.row["ticket_number"], key_secret=self.secret)
+        self.assertEqual(original["data_class"], collect_oath.PRIVATE_OPERATIONAL)
+        self.assertEqual(original["as_of"], first)
+        self.assertEqual(original["identifier_scheme"], collect_oath.OPERATIONAL_TICKET_SCHEME)
+        self.assertEqual(len(original["oath_rows"]), 1)
+        self.assertEqual(original["oath_rows"][0]["ticket_number"], alias)
+        self.assertEqual(revised["oath_rows"][0]["ticket_number"], alias)
+        self.assertNotEqual(alias, collect_oath.operational_ticket_alias(self.row["ticket_number"], key_secret=self.runner_secret))
+        self.assertEqual(verify_summons.derive_bbl(original["oath_rows"][0]), self.watch["key_value"])
+        serialized = json.dumps(original)
+        for private in (self.row["ticket_number"], outside["ticket_number"], self.secret.decode(),
+                        self.watch["owner"], "SYNTHETIC_PRIVATE_NAME", "PRIVATE_HOUSE"):
+            self.assertNotIn(private, serialized)
+        self.assertEqual(set(original["oath_rows"][0]), set(collect_oath.OPERATIONAL_FIELDS))
+        report = {"subject_key": {"type": "summons_number", "value": alias}, "claim": {"hearing_date": "2027-01-09"}}
+        checked = verify_summons.verify_summons(report, {**original, "now": first})
+        self.assertEqual(checked["result"], "verified")
+        self.assertEqual(checked["sources"][0]["row_ref"], "****")
+        initial, = playbooks.run_overnight_checks(original, [self.watch], now=first, key_secret=self.runner_secret)["changes"]
+        change, = playbooks.run_overnight_checks(revised, [self.watch], now=second, key_secret=self.runner_secret)["changes"]
+        self.assertEqual((initial["change"], change["change"]), ("new", "rescheduled"))
+        self.assertEqual(initial["deadline"]["deadline_id"], change["deadline"]["deadline_id"])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=second)["answer"][0]["due_on"], "2027-01-03")
+        with self.assertRaisesRegex(ValueError, "public replay"):
+            collect_oath._write_fixture(self.database.parent / "private.json", revised)
+        self.assertFalse((self.database.parent / "private.json").exists())
+
+    def test_conflicting_operational_rows_are_available_to_the_runner_for_withholding(self):
+        now = "2027-01-01T12:00:00Z"
+        snapshot = self.collect(now, self.row, {**self.row, "hearing_date": "2027-01-10"})
+        self.assertEqual(snapshot["quality"]["conflicting_tickets_retained"], 1)
+        self.assertEqual(len(snapshot["oath_rows"]), 2)
+        result = playbooks.run_overnight_checks(snapshot, [self.watch], now=now, key_secret=self.runner_secret)
+        self.assertEqual(result["changes"], [])
+
+    def test_collection_requires_consent_and_key_before_fetching(self):
+        at = datetime.fromisoformat("2027-01-01T12:00:00Z")
+        for watch in ({**self.watch, "active": False}, {**self.watch, "expires_at": at.isoformat()},
+                      {**self.watch, "consent_at": None}):
+            with patch.object(collect_oath, "urlopen") as network:
+                with self.assertRaisesRegex(ValueError, "consented"):
+                    collect_oath.collect_operational([watch], key_secret=self.secret, clock=lambda: at)
+                network.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "stable key"):
+            collect_oath.collect_operational([self.watch], key_secret=b"short", clock=lambda: at)
+
+    def test_watch_expiring_during_collection_does_not_release_rows(self):
+        started = datetime.fromisoformat("2027-01-01T12:00:00Z")
+        finished = datetime.fromisoformat("2027-01-01T12:00:03Z")
+        times = iter((started, started, finished, finished))
+        watch = {**self.watch, "expires_at": "2027-01-01T12:00:01Z"}
+
+        def fetch(url):
+            return {"rowsUpdatedAt": int(started.timestamp())} if url == collect_oath.CATALOG else [self.row]
+
+        snapshot = collect_oath.collect_operational([watch], key_secret=self.secret, fetch=fetch, clock=lambda: next(times))
+        self.assertEqual(snapshot["oath_rows"], [])
 
 
 class OfflinePlaybookTests(unittest.TestCase):

@@ -6,6 +6,9 @@ Run from the repository root:
 This is a stratified convenience sample, not a random sample or a labelled
 replay evaluation. No raw response, ticket number, or pseudonymization key is
 written. Ticket aliases are stable only within one collection.
+
+The separate operational API returns private, consent-scoped snapshots to a
+trusted caller. The public fixture writer refuses that format.
 """
 
 from __future__ import annotations
@@ -26,9 +29,11 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 try:
-    from .verify_summons import parse_sane_date
+    from .playbooks import _consented_bbls
+    from .verify_summons import BOROUGH_CODES, derive_bbl, parse_sane_date
 except ImportError:
-    from verify_summons import parse_sane_date
+    from playbooks import _consented_bbls
+    from verify_summons import BOROUGH_CODES, derive_bbl, parse_sane_date
 
 DATASET = "jz4z-kudi"
 HOST = "https://data.cityofnewyork.us"
@@ -36,6 +41,15 @@ API = f"{HOST}/resource/{DATASET}.json"
 CATALOG = f"{HOST}/api/views/{DATASET}.json"
 OUTPUT = Path(__file__).parent / "fixtures" / "oath_official_sample.json"
 FIELDS = ("ticket_number", "hearing_date", "hearing_status", "hearing_result")
+LOCATION_FIELDS = (
+    "violation_location_borough", "violation_location_block_no", "violation_location_lot_no",
+)
+OPERATIONAL_FIELDS = (*FIELDS, *LOCATION_FIELDS)
+PUBLIC_REPLAY = "public_replay"
+PRIVATE_OPERATIONAL = "private_operational"
+PUBLIC_TICKET_SCHEME = "oath-snapshot-alias-v1"
+OPERATIONAL_TICKET_SCHEME = "oath-operational-hmac-sha256-v1"
+MAX_WATCH_ROWS = 10_000
 STRATA = {
     "issued_or_rescheduled": "hearing_status IN ('NEW ISSUANCE', 'RESCHEDULED')",
     "defaulted": "hearing_status = 'DEFAULTED'",
@@ -102,22 +116,49 @@ def _iso(instant):
     return instant.isoformat().replace("+00:00", "Z")
 
 
-def _sanitize(pages, as_of, secret):
+def _validate_key(key_secret):
+    if not isinstance(key_secret, bytes) or len(key_secret) < 32:
+        raise ValueError("Operational OATH collection requires a stable key of at least 32 bytes.")
+
+
+def _valid_ticket(ticket):
+    return isinstance(ticket, str) and re.fullmatch(r"[0-9]{9}[0-9A-Za-z]", ticket.strip()) is not None
+
+
+def operational_ticket_alias(ticket: str, *, key_secret: bytes) -> str:
+    """Convert a consented ticket in memory to the exact key used by the verifier."""
+    _validate_key(key_secret)
+    if not _valid_ticket(ticket):
+        raise ValueError("Unsupported OATH ticket format.")
+    message = OPERATIONAL_TICKET_SCHEME.encode("ascii") + b":" + ticket.strip().encode("ascii")
+    return hmac.new(key_secret, message, hashlib.sha256).hexdigest()
+
+
+def _sanitize(pages, as_of, secret, *, authorized_bbls=None):
     rows = {}
-    conflicts = set()
     quality = Counter()
     for page in pages:
         for raw in page:
             ticket = raw.get("ticket_number") if isinstance(raw, dict) else None
-            if not isinstance(ticket, str) or not re.fullmatch(r"[0-9]{9}[0-9A-Za-z]", ticket.strip()):
+            if not _valid_ticket(ticket):
                 quality["invalid_ticket_rows_skipped"] += 1
                 continue
-            alias = hmac.new(secret, ticket.strip().encode("ascii"), hashlib.sha256).hexdigest()
+            if authorized_bbls is None:
+                alias = hmac.new(secret, ticket.strip().encode("ascii"), hashlib.sha256).hexdigest()
+                location = {}
+            else:
+                bbl = derive_bbl(raw)
+                if bbl not in authorized_bbls:
+                    quality["unmatched_or_invalid_location_rows_skipped"] += 1
+                    continue
+                alias = operational_ticket_alias(ticket, key_secret=secret)
+                # Keep only the canonical tax-lot components the offline verifier and runner already read.
+                location = dict(zip(LOCATION_FIELDS, (raw[LOCATION_FIELDS[0]].strip().upper(), bbl[1:6], bbl[6:])))
             raw_date = raw.get("hearing_date")
             day = parse_sane_date(raw_date, today=as_of.date())
             if day is None:
                 quality["missing_hearing_date" if raw_date in (None, "") else "invalid_hearing_date"] += 1
-            row = {"ticket_number": alias, "hearing_date": day.isoformat() if day is not None else None}
+            row = {"ticket_number": alias, "hearing_date": day.isoformat() if day is not None else None, **location}
             for field, allowed in CODES.items():
                 value = raw.get(field)
                 if value in (None, ""):
@@ -127,15 +168,18 @@ def _sanitize(pages, as_of, secret):
                 else:
                     quality[f"unreviewed_{field}_values_omitted"] += 1
                     row[field] = "UNKNOWN"
-            if alias in rows:
-                if row != rows[alias]:
-                    conflicts.add(alias)
-                else:
-                    quality["equivalent_duplicate_rows"] += 1
+            variants = rows.setdefault(alias, [])
+            if row in variants:
+                quality["equivalent_duplicate_rows"] += 1
             else:
-                rows[alias] = row
-    quality["conflicting_tickets_excluded"] = len(conflicts)
-    return [row for alias, row in sorted(rows.items()) if alias not in conflicts], dict(quality)
+                variants.append(row)
+    conflicting = sum(len(variants) > 1 for variants in rows.values())
+    if authorized_bbls is None:
+        quality["conflicting_tickets_excluded"] = conflicting
+        return [variants[0] for _, variants in sorted(rows.items()) if len(variants) == 1], dict(quality)
+    # Keep distinct sanitized conflicts so the runner can withhold an existing deadline.
+    quality["conflicting_tickets_retained"] = conflicting
+    return [row for _, variants in sorted(rows.items()) for row in variants], dict(quality)
 
 
 def _inventory(metadata, rows):
@@ -179,6 +223,8 @@ def collect(fetch=_fetch_json):
         raise ValueError(f"Collected only {len(rows)} usable rows; at least {MIN_ROWS} are required.")
     return {
         "origin": "official_nyc_open_data",
+        "data_class": PUBLIC_REPLAY,
+        "identifier_scheme": PUBLIC_TICKET_SCHEME,
         "note": "Sanitized real observations. Ticket values are per-snapshot aliases. This sample has no evaluation labels.",
         "dataset_id": DATASET,
         "api_url": API,
@@ -194,7 +240,87 @@ def collect(fetch=_fetch_json):
     }
 
 
+def _lot_query(bbl):
+    borough = next(name for name, code in BOROUGH_CODES.items() if code == bbl[0])
+    borough_field, block_field, lot_field = LOCATION_FIELDS
+
+    def variants(component):
+        # SoQL text comparison needs both padded and unpadded source values.
+        plain = str(int(component))
+        return ", ".join(f"'{plain.zfill(width)}'" for width in range(len(plain), len(component) + 1))
+
+    return (
+        f"{borough_field} = '{borough}' AND {block_field} IN ({variants(bbl[1:6])}) "
+        f"AND {lot_field} IN ({variants(bbl[6:])})"
+    )
+
+
+def _utc_now():
+    return datetime.now(timezone.utc)
+
+
+def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=_utc_now):
+    """Return an in-memory snapshot for currently consented building watches.
+
+    Supply trusted, individually resolved subscriptions and a secret held
+    outside the repository. Use the same secret across snapshots and convert
+    consented report tickets using operational_ticket_alias before verification.
+    The returned snapshot is private even though the source dataset is public.
+    """
+    _validate_key(key_secret)
+    watches = tuple(watches)
+    started_at = clock()
+    authorized = set(_consented_bbls(watches, started_at))
+    if not authorized:
+        raise ValueError("Operational OATH collection requires an active consented building watch.")
+    metadata = fetch(CATALOG)
+    as_of = _source_time(metadata, clock())
+    pages = []
+    for bbl in sorted(authorized):
+        for offset in range(0, MAX_WATCH_ROWS, PAGE_SIZE):
+            limit = min(PAGE_SIZE, MAX_WATCH_ROWS - offset)
+            params = {
+                "$select": ",".join(OPERATIONAL_FIELDS), "$where": _lot_query(bbl),
+                "$order": "ticket_number, :id", "$limit": limit, "$offset": offset,
+            }
+            page = fetch(f"{API}?{urlencode(params)}")
+            if not isinstance(page, list) or len(page) > limit:
+                raise ValueError("NYC Open Data returned an unexpected row response.")
+            # Check each page against the specific building requested, even if another watch is active.
+            pages.append([row for row in page if not isinstance(row, dict) or derive_bbl(row) == bbl])
+            if len(page) < limit:
+                break
+        else:
+            raise ValueError("OATH building selection reached the row limit; no partial snapshot returned.")
+    retrieved_at = clock()
+    confirmed_metadata = fetch(CATALOG)
+    finished_at = clock()
+    if _source_time(confirmed_metadata, finished_at) != as_of:
+        raise ValueError("The publisher updated OATH during collection; no partial snapshot returned.")
+    authorized &= _consented_bbls(watches, finished_at).keys()
+    rows, quality = _sanitize(pages, as_of, key_secret, authorized_bbls=authorized)
+    return {
+        "origin": "official_nyc_open_data", "data_class": PRIVATE_OPERATIONAL,
+        "identifier_scheme": OPERATIONAL_TICKET_SCHEME, "dataset_id": DATASET,
+        "api_url": API, "metadata_url": CATALOG,
+        "as_of": _iso(as_of), "fetch_started_at": _iso(started_at), "fetched_at": _iso(retrieved_at),
+        "selected_fields": list(OPERATIONAL_FIELDS), "quality": quality, "oath_rows": rows,
+    }
+
+
 def _write_fixture(path, snapshot):
+    if (
+        snapshot.get("data_class") != PUBLIC_REPLAY
+        or snapshot.get("identifier_scheme") != PUBLIC_TICKET_SCHEME
+        or snapshot.get("selected_fields") != list(FIELDS)
+        or any(
+            not isinstance(row, dict) or set(row) != set(FIELDS)
+            or not isinstance(row["ticket_number"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", row["ticket_number"])
+            for row in snapshot["oath_rows"]
+        )
+    ):
+        raise ValueError("Only the public replay format may be written as a fixture.")
     temporary_path = None
     try:
         with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as writer:
