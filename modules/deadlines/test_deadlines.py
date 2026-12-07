@@ -3,6 +3,7 @@ from datetime import date
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import ledger
 import packets
@@ -203,6 +204,97 @@ class VerifySummonsTests(unittest.TestCase):
                         verify_summons.verify_summons(hostile, self.inputs),
                         verify_summons.verify_summons(clean, self.inputs),
                     )
+
+
+class OfflinePlaybookTests(unittest.TestCase):
+    now = "2027-04-06T12:00:00-04:00"
+
+    def setUp(self):
+        self.trigger = {
+            "source": "jz4z-kudi",
+            "as_of": "2027-04-06T12:00:00Z",
+            "key_hash": "a" * 64,
+            "hearing_date": "2027-01-19T00:00:00.000",
+            "hearing_status": "DEFAULTED",
+            "hearing_result": "Default/ No Appearance",
+            "default_notice_delivered_on": "2027-01-21",
+        }
+
+    def run_plan(self, playbook_id, *, user_id="test-user", dry_run=False, **changes):
+        return playbooks.run_playbook(
+            playbook_id, {**self.trigger, **changes}, user_id=user_id, now=self.now, dry_run=dry_run
+        )
+
+    def test_calendar_day_arithmetic(self):
+        for hearing, prep, estimate in (
+            ("2024-02-29", "2024-02-22", "2024-05-14"),
+            ("2024-03-01", "2024-02-23", "2024-05-15"),
+            ("2025-03-01", "2025-02-22", "2025-05-15"),
+            ("2026-12-31", "2026-12-24", "2027-03-16"),
+        ):
+            with self.subTest(hearing=hearing):
+                plan = playbooks.hearing_plan(hearing, today=date(2024, 1, 1))
+                self.assertEqual((plan["prep_by"], plan["missed_window_ends"]), (prep, estimate))
+
+    def test_upcoming_requires_supported_status_and_has_preparation_deadline(self):
+        for code in ("NEW ISSUANCE", "RESCHEDULED"):
+            reply = self.run_plan(
+                playbooks.NEVER_DEFAULT, hearing_status=code, hearing_result=None, hearing_date="2027-04-13"
+            )
+            answer = reply["answer"]
+            self.assertEqual(answer["dates"]["prepare_by"], "2027-04-06")
+            self.assertEqual(answer["deadlines"][0]["status"], "due")
+            self.assertEqual(answer["deadlines"][0]["cite"], playbooks.PREP_CITE)
+            self.assertIn(playbooks.OATH_RESCHEDULE, answer["handoff_urls"])
+            self.assertEqual(answer["action_ids"], [])
+            self.assertEqual(reply["evidence"][0]["fetched_at"], self.trigger["as_of"])
+
+    def test_missing_conflicting_and_stale_evidence_is_unknown(self):
+        for changes in (
+            {"source": None}, {"ambiguous": True}, {"as_of": None},
+            {"as_of": "2027-04-04T15:59:59Z"}, {"as_of": "2027-04-06T16:00:01Z"},
+            {"hearing_status": None}, {"hearing_status": "HEARING COMPLETED"},
+            {"hearing_result": "DISMISSED"}, {"hearing_date": "2027-02-29"},
+            {"hearing_date": "2027-04-06"}, {"default_notice_delivered_on": None},
+            {"default_notice_delivered_on": "2027-01-18"}, {"key_hash": "012345678X"},
+        ):
+            with self.subTest(changes=changes):
+                reply = self.run_plan(playbooks.MISSED_HEARING, **changes)
+                self.assertEqual(reply["answer"], "UNKNOWN")
+        for result in (None, "DEFAULTED"):
+            reply = self.run_plan(
+                playbooks.NEVER_DEFAULT, hearing_status=None, hearing_result=result, hearing_date="2027-04-13"
+            )
+            self.assertEqual(reply["answer"], "UNKNOWN")
+
+    def test_missed_hearing_uses_notice_and_inclusive_window(self):
+        for notice, due_on, status, days in (
+            ("2027-01-20", "2027-04-05", "passed", 0),
+            ("2027-01-21", "2027-04-06", "due", 0),
+            ("2027-01-22", "2027-04-07", "upcoming", 1),
+        ):
+            with self.subTest(notice=notice):
+                answer = self.run_plan(
+                    playbooks.MISSED_HEARING, dry_run=True, default_notice_delivered_on=notice
+                )["answer"]
+                deadline = answer["deadlines"][0]
+                self.assertEqual((deadline["due_on"], deadline["status"]), (due_on, status))
+                self.assertEqual(deadline["cite"], playbooks.FIRST_REQUEST_CITE)
+                self.assertEqual(answer["dates"]["days_remaining"], days)
+                self.assertEqual(answer["dates"]["planning_estimate"]["due_on"], "2027-04-04")
+                self.assertEqual(answer["handoff_urls"], [playbooks.OATH_REOPEN])
+
+    def test_missed_notification_is_once_per_user_and_summons(self):
+        with patch.object(playbooks, "_notified", set()):
+            def notify(**kwargs):
+                return self.run_plan(playbooks.MISSED_HEARING, **kwargs)["answer"]["notification_due"]
+
+            self.assertFalse(notify(default_notice_delivered_on="2027-01-20"))
+            self.assertFalse(notify(dry_run=True))
+            self.assertTrue(notify())
+            self.assertFalse(notify(hearing_date="2027-01-20"))
+            self.assertTrue(notify(user_id="other-user"))
+            self.assertTrue(notify(key_hash="b" * 64))
 
 
 class PlaybookAndPacketTests(unittest.TestCase):

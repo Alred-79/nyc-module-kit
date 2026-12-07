@@ -1,18 +1,12 @@
-"""Plain-code deadline rules and playbook runner (Track B).
+"""Offline Never Default and missed-hearing playbooks."""
 
-Rule: dates and windows NEVER come from an LLM. Every date rule here must be
-plain Python backed by a cited city rule and table tests.
-
-TODO (Track B):
-- Finalize playbook format (YAML + Python or pure Python) and answer design question #2.
-- Implement full oath-never-default and oath-missed-hearing playbooks.
-- Store deadlines in SQLite locally (DynamoDB on AWS) and emit deadline.due events.
-"""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+import re
 import sys
+from threading import Lock
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,20 +16,44 @@ if str(ROOT) not in sys.path:
 from foundation import facts  # noqa: E402
 
 try:
-    from .verify_summons import parse_sane_date
+    from .verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, parse_sane_date
 except ImportError:
-    from verify_summons import parse_sane_date
+    from verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, parse_sane_date
 
+DATASET = "jz4z-kudi"
+NEVER_DEFAULT = "oath-never-default"
+MISSED_HEARING = "oath-missed-hearing"
+UPCOMING_STATUSES = {"NEW ISSUANCE", "RESCHEDULED"}
+DEFAULT_RESULTS = {"DEFAULT", "DEFAULTED", "DEFAULT/NO APPEARNCE", "DEFAULT/ NO APPEARANCE"}
+NO_RESULT = {"", "NONE"}
+OATH_HEARINGS = "https://www.nyc.gov/site/oath/hearings/hearings-frequently-asked-questions.page"
+OATH_RESCHEDULE = "https://www.nyc.gov/site/oath/hearings/reschedule-upcoming-hearing.page"
+OATH_REOPEN = "https://www.nyc.gov/site/oath/hearings/reopen-a-missed-hearing-default-online.page"
 OATH_MISSED_HEARING_CITE = {
-    "rule": "Request a new hearing within 75 days of a missed hearing date, once per summons (48 RCNY 6-21(e))",
+    "rule": "Planning estimate from the missed hearing date described in the OATH FAQ.",
     "url": "https://www.nyc.gov/site/oath/hearings/missed-hearings-default-frequently-asked-questions.page",
-    "checked_on": "2026-12-04",
+    "checked_on": "2026-12-07",
+}
+FIRST_REQUEST_CITE = {
+    "rule": "48 RCNY section 6-21(b) measures the first-request window from mailing or hand delivery of the default decision.",
+    "url": "https://www.nyc.gov/site/oath/hearings/subchapter-e-defaults.page",
+    "checked_on": "2026-12-07",
+}
+PREP_CITE = {
+    "rule": "Never Default recommends preparing seven calendar days before the OATH hearing.",
+    "url": OATH_HEARINGS,
+    "checked_on": "2026-12-07",
 }
 
+_notified: set[tuple[str, str]] = set()
+_notification_lock = Lock()
 
-def hearing_plan(hearing_date_str: str | None, *, prep_days_before: int = 7) -> dict[str, Any]:
-    """Compute prepare-by date and 75-day missed-hearing window in plain code."""
-    hearing_on = parse_sane_date(hearing_date_str)
+
+def hearing_plan(
+    hearing_date_str: str | None, *, prep_days_before: int = 7, today: date | None = None
+) -> dict[str, Any]:
+    """Compute planning dates independently of hearing status or eligibility."""
+    hearing_on = parse_sane_date(hearing_date_str, today=today)
     if hearing_on is None:
         return {
             "hearing_on": facts.UNKNOWN,
@@ -51,6 +69,24 @@ def hearing_plan(hearing_date_str: str | None, *, prep_days_before: int = 7) -> 
     }
 
 
+def _oath_code(value: Any) -> str | None:
+    if value is None:
+        return ""
+    return value.strip().upper() if isinstance(value, str) else None
+
+
+def _should_notify(user_id: str, key_hash: str, dry_run: bool) -> bool:
+    """Reserve a single notification per user and summons in this process."""
+    if dry_run:
+        return False
+    with _notification_lock:
+        key = (user_id, key_hash)
+        if key in _notified:
+            return False
+        _notified.add(key)
+        return True
+
+
 def run_playbook(
     playbook_id: str,
     trigger: dict[str, Any],
@@ -60,33 +96,123 @@ def run_playbook(
     now: str | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Stub playbook runner returning the shared Reply shape."""
-    if playbook_id not in ("oath-never-default", "oath-missed-hearing"):
-        return facts.reply(None, f"Unknown playbook: {playbook_id}", [], as_of=now)
+    """Plan from one confirmed OATH observation in the flat trigger.
 
-    plan = hearing_plan(trigger.get("hearing_date"))
-    if plan["hearing_on"] == facts.UNKNOWN:
-        return facts.reply(None, "Missing or invalid hearing date", [], as_of=now)
+    The caller supplies source, as_of, hearing_date, hearing_status, optional
+    hearing_result, and the consented summons key_hash (a SHA-256 hex digest).
+    It flags conflicting observations with ambiguous=True. For defaults it
+    supplies default_notice_delivered_on from the mailed or hand-delivered notice.
+    The caller owns evidence provenance and durable notification delivery.
+    """
+    clock = _parse_instant(now) if now is not None else datetime.now(timezone.utc)
+    if clock is None:
+        return facts.reply(None, "Invalid playbook clock.", [], as_of=now)
 
-    evidence = [
-        {
-            "kind": "oath_hearing",
-            "place": {"bbl": trigger.get("bbl")},
-            "value": plan,
-            "source": "jz4z-kudi",
-            "fetched_at": now or "",
+    # Preserve the calendar day of an explicitly offset replay clock.
+    today = date.fromisoformat(now[:10]) if now is not None else clock.date()
+    run_at = now or clock.isoformat()
+
+    if playbook_id not in (NEVER_DEFAULT, MISSED_HEARING):
+        return facts.reply(None, "Unknown OATH playbook.", [], as_of=run_at)
+    if trigger.get("source") != DATASET or trigger.get("ambiguous", False) is not False:
+        return facts.reply(None, "Unconfirmed or ambiguous OATH evidence.", [], as_of=run_at)
+    snapshot_at = _parse_instant(trigger.get("as_of"))
+    if snapshot_at is None or snapshot_at > clock:
+        return facts.reply(None, "Missing or invalid OATH snapshot time.", [], as_of=run_at)
+    if clock - snapshot_at > MAX_SNAPSHOT_AGE:
+        return {
+            **facts.reply(None, "OATH snapshot is older than 48 hours.", [], as_of=run_at),
+            "status": "stale",
         }
-    ]
+
+    key_hash = trigger.get("key_hash")
+    if not isinstance(key_hash, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", key_hash):
+        return facts.reply(None, "Missing consented summons key hash.", [], as_of=run_at)
+    key_hash = key_hash.lower()
+    if not isinstance(user_id, str) or not user_id.strip():
+        return facts.reply(None, "Missing user for the summons.", [], as_of=run_at)
+
+    hearing_on = parse_sane_date(trigger.get("hearing_date"), today=today)
+    status = _oath_code(trigger.get("hearing_status"))
+    result = _oath_code(trigger.get("hearing_result"))
+    if hearing_on is None:
+        return facts.reply(None, "Missing or invalid OATH hearing date.", [], as_of=run_at)
+
+    source_fact = {
+        "kind": "oath_hearing",
+        "place": {},
+        "value": {"hearing_on": hearing_on.isoformat(), "hearing_status": status, "hearing_result": result},
+        "source": DATASET,
+        "fetched_at": trigger["as_of"],
+    }
+    evidence = [source_fact]
+    run_id = f"run_{playbook_id}_{key_hash}_{hearing_on.isoformat()}"
+    notification_due = False
+    if playbook_id == NEVER_DEFAULT:
+        if status not in UPCOMING_STATUSES or result not in NO_RESULT or hearing_on <= today:
+            return facts.reply(None, "OATH evidence does not establish an upcoming hearing.", [], as_of=run_at)
+        due_on = hearing_on - timedelta(days=7)
+        cite = PREP_CITE
+        kind = "hearing_preparation"
+        urls = [OATH_HEARINGS, OATH_RESCHEDULE]
+        dates = {"prepare_by": due_on.isoformat(), "hearing_on": hearing_on.isoformat()}
+    else:
+        if status != "DEFAULTED" or result not in (NO_RESULT | DEFAULT_RESULTS) or hearing_on >= today:
+            return facts.reply(None, "OATH evidence does not establish a missed hearing in default.", [], as_of=run_at)
+        delivered_on = parse_sane_date(trigger.get("default_notice_delivered_on"), today=today)
+        if delivered_on is None or not hearing_on <= delivered_on <= today:
+            return facts.reply(None, "The default notice mailing or hand-delivery date is UNKNOWN.", [], as_of=run_at)
+        due_on = delivered_on + timedelta(days=75)
+        cite = FIRST_REQUEST_CITE
+        kind = "missed_hearing_first_request"
+        urls = [OATH_REOPEN]
+        dates = {
+            "missed_hearing_on": hearing_on.isoformat(),
+            "default_notice_delivered_on": delivered_on.isoformat(),
+            "days_remaining": max(0, (due_on - today).days),
+            "planning_estimate": {
+                "due_on": (hearing_on + timedelta(days=75)).isoformat(),
+                "cite": OATH_MISSED_HEARING_CITE,
+            },
+        }
+        source_fact = {
+            "kind": "oath_default_notice",
+            "place": {},
+            "value": {"default_notice_delivered_on": delivered_on.isoformat()},
+            "source": f"user:{user_id}",
+            "fetched_at": run_at,
+        }
+        evidence.append(source_fact)
+        if today <= due_on:
+            notification_due = _should_notify(user_id, key_hash, dry_run)
+
+    deadline = {
+        "deadline_id": f"{run_id}_{kind}",
+        "user_id": user_id,
+        "key_type": "summons_number",
+        "key_hash": key_hash,
+        "kind": kind,
+        "due_on": due_on.isoformat(),
+        "source_fact": source_fact,
+        "cite": cite,
+        "confidence": "possible",
+        "status": "passed" if due_on < today else "due" if due_on == today else "upcoming",
+        "playbook_id": playbook_id,
+        "run_id": run_id,
+    }
     return facts.reply(
         {
-            "run_id": f"run_{playbook_id}",
-            "deadlines": [plan],
+            "run_id": run_id,
+            "deadlines": [deadline],
             "action_ids": [],
             "status": "dry_run" if dry_run else "ok",
+            "dates": dates,
+            "handoff_urls": urls,
+            "notification_due": notification_due,
         },
-        "Unofficial summary of public records; OATH decides.",
+        "Unofficial summary of public records. OATH decides. Use the official links for your options.",
         evidence,
-        as_of=now,
+        as_of=run_at,
     )
 
 
@@ -97,5 +223,5 @@ def deadlines_for(
     horizon_days: int = 90,
     now: str | None = None,
 ) -> dict[str, Any]:
-    """Stub query for a user's upcoming deadlines (returns UNKNOWN until storage is wired)."""
+    """Return UNKNOWN until deadline storage is wired."""
     return facts.reply(None, "No stored deadlines yet (stub)", [], as_of=now)
