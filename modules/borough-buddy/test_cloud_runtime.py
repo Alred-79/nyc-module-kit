@@ -1,13 +1,46 @@
 import io
 import json
 import unittest
+from unittest.mock import Mock, patch
 
-from cloud_runtime import Supabase
+from cloud_runtime import Supabase, install_cloud_service
 from sponsor_tools import suggest_activity_bedrock
 from test_service import setup, TEST_VENUES
 
 
 class CloudRuntimeTests(unittest.TestCase):
+    def test_host_bridge_routes_only_its_cards_and_authenticates_disruptions(self):
+        service, _ = setup(4, circle="builders")
+        service.event_validator = lambda _: False
+        supabase = Mock(spec=Supabase)
+        handlers = {}
+
+        class Bus:
+            def subscribe(self, topic, handler):
+                handlers[topic] = handler
+
+            def publish(self, topic, payload):
+                if topic in handlers:
+                    handlers[topic](payload)
+
+        bus = Bus()
+        with patch("cloud_runtime.build_cloud_service", return_value=(service, supabase)) as build, \
+                patch("cloud_runtime.configure_runtime") as configure:
+            self.assertEqual(install_cloud_service(
+                bus, event_validator=service.event_validator,
+                route_departure_limit=service.route_departure_limit,
+            ), (service, supabase))
+            self.assertEqual(build.call_args.kwargs["publish"], bus.publish)
+            configure.assert_called_once_with(service)
+
+        service.event_sink = bus.publish
+        plan, = service.form_groups()
+        self.assertEqual(supabase.publish_card.call_count, 4)
+        bus.publish("card.ready", {"card_id": "another-module", "facts": []})
+        bus.publish("route.affected", {"plan_id": plan["plan_id"]})
+        self.assertEqual(supabase.publish_card.call_count, 4)
+        self.assertEqual(plan["version"], 1)
+
     def test_supabase_calls_keep_auth_and_service_credentials_separate(self):
         actor = "e1ecde6f-4cc4-419d-9af2-57f8c6278000"
         calls = []

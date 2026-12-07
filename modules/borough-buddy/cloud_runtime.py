@@ -7,7 +7,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 from persistence import PostgresStore
-from service import Service
+from service import Service, configure_runtime
 from sponsor_tools import draft_friendly_message, suggest_activity_bedrock
 
 
@@ -110,4 +110,32 @@ def build_cloud_service(*, publish, **service_options):
     coordinator = Service(venue_loader=supabase.verified_venues, event_sink=publish,
                           activity_planner=planner, store=store,
                           pseudonym_key=key, **service_options)
+    return coordinator, supabase
+
+
+def install_cloud_service(bus, *, event_validator, route_departure_limit, **service_options):
+    """Register Borough Buddy on the shared host bus at startup."""
+    if not callable(event_validator) or not callable(route_departure_limit):
+        raise TypeError("The host must supply route event authentication and route checks")
+    coordinator, supabase = build_cloud_service(
+        publish=bus.publish, event_validator=event_validator,
+        route_departure_limit=route_departure_limit, **service_options,
+    )
+
+    def on_card_ready(card):
+        # This topic is shared by all modules. Only our coordinator's cards
+        # belong in the Borough Buddy recipient projection.
+        if not isinstance(card, dict):
+            return
+        card_id = card.get("card_id")
+        facts = card.get("facts")
+        if (isinstance(card_id, str) and card_id.startswith("borough-buddy-")
+                and isinstance(facts, list) and len(facts) == 1
+                and isinstance(facts[0], dict)
+                and facts[0].get("source") == "borough-buddy-plan"):
+            supabase.publish_card(card)
+
+    bus.subscribe("card.ready", on_card_ready)
+    bus.subscribe("route.affected", coordinator.route_affected)
+    configure_runtime(coordinator)
     return coordinator, supabase

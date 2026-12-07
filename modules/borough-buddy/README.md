@@ -101,16 +101,15 @@ random bytes. All instances must use the same key.
 
 To wire the coordinator into the shared host:
 
-1. Call `build_cloud_service(publish=bus.publish, ...)` in `cloud_runtime.py` and
-   install the returned coordinator through `configure_runtime`. Supply the
-   existing route validation and cutoff callbacks.
+1. Call `install_cloud_service(bus, event_validator=..., route_departure_limit=...)`
+   in `cloud_runtime.py` once during shared host startup. It registers the existing
+   module functions, subscribes authenticated route handling, and saves Borough Buddy
+   card projections through the restricted database procedure. The shared bus must
+   provide `publish(topic, payload)` and `subscribe(topic, handler)`.
 2. Validate each resident session using the returned adapter's `actor_id`. Pass
    the resulting UUID to resident operations and use that UUID when registering
    profiles. Pass the resident's own access token to `list_cards`.
-3. Subscribe the adapter's `publish_card` to `card.ready` using the host's
-   retryable event delivery. Cards are stored by recipient and dedupe key.
-
-4. Schedule `coordinator.store.flush_events(publish)` to retry pending events.
+3. Schedule `coordinator.store.flush_events(bus.publish)` to retry pending events.
    The coordinator also attempts immediate delivery after each committed write.
    A delivery can be repeated if the publisher succeeds and the acknowledgment
    fails. Consumers should dedupe by card ID, plan/version/sequence, or topic

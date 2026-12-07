@@ -51,6 +51,8 @@ Remaining sign-in setup:
    `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the mobile build environment.
 4. Point `EXPO_PUBLIC_API_URL` at the Borough Buddy HTTP host. That host must
    validate Supabase bearer tokens before returning resident data.
+   Register the module with `install_cloud_service` in `cloud_runtime.py`
+   to connect authenticated route events and recipient card delivery.
 5. Complete a sign-up and returning-user sign-in with a real inbox, then verify
    that the API maps the Supabase user ID to the coordinator identity.
 
