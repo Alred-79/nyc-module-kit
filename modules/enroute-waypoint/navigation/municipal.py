@@ -12,6 +12,7 @@ inspection_status says what we actually know:
   not_applicable     outside NYC or not a food business; DOHMH was not consulted
 """
 import os
+import re
 
 from . import chains, geo
 from .http import Http
@@ -41,6 +42,7 @@ CUISINE_ALIASES = {
     "chinese": ["Chinese", "Chinese/Japanese", "Chinese/Cuban"],
     "japanese": ["Japanese", "Chinese/Japanese"], "sushi": ["Japanese", "Chinese/Japanese"],
     "ramen": ["Japanese"], "mexican": ["Mexican", "Tex-Mex"], "tacos": ["Mexican", "Tex-Mex"],
+    "taco": ["Mexican", "Tex-Mex"],
     "burger": ["Hamburgers"], "burgers": ["Hamburgers"], "bagel": ["Bagels/Pretzels"],
     "bagels": ["Bagels/Pretzels"],
     "sandwich": ["Sandwiches", "Sandwiches/Salads/Mixed Buffet", "Soups/Salads/Sandwiches"],
@@ -68,21 +70,53 @@ KNOWN_DOHMH_CUISINES = (
     "Nuts/Confectionary", "Cajun", "Indonesian", "Southwestern", "Basque", "Lebanese", "Creole/Cajun",
     "Iranian", "Czech", "Chilean", "Polynesian",
 )
+# Words that don't name a cuisine: "local coffee shop" -> "coffee", "italian restaurant" -> "italian".
+# "store" is not here, so "american clothing store" never becomes a cuisine search.
+_MEAL_WORDS = {"restaurant", "restaurants", "eatery", "eateries", "food", "lunch", "dinner"}
+_FILLER_WORDS = _MEAL_WORDS | {
+    "a", "an", "the", "some", "any", "local", "independent", "indie", "good", "great", "nice", "best", "cheap",
+    "quick", "nearby", "cuisine", "shop", "shops", "place", "places", "spot", "spots", "joint", "joints",
+    "house", "bar"}
+# A plain "restaurant" means somewhere to have a meal, not a coffee or dessert counter.
+_NOT_MEALS = {"Coffee/Tea", "Bakery Products/Desserts", "Donuts", "Frozen Desserts", "Nuts/Confectionary",
+              "Juice, Smoothies, Fruit Salads"}
+RESTAURANT_CUISINES = tuple(c for c in KNOWN_DOHMH_CUISINES if c not in _NOT_MEALS)
 FOOD_WORDS = ("restaurant", "food", "eat", "lunch", "dinner", "breakfast", "brunch", "cafe", "coffee",
               "bar", "bakery", "dessert", "snack", "drink")
 _GENERIC_NAME_WORDS = {"restaurant", "cafe", "bar", "kitchen", "nyc", "new", "york", "grill", "shop",
                        "eatery", "express", "food", "foods", "coffee", "pizza", "pizzeria", "deli"}
 
 
+def _words(text):
+    return (text or "").casefold().replace("\u00e9", "e").split()
+
+
+def is_any_restaurant(text):
+    """True for "restaurant" or "a good local restaurant": a meal, with no cuisine named."""
+    words = set(_words(text))
+    return bool(words & _MEAL_WORDS) and words <= _FILLER_WORDS
+
+
 def dohmh_cuisines(cuisine):
-    """DOHMH cuisine values for a user word, or None when we cannot map it."""
-    if not cuisine:
+    """DOHMH cuisine values for a user word or short phrase, or None when we cannot map it."""
+    words = _words(cuisine)
+    if not words:
         return None
-    key = " ".join(cuisine.casefold().split())
+    key = " ".join(words)
     if key in CUISINE_ALIASES:
         return list(CUISINE_ALIASES[key])
+    if is_any_restaurant(key):
+        return list(RESTAURANT_CUISINES)
     hits = [c for c in KNOWN_DOHMH_CUISINES if key in c.casefold()]
-    return hits or None
+    if hits:
+        return hits
+    core = " ".join(w for w in words if w not in _FILLER_WORDS)
+    for name in (core, core.removesuffix("s")):   # "cafes" -> "cafe"
+        if name in CUISINE_ALIASES:
+            return list(CUISINE_ALIASES[name])
+    if not core:
+        return None
+    return [c for c in KNOWN_DOHMH_CUISINES if re.search(r"\b" + re.escape(core), c.casefold())] or None
 
 
 def is_food_request(query=None, cuisine=None, category=None):

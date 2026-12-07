@@ -1,7 +1,7 @@
 """Dependency-free tests for the route-aware search pipeline and the agent tools (no keys)."""
 import unittest
 
-from navigation import geo, search
+from navigation import geo, municipal, search
 from navigation.http import HttpError
 from navigation.tools import NavigationTools
 
@@ -133,6 +133,14 @@ class Pipeline(unittest.TestCase):
         self.assertEqual([c["place_id"] for c in out], ["g1"])   # the pizza place is not added
         self.assertEqual((out[0]["inspection_status"], out[0]["inspection_grade"]), ("graded", "A"))
 
+    def test_plain_restaurant_prefers_places_over_unrated_records(self):
+        legs = {"g1": (300, 300), "dohmh:9": (300, 300)}
+        other = record("9", "Quiet Thai", lng=-73.9902)
+        out = run(FakeServices([gplace("g1", "Rated Bistro")], [other], legs=legs), cuisine=None)["candidates"]
+        self.assertEqual([c["place_id"] for c in out], ["g1"])
+        out = run(FakeServices([], [other], legs=legs), cuisine=None)["candidates"]
+        self.assertEqual([c["place_id"] for c in out], ["dohmh:9"])
+
     def test_no_near_lookup_when_everything_matched(self):
         svc = FakeServices([gplace("g1", "Lucky Thai")], [record("9", "Lucky Thai")], legs={"g1": (300, 300)})
         run(svc)
@@ -163,6 +171,20 @@ class Offline(unittest.TestCase):
             self.assertEqual(c["inspection_grade"], "A")
             self.assertLessEqual(c["detour_seconds"], 300)
             self.assertEqual(c["cuisine"], "Thai")
+
+    def test_everyday_phrases_find_the_right_places(self):
+        for query, cuisines in (("coffee shop", {"Coffee/Tea"}), ("local coffee shop", {"Coffee/Tea"}),
+                                ("pizza place", {"Pizza"}), ("italian restaurant", {"Italian"}),
+                                ("restaurant", set(municipal.RESTAURANT_CUISINES))):
+            with self.subTest(query):
+                out = self.tools().find_places(query)
+                self.assertTrue(out)
+                self.assertLessEqual({c["cuisine"] for c in out}, cuisines)
+
+    def test_local_bookstore_still_finds_bookstores(self):
+        out = self.tools().find_places("local bookstore")
+        self.assertTrue(out)
+        self.assertTrue(all("Book" in c["name"] or "Chapter" in c["name"] for c in out))
 
     def test_contract_fields_for_backend(self):
         c = self.tools().find_places("cafe", cuisine="coffee")[0]

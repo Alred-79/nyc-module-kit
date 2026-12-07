@@ -108,6 +108,26 @@ class Cuisine(unittest.TestCase):
         self.assertEqual(municipal.dohmh_cuisines("peruvian"), ["Peruvian"])
         self.assertIsNone(municipal.dohmh_cuisines("vintage clothing"))
 
+    def test_longer_phrases_map_like_the_short_word(self):
+        for phrase, word in (("coffee shop", "coffee"), ("local coffee shop", "coffee"), ("Coffee Shops", "coffee"),
+                             ("caf\u00e9", "cafe"), ("cafes", "cafe"), ("pizza place", "pizza"),
+                             ("italian restaurant", "italian"), ("a good thai restaurant", "thai"),
+                             ("mexican food", "mexican"), ("burger joint", "burger"), ("ice cream shop", "ice cream")):
+            with self.subTest(phrase):
+                self.assertEqual(municipal.dohmh_cuisines(phrase), municipal.dohmh_cuisines(word))
+                self.assertTrue(municipal.dohmh_cuisines(phrase))
+
+    def test_plain_restaurant_means_meals(self):
+        found = municipal.dohmh_cuisines("local restaurant")
+        self.assertIn("Thai", found)
+        self.assertNotIn("Coffee/Tea", found)
+
+    def test_shops_that_are_not_food_stay_unmapped(self):
+        for phrase in ("local bookstore", "book shop", "gift shop", "art gallery", "american clothing store",
+                       "local shop", "barber shop", "a place"):
+            with self.subTest(phrase):
+                self.assertIsNone(municipal.dohmh_cuisines(phrase))
+
     def test_food_request(self):
         self.assertTrue(municipal.is_food_request("thai restaurant"))
         self.assertTrue(municipal.is_food_request(cuisine="ramen"))

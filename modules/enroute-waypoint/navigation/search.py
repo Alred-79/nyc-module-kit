@@ -103,7 +103,7 @@ class OfflineServices:
         out = []
         for p in self.sim_places:
             cats = {c.casefold() for c in p["categories"]}
-            if text.casefold() in cats or words & {w for c in cats for w in c.split()} - {"store"}:
+            if text.casefold() in cats or words & {w for c in cats for w in c.split()} - {"store", "local"}:
                 out.append({"place_id": p["place_id"], "name": p["name"], "lat": p["lat"], "lng": p["lng"],
                             "rating": None, "user_rating_count": None, "open_now": None,
                             "primary_type": p.get("primary_type"), "address": None, "source": SIMULATED})
@@ -227,8 +227,10 @@ def find_along_route(origin, destination, searches, *, services, mode, route=Non
                 except HttpError as err:
                     notes.append(f"NYC inspection data partly unavailable ({err.status})")
                     status_if_missing = "unavailable"
+        # For a plain "restaurant", unrated city records only fill in when the place search found nothing.
+        add_records = bool(municipal.dohmh_cuisines(cuisine)) and not (google and municipal.is_any_restaurant(cuisine))
         pool += merge(google, records, category=category, cuisine=cuisine, status_if_missing=status_if_missing,
-                      include_unmatched_records=bool(municipal.dohmh_cuisines(cuisine)), offline=offline,
+                      include_unmatched_records=add_records, offline=offline,
                       match_records=match_pool)
 
     seen, unique = set(), []
