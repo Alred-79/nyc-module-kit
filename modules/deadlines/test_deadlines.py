@@ -558,6 +558,54 @@ class OperationalOathCollectionTests(unittest.TestCase):
         result = playbooks.run_overnight_checks(snapshot, [self.watch], now=now, key_secret=self.runner_secret)
         self.assertEqual(result["changes"], [])
 
+    def test_consented_snapshot_verification_to_approved_packet_and_durable_dispatch(self):
+        now = "2027-01-01T12:00:00Z"
+        owner, bbl = self.watch["owner"], self.watch["key_value"]
+        watches = [self.watch]
+        snapshot = self.collect(now, self.row)
+        alias = collect_oath.operational_ticket_alias(self.row["ticket_number"], key_secret=self.secret)
+        report = {"subject_key": {"type": "bbl", "value": bbl},
+                  "claim": {"summons_number": alias, "hearing_date": "2027-01-09"}}
+        local_ledger = self.enterContext(closing(ledger.SQLiteLedger(self.database.with_name("test-ledger.sqlite3"))))
+        inputs = {**snapshot, "now": now}
+        for claim, outcome in (({"hearing_date": "2027-01-10"}, "contradicted"),
+                               ({"summons_number": "0" * 64}, "unverifiable")):
+            negative = {**report, "claim": {**report["claim"], **claim}}
+            self.assertEqual(service.verify_summons(negative, inputs)["result"], outcome)
+        self.assertEqual(local_ledger.actions, {})
+        self.assertFalse(self.database.exists())
+        checked = service.verify_summons(report, inputs)
+        self.assertEqual(checked["result"], "verified")
+
+        change, = playbooks.run_overnight_checks(snapshot, watches, now=now, key_secret=self.runner_secret)["changes"]
+        deadline = change["deadline"]
+        self.assertEqual(deadline["due_on"], "2027-01-02")
+        def resolve_hearing_evidence(user_id, requested):
+            self.assertEqual(requested, [deadline])
+            stored = playbooks.deadlines_for(user_id, keys=[deadline["key_hash"]], watches=watches, now=now)
+            return stored["answer"], None
+
+        packet = packets.render_packet("hearing_checklist", [deadline], user_id=owner, ledger=local_ledger,
+                                       resolve_hearing_evidence=resolve_hearing_evidence)
+        local_ledger.decide(packet["action_id"], "approve", plan_hash=packet["plan_hash"], user_id=owner)
+        pdf = packets.approved_packet_pdf(packet["action_id"], user_id=owner, ledger=local_ledger)
+        self.assertIn(b"Prepare by: 2027-01-02", pdf)
+        self.assertEqual(sha256(pdf).hexdigest(), packet["payload"]["pdf_sha256"])
+
+        event, = playbooks.reserve_deadline_events(watches, now=now)
+        self.assertEqual(event["payload"], deadline)
+
+        def accept_into_local_ledger(message):
+            local_ledger.emit_event(message["topic"], message["payload"])
+            return True
+
+        self.assertTrue(playbooks.dispatch_deadline_event(event, watches, now=now, accept=accept_into_local_ledger))
+        self.assertEqual(len(local_ledger.list_events("deadline.due")), 1)
+        self.assertEqual(playbooks.reserve_deadline_events(watches, now=now), [])
+        self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=now), 1)
+        self.assertEqual(playbooks.deadlines_for(owner, now=now, watches=watches)["answer"], [])
+        self.assertEqual(playbooks.run_overnight_checks(snapshot, watches, now=now, key_secret=self.runner_secret)["changes"], [])
+
     def test_collection_requires_consent_and_key_before_fetching(self):
         at = datetime.fromisoformat("2027-01-01T12:00:00Z")
         for watch in ({**self.watch, "active": False}, {**self.watch, "expires_at": at.isoformat()},
@@ -1188,6 +1236,9 @@ class OfflinePdfPacketTests(unittest.TestCase):
         self.addCleanup(self.ledger.close)
 
     def propose(self, kind, facts, **options):
+        calendar = options.pop("holiday_calendar", None)
+        if kind == "hearing_checklist":
+            options.setdefault("resolve_hearing_evidence", lambda user_id, requested: (facts, calendar))
         return packets.render_packet(kind, facts, user_id="u1", ledger=self.ledger, **options)
 
     def decide(self, action, choice="approve", **options):
@@ -1310,6 +1361,14 @@ class OfflinePdfPacketTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "contradictory"):
                 self.propose("hearing_checklist", candidates)
+
+    def test_report_supplied_dates_cannot_pose_as_trusted_oath_facts(self):
+        fact = {"source": "jz4z-kudi", "fetched_at": self.fetched_at, "value": {"hearing_on": "2027-01-19"}}
+        action = self.propose("hearing_checklist", [fact], resolve_hearing_evidence=None)
+        self.decide(action)
+        pdf = self.download(action)
+        self.assertIn(b"Hearing date: UNKNOWN", pdf)
+        self.assertNotIn(b"2027-01-19", pdf)
 
     def test_rejected_or_edited_pdf_cannot_be_delivered(self):
         fact = {"source": "KNYC", "fetched_at": self.fetched_at, "value": {"temperature_f": 41}}

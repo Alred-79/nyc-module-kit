@@ -270,16 +270,33 @@ def render_packet(
     lang: str = "en",
     goal_id: str | None = None,
     ledger: SQLiteLedger | None = None,
-    holiday_calendar=None,
+    resolve_hearing_evidence=None,
 ) -> dict[str, Any]:
-    """Propose from trusted, authorized source facts and an optional reviewed holiday calendar."""
+    """Propose a packet. The host injects a resolver for authorized hearing evidence.
+
+    The resolver receives (user_id, requested_facts) and returns authoritative
+    facts and a reviewed holiday calendar, or None for the calendar. Report or
+    tool arguments alone cannot assert a hearing date or legal deadline.
+    """
     if not isinstance(kind, str) or kind not in SUPPORTED_KINDS:
         raise ValueError("Unsupported packet kind.")
     if lang != "en":
         raise ValueError("Only the reviewed English packet templates are available.")
     if not isinstance(user_id, str) or not user_id.strip():
         raise ValueError("A packet requires a user.")
-    facts = _project_facts(kind, facts_list, user_id, holiday_calendar=holiday_calendar)
+    calendar = None
+    if kind == "hearing_checklist":
+        if not isinstance(facts_list, list) or not 1 <= len(facts_list) <= MAX_FACTS or not all(
+            isinstance(fact, dict) for fact in facts_list
+        ):
+            raise ValueError("A packet requires 1 to 100 fact objects.")
+        if resolve_hearing_evidence is None:
+            facts_list = [{"source": OATH_SOURCE}]
+        else:
+            facts_list, calendar = resolve_hearing_evidence(user_id, facts_list)
+            if facts_list == []:
+                facts_list = [{"source": OATH_SOURCE}]
+    facts = _project_facts(kind, facts_list, user_id, holiday_calendar=calendar)
     pdf_hash = sha256(_pdf_document(TITLES[kind], _packet_lines(kind, facts))).hexdigest()
     target_ledger = ledger if ledger is not None else DEFAULT_LEDGER
     return target_ledger.propose_action(
