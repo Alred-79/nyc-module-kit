@@ -74,15 +74,24 @@ under the coordinator's deterministic checks. No credentials are needed for the
 local deterministic path.
 
 For a dedicated Supabase project, apply `supabase/migrations/202612070001_borough_buddy.sql`
-and `supabase/seed.sql`. The seed loads the 16 candidates for review. The database
+and `supabase/migrations/202612070002_coordinator_storage.sql`, followed by
+`supabase/seed.sql`. The seed loads the 16 candidates for review. The database
 exposes only free, reviewed venues with current verified hours. A curator records
 the source and verification date before enabling a venue. Supabase Realtime can
 deliver card changes to authenticated clients, with reads scoped to the recipient.
 
 Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in the
 host environment. Set `BOROUGH_BUDDY_BEDROCK_MODEL` and configure AWS credentials
-to enable suggestions. Install `boto3` for the suggestion adapter. To wire the
-coordinator into the shared host:
+to enable suggestions. Install `boto3` for the suggestion adapter.
+
+Install the PostgreSQL driver with `python3 -m pip install -r requirements-cloud.txt`.
+Provision a dedicated PostgreSQL login that inherits `borough_buddy_runtime`, then
+set its connection string as `BOROUGH_BUDDY_DATABASE_URL` on the server. For a hosted
+project use a direct or session pooler connection with certificate verification.
+Set `BOROUGH_BUDDY_PSEUDONYM_KEY` to a stable server-only hex key of at least 32
+random bytes. All instances must use the same key.
+
+To wire the coordinator into the shared host:
 
 1. Call `build_cloud_service(publish=bus.publish, ...)` in `cloud_runtime.py` and
    install the returned coordinator through `configure_runtime`. Supply the
@@ -93,8 +102,16 @@ coordinator into the shared host:
 3. Subscribe the adapter's `publish_card` to `card.ready` using the host's
    retryable event delivery. Cards are stored by recipient and dedupe key.
 
-Supabase persists the venue catalog and card projections. The module coordinator's
-profiles, intents and plans still live in its process. The Expo mock preview and
-the separate resident app still need host wiring to use this cloud path. A hosted
-Supabase project, actual reviewer-approved venues, and credentialed Bedrock and
-E2B runs are separate acceptance gates.
+4. Schedule `coordinator.store.flush_events(publish)` to retry pending events.
+   The coordinator also attempts immediate delivery after each committed write.
+   A delivery can be repeated if the publisher succeeds and the acknowledgment
+   fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
+   and its event identifiers as appropriate.
+
+Profiles, intents, plans, versioned responses, and building consent are stored
+behind a private schema. Each mutation locks the coordinator state row and
+commits its outgoing events in the same transaction. This uses one writer at a
+time for the pilot. The venue catalog and recipient-scoped card projections are
+the separate Data API surfaces. The Expo mock preview and the separate resident
+app still need host wiring to use this cloud path. A hosted Supabase project,
+curated venues, and credentialed Bedrock and E2B runs remain acceptance gates.

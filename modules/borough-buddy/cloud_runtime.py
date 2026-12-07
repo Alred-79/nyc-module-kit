@@ -6,6 +6,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
+from persistence import PostgresStore
 from service import Service
 from sponsor_tools import suggest_activity_bedrock
 
@@ -93,6 +94,13 @@ def build_cloud_service(*, publish, **service_options):
     supabase = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"],
                         os.environ["SUPABASE_SECRET_KEY"])
     planner = suggest_activity_bedrock if os.getenv("BOROUGH_BUDDY_BEDROCK_MODEL") else None
+    dsn = os.environ["BOROUGH_BUDDY_DATABASE_URL"]
+    key = service_options.pop("pseudonym_key", None)
+    if key is None:
+        key = bytes.fromhex(os.environ["BOROUGH_BUDDY_PSEUDONYM_KEY"])
+    if not isinstance(key, bytes) or len(key) < 32:
+        raise ValueError("Borough Buddy requires a stable pseudonym key of at least 32 bytes")
     coordinator = Service(venue_loader=supabase.verified_venues, event_sink=publish,
-                          activity_planner=planner, **service_options)
+                          activity_planner=planner, store=PostgresStore(dsn),
+                          pseudonym_key=key, **service_options)
     return coordinator, supabase

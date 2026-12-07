@@ -12,6 +12,7 @@ import secrets
 from zoneinfo import ZoneInfo
 
 from matching import PARTS, find_candidate_groups
+from persistence import persisted
 from residents import INTERESTS
 from venues import find_suitable_venues, load_venues
 
@@ -30,7 +31,8 @@ def window_slot(window):
 class Service:
     def __init__(self, venues=None, demo_circle_id=None, event_validator=None, event_sink=None,
                  clock=None, pseudonym_key=None, route_departure_limit=None, counter_writer=None,
-                 venue_loader=None, activity_planner=None):
+                 venue_loader=None, activity_planner=None, store=None):
+        self.store = store
         self.profiles = {}
         self.intents = {}
         self.plans = {}
@@ -213,9 +215,11 @@ class Service:
             deadline = deadline.replace(tzinfo=timezone.utc)
         return self.clock().astimezone(timezone.utc) >= deadline.astimezone(timezone.utc)
 
+    @persisted(write=True)
     def register_profile(self, profile):
         self.profiles[profile["id"]] = profile
 
+    @persisted(write=True)
     def post_intent(self, intent):
         user = intent.get("user_id")
         if user not in self.profiles:
@@ -245,6 +249,7 @@ class Service:
             return None
         return suggestion if isinstance(suggestion, str) and suggestion in choices else None
 
+    @persisted(write=True)
     def form_groups(self):
         venues = self._current_venues()
         if venues is None:
@@ -317,6 +322,7 @@ class Service:
                 self._publish_plan_cards(plan)
         return new
 
+    @persisted(write=True)
     def respond(self, plan_id, user_id, choice, version, counter=None):
         if not isinstance(plan_id, str) or type(version) is not int:
             return {"status": "invalid", "reason": "invalid plan reference or version"}
@@ -370,9 +376,10 @@ class Service:
         self._publish_plan_cards(plan)
         return {"status": "ok", "version": plan["version"], "choice": choice}
 
-    def solve_group(self, plan_id):
-        plan = self.plans.get(plan_id)
-        if not plan:
+    @persisted(write=True)
+    def solve_group(self, plan_id, *, actor_id=None):
+        plan = self.plans.get(plan_id) if isinstance(plan_id, str) else None
+        if not plan or (actor_id is not None and actor_id not in plan["participants"]):
             return {"status": "unknown", "reason": "plan unavailable"}
         if plan["status"] == "confirmed":
             return {"status": "confirmed", "version": plan["version"], "accepted_count": len(plan["approvals"])}
@@ -405,6 +412,7 @@ class Service:
             return {"status": "cancelled", "version": plan["version"], "accepted_count": len(approvals)}
         return {"status": "waiting", "version": plan["version"], "accepted_count": len(approvals)}
 
+    @persisted()
     def draft_member_counter(self, plan_id, user_id, version, request):
         """Return a private preview. Only an explicit, separate response changes the plan."""
         if not isinstance(plan_id, str) or type(version) is not int:
@@ -466,6 +474,7 @@ class Service:
         venue = next((v for v in allowed if v["venue_id"] == venue_id), None)
         return (start, end, venue) if venue else None
 
+    @persisted(write=True)
     def route_affected(self, payload):
         """Apply an enRoute disruption as a new proposal version; require fresh approvals."""
         if not isinstance(payload, dict) or not self.event_validator or not self.event_validator(payload):
@@ -552,10 +561,12 @@ class Service:
         self._publish_plan_cards(plan)
         return {"status": "changed", "version": plan["version"], "reason": "fresh approvals required"}
 
+    @persisted(write=True)
     def register_building_group(self, group_id, bin_name, members):
         """Host seeds the roster from its authenticated, invited group membership."""
         self.building_group_members[(group_id, bin_name)] = set(members)
 
+    @persisted(write=True)
     def building_group_consent(self, group_id, bin_name, member, change):
         if change not in ("joined", "withdrawn"):
             return {"status": "invalid"}
@@ -571,6 +582,7 @@ class Service:
             "at": self._timestamp()})
         return {"status": "ok", "event": event}
 
+    @persisted()
     def building_group_consents(self, bin_name, group_id=None):
         """Return pseudonyms and aggregate count only; never expose raw member IDs."""
         items = [(gid, member, joined) for (gid, bin_), group in self.building_groups.items()
@@ -588,6 +600,7 @@ class Service:
         digest = hmac.new(self.pseudonym_key, scoped_member.encode(), hashlib.sha256).hexdigest()[:16]
         return "member-" + digest
 
+    @persisted()
     def list_matches(self, user_id):
         """Return this person's plans with private planner fields stripped."""
         return [self._public_plan(p, user_id) for _, p in sorted(self.plans.items()) if user_id in p["participants"]]
@@ -658,10 +671,7 @@ def draft_member_counter(plan_id, version, request, *, actor_id=None):
 def solve_group(plan_id, *, actor_id=None):
     if not actor_id:
         return {"status": "unauthorized", "reason": "signed-in resident required"}
-    plan = _default_service.plans.get(plan_id)
-    if not plan or actor_id not in plan["participants"]:
-        return {"status": "unknown", "reason": "plan unavailable"}
-    return _default_service.solve_group(plan_id)
+    return _default_service.solve_group(plan_id, actor_id=actor_id)
 
 
 def building_group_consents(bin_name, *, authorized_group_id=None):
