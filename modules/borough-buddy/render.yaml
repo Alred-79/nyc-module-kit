@@ -3,7 +3,7 @@ services:
     runtime: static
     name: borough-buddy-demo
     rootDir: modules/borough-buddy/mobile
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && EXPO_PUBLIC_API_MODE=mock pnpm exec expo export --platform web
+    buildCommand: pnpm install --frozen-lockfile && EXPO_PUBLIC_API_MODE=mock pnpm exec expo export --platform web
     staticPublishPath: dist
     buildFilter:
       paths:
