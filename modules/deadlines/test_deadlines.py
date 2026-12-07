@@ -1161,7 +1161,11 @@ class OfflinePdfPacketTests(unittest.TestCase):
         for private in ("PRIVATE_NAME", "PRIVATE_IMAGE", "012345678X", "you are eligible"):
             self.assertNotIn(private, json.dumps(action))
             self.assertNotIn(private.encode(), content)
-        self.ledger.undo(action["action_id"])
+        with self.assertRaises(PermissionError):
+            self.ledger.undo(action["action_id"], user_id="another-user")
+        self.assertEqual(self.download(action), content)
+        undone = self.ledger.undo(action["action_id"], user_id="u1")
+        self.assertEqual(undone["status"], "undone")
         with self.assertRaises(PermissionError):
             self.download(action)
 
