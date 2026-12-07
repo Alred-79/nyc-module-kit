@@ -87,16 +87,23 @@ Mirrors `BoroughBuddyApi` / `src/api/remoteClient.ts` in the mobile app.
 | `GET  /meetups/:id`               | Meetup detail (members only).                       |
 | `POST /meetups/:id/rsvp`          | `{ "decision": "accepted" \| "declined" }`; confirms at 3 accepts. |
 | `GET  /venues/:id`                | Public venue summary.                               |
+| `POST /getEventRecommendations`   | Placeholder for the Deep Agents planner (501 until wired). |
 
-Errors are RFC 7807-style `{ title, detail }` with status `400/401/404/409/422/500`, matching the
-mobile client's status → error-code mapping.
+Errors are RFC 7807-style `{ title, detail }` with status `400/401/404/409/422/500/501`, matching
+the mobile client's status → error-code mapping.
+
+## Event recommendation agent (in progress)
+
+`POST /getEventRecommendations` is mounted behind auth and currently returns `501`; the Deep Agents
+planner will be added next. `src/agent/tools.ts` already exposes the `searchPlaces` LangChain tool,
+which takes an interest **ID** (e.g. `{ "interest": "board_games" }`) and returns matching places
+with their addresses, descriptions, and interest tags.
 
 ## Point the mobile app at this server
 
 In `../mobile/.env`:
 
 ```
-EXPO_PUBLIC_API_MODE=remote
 EXPO_PUBLIC_API_URL=http://localhost:8000
 ```
 
@@ -125,7 +132,8 @@ server/
     db.ts                # PrismaClient singleton
     errors.ts            # HttpError + error middleware
     json.ts, ids.ts, constants.ts
-    routes/              # auth.ts, me.ts, meetups.ts, venues.ts
+    agent/tools.ts       # LangChain tools for the planner (searchPlaces)
+    routes/              # auth.ts, me.ts, meetups.ts, venues.ts, recommendations.ts
 ```
 
 ## Notes / next steps
