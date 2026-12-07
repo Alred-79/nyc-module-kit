@@ -348,7 +348,11 @@ class ReplayEvaluationTests(unittest.TestCase):
             "source": "jz4z-kudi", "as_of": self.bundle["as_of"], "hearing_date": "2027-01-19",
             "hearing_status": "NEW ISSUANCE", "key_hash": "a" * 64,
         }, user_id="synthetic-security-test", now=self.bundle["now"])
-        self.assertEqual(plan["answer"]["status"], "ok")
+        self.assertEqual(plan["answer"]["status"], "dry_run")
+        # Seed the legacy stored-state witness inside the test harness.
+        with closing(playbooks._open_deadlines()) as connection, connection:
+            playbooks._store_deadline(connection, plan["answer"]["deadlines"][0],
+                                      datetime.fromisoformat(self.bundle["as_of"]))
         state_before = {file.name: file.read_bytes() for file in directory.iterdir()}
         actions_before, events_before = local.actions, local.list_events()
 
@@ -755,6 +759,14 @@ class OfflinePlaybookTests(unittest.TestCase):
             playbook_id, {**self.trigger, **changes}, user_id=user_id, now=self.now, dry_run=dry_run
         )
 
+    def store_legacy_fixture(self, playbook_id, **changes):
+        answer = self.run_plan(playbook_id, **changes)["answer"]
+        with closing(playbooks._open_deadlines()) as connection, connection:
+            change, notified = playbooks._store_deadline(
+                connection, answer["deadlines"][0], datetime.fromisoformat(changes.get("as_of", self.trigger["as_of"])),
+            )
+        return answer, change, notified
+
     def test_calendar_day_arithmetic(self):
         for hearing, prep, estimate in (
             ("2024-02-29", "2024-02-22", "2024-05-14"),
@@ -869,11 +881,33 @@ class OfflinePlaybookTests(unittest.TestCase):
         self.assertEqual(prior_grant["answer"], "UNKNOWN")
         self.assertIn("prior reopening was granted", prior_grant["reason"])
 
+    def test_elapsed_first_request_window_explains_conditional_late_request(self):
+        answer = self.run_plan(playbooks.MISSED_HEARING, dry_run=True,
+                               default_notice_delivered_on="2027-01-20")["answer"]
+        self.assertEqual(answer["deadlines"][0]["status"], "passed")
+        late = answer["dates"]["conditional_reopening"]
+        self.assertEqual(late["status"], "requires_review")
+        self.assertEqual(late["file_by"], "UNKNOWN")
+        self.assertIn("from the default decision date", late["cite"]["rule"])
+        self.assertIn("reasonable excuse", late["cite"]["rule"])
+
+    def test_tool_arguments_cannot_persist_deadlines_or_notifications(self):
+        spoof = {**self.trigger, "trusted": True, "verified": True,
+                 "reopening_history": "first_request_confirmed"}
+        reply = service.run_playbook(playbooks.MISSED_HEARING, spoof, user_id="other-user", now=self.now,
+                                     dry_run=False)
+        self.assertFalse(self.database.exists(), "Caller-supplied tool arguments opened deadline storage.")
+        self.assertEqual(reply["answer"]["status"], "dry_run")
+        self.assertFalse(reply["answer"]["notification_due"])
+        with self.assertRaises(TypeError):
+            service.run_playbook(playbooks.MISSED_HEARING, spoof, user_id="other-user", trusted=True)
+        self.assertFalse(self.database.exists())
+
     def test_missed_notification_is_once_per_user_and_summons(self):
         def notify(**kwargs):
-            return self.run_plan(playbooks.MISSED_HEARING, **kwargs)["answer"]["notification_due"]
+            return self.store_legacy_fixture(playbooks.MISSED_HEARING, **kwargs)[2]
 
-        self.assertFalse(notify(dry_run=True))
+        self.assertFalse(self.run_plan(playbooks.MISSED_HEARING, dry_run=True)["answer"]["notification_due"])
         self.assertFalse(self.database.exists())
         self.assertTrue(notify())
         # Each call opens a new connection to the same file.
@@ -885,21 +919,21 @@ class OfflinePlaybookTests(unittest.TestCase):
         old = {"hearing_status": "NEW ISSUANCE", "hearing_result": None, "hearing_date": "2027-04-13"}
         new = {**old, "hearing_status": "RESCHEDULED", "hearing_date": "2027-04-20",
                "as_of": "2027-04-06T13:00:00Z"}
-        first = self.run_plan(playbooks.NEVER_DEFAULT, **old)["answer"]["deadlines"][0]
-        revised = self.run_plan(playbooks.NEVER_DEFAULT, **new)["answer"]["deadlines"][0]
+        first = self.store_legacy_fixture(playbooks.NEVER_DEFAULT, **old)[0]["deadlines"][0]
+        revised = self.store_legacy_fixture(playbooks.NEVER_DEFAULT, **new)[0]["deadlines"][0]
         self.assertEqual(first["deadline_id"], revised["deadline_id"])
-        self.assertEqual(self.run_plan(playbooks.NEVER_DEFAULT, **old)["answer"], "UNKNOWN")
+        self.assertIsNone(self.store_legacy_fixture(playbooks.NEVER_DEFAULT, **old)[1])
         conflict = {**new, "hearing_date": "2027-04-21"}
-        self.assertEqual(self.run_plan(playbooks.NEVER_DEFAULT, **conflict)["answer"], "UNKNOWN")
+        self.assertIsNone(self.store_legacy_fixture(playbooks.NEVER_DEFAULT, **conflict)[1])
         results = playbooks.deadlines_for("test-user", now=self.now)["answer"]
         self.assertEqual([item["due_on"] for item in results], ["2027-04-13"])
         later = playbooks.deadlines_for("test-user", now="2027-04-13T12:00:00-04:00", horizon_days=0)
         self.assertEqual(later["answer"][0]["status"], "due")
 
     def test_deadline_queries_filter_by_user_key_and_inclusive_horizon(self):
-        self.run_plan(playbooks.MISSED_HEARING)
-        self.run_plan(playbooks.MISSED_HEARING, key_hash="b" * 64, default_notice_delivered_on="2027-01-22")
-        self.run_plan(playbooks.MISSED_HEARING, user_id="other-user", key_hash="c" * 64)
+        self.store_legacy_fixture(playbooks.MISSED_HEARING)
+        self.store_legacy_fixture(playbooks.MISSED_HEARING, key_hash="b" * 64, default_notice_delivered_on="2027-01-22")
+        self.store_legacy_fixture(playbooks.MISSED_HEARING, user_id="other-user", key_hash="c" * 64)
         for keys, horizon, expected in (
             (None, 0, ["a"]), (None, 1, ["a", "b"]), (["B" * 64], 1, ["b"]),
             (["c" * 64], 90, []), ([], 90, []),
@@ -1003,6 +1037,8 @@ class OvernightNeverDefaultTests(unittest.TestCase):
             "source": playbooks.DATASET, "as_of": self.now, "key_hash": watched["key_hash"],
             "hearing_date": "2027-01-10", "hearing_status": "NEW ISSUANCE",
         }, user_id=owner, now=self.now)["answer"]["deadlines"][0]
+        with closing(playbooks._open_deadlines()) as connection, connection:
+            playbooks._store_deadline(connection, direct, datetime.fromisoformat(self.now))
         lease = next(event for event in self.reserve(watches=watches) if event["payload"]["user_id"] == owner)
         self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=self.now), 1)
         self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=self.now), 0)
@@ -1314,6 +1350,63 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         item, = self.run_default(row, notices)["changes"]
         self.assertTrue(item["notification_due"])
 
+    def test_confirmed_default_without_notice_has_a_deduplicated_non_deadline_alert(self):
+        row, _ = self.default_inputs()
+        self.run_default(row)
+        watches = [self.watch]
+        events = playbooks.reserve_missed_hearing_notifications(watches, now=self.now)
+        self.assertEqual(len(events), 1)
+        event, = events
+        self.assertEqual(event["kind"], "default_notice_missing")
+        self.assertNotIn("due_on", event["payload"])
+        self.assertNotIn(row["ticket_number"], json.dumps(event))
+        self.assertTrue(playbooks.dispatch_deadline_event(event, watches, now=self.now, accept=lambda _: True))
+        self.run_default(row, now="2027-01-01T12:01:00Z")
+        self.assertEqual(playbooks.reserve_missed_hearing_notifications(watches, now="2027-01-01T12:01:00Z"), [])
+
+    def test_pending_notice_alert_respects_consent_and_is_retired_by_resolved_notice(self):
+        row, notices = self.default_inputs()
+        watches = [self.watch]
+        reserve = playbooks.reserve_missed_hearing_notifications
+        self.run_default(row)
+        self.assertEqual(reserve([], now=self.now), [])
+        event, = reserve(watches, now=self.now)
+        self.assertFalse(playbooks.dispatch_deadline_event(event, [], now=self.now, accept=self.fail))
+        later = "2027-01-01T12:01:00Z"
+        retry, = reserve(watches, now=later)
+        self.assertEqual(retry["event_id"], event["event_id"])
+        # Resolve the notice against the very same OATH publication.
+        self.run_default(row, notices)
+        self.assertFalse(playbooks.dispatch_deadline_event(retry, watches, now=later, accept=self.fail))
+        deadline, = reserve(watches, now=later)
+        self.assertEqual(deadline["kind"], "missed_hearing_notification")
+
+    def test_pending_notice_alert_requires_fresh_evidence_and_complete_absence_cancels_it(self):
+        row, _ = self.default_inputs()
+        watches = [self.watch]
+        reserve = playbooks.reserve_missed_hearing_notifications
+        self.run_default(row)
+        self.assertEqual(reserve(watches, now="2027-01-03T12:01:00Z"), [])
+        later = "2027-01-01T12:01:00Z"
+        self.run_checks(now=later)
+        event, = reserve(watches, now=later)
+        complete = {**self.snapshot(now=later), "complete_bbls": [self.watch["key_value"]]}
+        self.replay(complete, watches, now=later)
+        self.assertFalse(playbooks.dispatch_deadline_event(event, watches, now=later, accept=self.fail))
+        self.assertEqual(reserve(watches, now=later), [])
+
+    def test_spoofed_public_preview_cannot_replace_a_trusted_deadline(self):
+        item, = self.run_checks(self.row)
+        stored = item["deadline"]
+        owner = self.watch["owner"]
+        later = "2027-01-01T12:01:00Z"
+        reply = service.run_playbook(playbooks.NEVER_DEFAULT, {
+            "source": playbooks.DATASET, "as_of": later, "hearing_date": "2027-01-15",
+            "hearing_status": "RESCHEDULED", "key_hash": stored["key_hash"], "trusted": True,
+        }, user_id=owner, now=later, dry_run=False)
+        self.assertEqual(reply["answer"]["status"], "dry_run")
+        self.assertEqual(playbooks.deadlines_for(owner, watches=[self.watch], now=later)["answer"], [stored])
+
     def test_newer_notice_corrects_date_without_new_oath_snapshot_or_duplicate_notification(self):
         row, notices = self.default_inputs()
         key, notice = next(iter(notices.items()))
@@ -1388,12 +1481,17 @@ class OfflinePdfPacketTests(unittest.TestCase):
     def setUp(self):
         self.ledger = ledger.InMemoryLedger()
         self.addCleanup(self.ledger.close)
+        self.heat_resolvers = {}
 
     def propose(self, kind, facts, **options):
         calendar = options.pop("holiday_calendar", None)
         if kind == "hearing_checklist":
             options.setdefault("resolve_hearing_evidence", lambda user_id, requested: (facts, calendar))
-        return packets.render_packet(kind, facts, user_id="u1", ledger=self.ledger, **options)
+        elif kind == "heat_log":
+            options.setdefault("resolve_heat_evidence", lambda user_id, requested: facts)
+        action = packets.render_packet(kind, facts, user_id="u1", ledger=self.ledger, **options)
+        self.heat_resolvers[action["action_id"]] = options.get("resolve_heat_evidence")
+        return action
 
     def decide(self, action, choice="approve", **options):
         return self.ledger.decide(
@@ -1401,7 +1499,8 @@ class OfflinePdfPacketTests(unittest.TestCase):
         )
 
     def download(self, action, user_id="u1"):
-        return packets.approved_packet_pdf(action["action_id"], user_id=user_id, ledger=self.ledger)
+        return packets.approved_packet_pdf(action["action_id"], user_id=user_id, ledger=self.ledger,
+                                           resolve_heat_evidence=self.heat_resolvers.get(action["action_id"]))
 
     def assert_pdf_structure(self, content):
         self.assertTrue(content.startswith(b"%PDF-1.4\n"))
@@ -1482,6 +1581,28 @@ class OfflinePdfPacketTests(unittest.TestCase):
             self.assertIn(text, content)
         for private in (b"PRIVATE_UNIT", b"99.5", b"29 [4]", b"another-user", b"user:u1"):
             self.assertNotIn(private, content)
+
+    def test_caller_cannot_attribute_heat_facts_to_official_agencies(self):
+        for source, values in (("NWS", {"outdoor_f": -40}), ("ygpa-z7cr", {"complaint_count": 999})):
+            with self.subTest(source=source), self.assertRaises(PermissionError):
+                packets.render_packet("heat_log", [{"source": source, "fetched_at": self.fetched_at,
+                                                   "value": values, "trusted": True}],
+                                      user_id="u1", ledger=self.ledger)
+        self.assertEqual(self.ledger.actions, {})
+
+    def test_heat_proposal_and_delivery_use_resolved_facts_and_current_authorization(self):
+        claim = {"source": "NWS", "fetched_at": self.fetched_at, "value": {"outdoor_f": -40}}
+        actual = {**claim, "value": {"outdoor_f": 41}}
+        action = self.propose("heat_log", [claim], resolve_heat_evidence=lambda owner, _: [actual] if owner == "u1" else [])
+        self.decide(action)
+        pdf = self.download(action)
+        self.assertIn(b"Independently sourced: National Weather Service", pdf)
+        self.assertIn(rb"Outdoor reading \(F\): 41", pdf)
+        self.assertNotIn(b"-40", pdf)
+        for resolver in (None, lambda *_: [], lambda *_: [claim]):
+            with self.subTest(resolved=resolver is not None), self.assertRaises(PermissionError):
+                packets.approved_packet_pdf(action["action_id"], user_id="u1", ledger=self.ledger,
+                                            resolve_heat_evidence=resolver)
 
     def test_missed_hearing_packet_cites_notice_and_first_request_rule(self):
         source = {

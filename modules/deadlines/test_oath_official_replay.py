@@ -103,11 +103,11 @@ class OfficialOathReplayTests(unittest.TestCase):
         modeled = _local_day_start(date.fromisoformat(row["hearing_date"]) + timedelta(days=1))
         trigger = {**row, "source": collect_oath.DATASET, "as_of": modeled.isoformat(),
                    "key_hash": row["ticket_number"]}
-        with patch.object(playbooks, "_save_deadline") as save:
+        with patch.object(playbooks, "_open_deadlines") as open_storage:
             reply = playbooks.run_playbook(playbooks.MISSED_HEARING, trigger, user_id="offline-replay",
                                            now=modeled.isoformat())
         self.assertEqual(reply["reason"], "OATH evidence does not establish a missed hearing in default.")
-        save.assert_not_called()
+        open_storage.assert_not_called()
 
     def test_publisher_day_is_stale_by_export_day(self):
         # Bound both date-only observations as New York calendar days. The

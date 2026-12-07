@@ -35,7 +35,7 @@ SOURCES = {
     HPD_SOURCE: "NYC Open Data / HPD complaints and problems (ygpa-z7cr)",
     "KNYC": "National Weather Service / KNYC station",
     "NWS": "National Weather Service",
-    USER_SOURCE: "User-provided temperature log",
+    USER_SOURCE: "User-reported temperature log (unverified measurements)",
     NOTICE_SOURCE: "User-provided OATH default notice",
 }
 HEARING_FIELDS = {
@@ -209,7 +209,10 @@ def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
         fields = HEAT_FIELDS
     lines.append("")
     for index, fact in enumerate(facts, 1):
-        lines.append(f"[{index}] {SOURCES[fact['source']]}")
+        heading = SOURCES[fact["source"]]
+        if kind == "heat_log" and fact["source"] != USER_SOURCE:
+            heading = f"Independently sourced: {heading}"
+        lines.append(f"[{index}] {heading}")
         lines.append(f"Source snapshot or retrieval time: {fact['fetched_at']}")
         if fact["replayed"]:
             lines.append("Replayed data.")
@@ -271,12 +274,14 @@ def render_packet(
     goal_id: str | None = None,
     ledger: SQLiteLedger | None = None,
     resolve_hearing_evidence=None,
+    resolve_heat_evidence=None,
 ) -> dict[str, Any]:
-    """Propose a packet. The host injects a resolver for authorized hearing evidence.
+    """Propose a packet using only server-resolved authorized evidence.
 
-    The resolver receives (user_id, requested_facts) and returns authoritative
-    facts and a reviewed holiday calendar, or None for the calendar. Report or
-    tool arguments alone cannot assert a hearing date or legal deadline.
+    Resolvers receive (authenticated_user_id, requested_facts). The hearing
+    resolver returns facts and a reviewed holiday calendar or None for the
+    calendar. The heat resolver returns facts after verifying ownership,
+    consent and source. Request facts serve only as lookup hints.
     """
     if not isinstance(kind, str) or kind not in SUPPORTED_KINDS:
         raise ValueError("Unsupported packet kind.")
@@ -284,18 +289,20 @@ def render_packet(
         raise ValueError("Only the reviewed English packet templates are available.")
     if not isinstance(user_id, str) or not user_id.strip():
         raise ValueError("A packet requires a user.")
+    if not isinstance(facts_list, list) or not 1 <= len(facts_list) <= MAX_FACTS or not all(
+        isinstance(fact, dict) for fact in facts_list
+    ):
+        raise ValueError("A packet requires 1 to 100 fact objects.")
     calendar = None
     if kind == "hearing_checklist":
-        if not isinstance(facts_list, list) or not 1 <= len(facts_list) <= MAX_FACTS or not all(
-            isinstance(fact, dict) for fact in facts_list
-        ):
-            raise ValueError("A packet requires 1 to 100 fact objects.")
         if resolve_hearing_evidence is None:
             facts_list = [{"source": OATH_SOURCE}]
         else:
             facts_list, calendar = resolve_hearing_evidence(user_id, facts_list)
             if facts_list == []:
                 facts_list = [{"source": OATH_SOURCE}]
+    else:
+        facts_list = _resolve_heat_evidence(resolve_heat_evidence, user_id, facts_list)
     facts = _project_facts(kind, facts_list, user_id, holiday_calendar=calendar)
     pdf_hash = sha256(_pdf_document(TITLES[kind], _packet_lines(kind, facts))).hexdigest()
     target_ledger = ledger if ledger is not None else DEFAULT_LEDGER
@@ -318,8 +325,22 @@ def render_packet(
     )
 
 
-def approved_packet_pdf(action_id: str, *, user_id: str, ledger: SQLiteLedger | None = None) -> bytes:
-    """Return the actual PDF for an executed tier-L action owned by this user."""
+def _resolve_heat_evidence(resolver, user_id, requested):
+    if not callable(resolver):
+        raise PermissionError("Heat logs require trusted, authorized evidence resolution.")
+    facts = resolver(user_id, requested)
+    if facts is None or facts == []:
+        raise PermissionError("No authorized heat-log evidence was resolved.")
+    return facts
+
+
+def approved_packet_pdf(action_id: str, *, user_id: str, ledger: SQLiteLedger | None = None,
+                        resolve_heat_evidence=None) -> bytes:
+    """Return an executed packet, rechecking authorization and provenance for heat logs.
+
+    The host resolves the stored projections as lookup hints. Never use the
+    approval payload itself as authoritative evidence.
+    """
     target_ledger = ledger if ledger is not None else DEFAULT_LEDGER
     action = target_ledger.get_action(action_id)
     if (
@@ -340,4 +361,8 @@ def approved_packet_pdf(action_id: str, *, user_id: str, ledger: SQLiteLedger | 
     digest = sha256(pdf).hexdigest()
     if digest != payload.get("pdf_sha256") or action.get("plan_id") != f"packet-v2:{digest}":
         raise ValueError("Packet contents changed. Preview and approve a new packet.")
+    if kind == "heat_log":
+        resolved = _resolve_heat_evidence(resolve_heat_evidence, user_id, facts)
+        if _project_facts(kind, resolved, user_id) != facts:
+            raise PermissionError("The approved heat-log evidence is no longer authorized or does not match.")
     return pdf

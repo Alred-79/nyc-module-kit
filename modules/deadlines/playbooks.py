@@ -44,7 +44,7 @@ OATH_HEARINGS = "https://www.nyc.gov/site/oath/hearings/hearings-frequently-aske
 OATH_RESCHEDULE = "https://www.nyc.gov/site/oath/hearings/reschedule-upcoming-hearing.page"
 OATH_REOPEN = "https://www.nyc.gov/site/oath/hearings/reopen-a-missed-hearing-default-online.page"
 OATH_MISSED_HEARING_CITE = {
-    "rule": "Planning estimate from the missed hearing date described in the OATH FAQ.",
+    "rule": "Planning estimate from the missed hearing date. The filing period uses the default decision's mailing or hand-delivery date.",
     "url": "https://www.nyc.gov/site/oath/hearings/missed-hearings-default-frequently-asked-questions.page",
     "checked_on": "2026-12-07",
 }
@@ -53,6 +53,14 @@ FIRST_REQUEST_CITE = {
     "url": "https://www.nyc.gov/site/oath/hearings/subchapter-e-defaults.page",
     "checked_on": "2026-12-07",
 }
+LATE_REQUEST_CITE = {
+    "rule": "Under 48 RCNY section 6-21(c), a late request generally must be filed within one year from the default decision date, "
+            "with a reasonable excuse and supporting documents. The Hearing Officer decides whether to grant it.",
+    "url": FIRST_REQUEST_CITE["url"],
+    "checked_on": "2026-12-07",
+}
+MISSING_NOTICE_REASON = "The default notice mailing or hand-delivery date is UNKNOWN."
+DEFAULT_NOTICE_ALERT = "default_notice_missing"
 COMPUTATION_CITE = {
     "rule": "48 RCNY section 6-04(a) excludes the start day and extends weekends and legal holidays.",
     "url": "https://www.nyc.gov/site/oath/hearings/subchapter-a-general-matters.page",
@@ -156,6 +164,11 @@ def _initialize_deadlines(connection: sqlite3.Connection) -> None:
             CREATE TABLE IF NOT EXISTS watch_withdrawals (
                 user_id TEXT NOT NULL, bbl TEXT NOT NULL, withdrawn_at TEXT NOT NULL,
                 PRIMARY KEY (user_id, bbl)
+            );
+            CREATE TABLE IF NOT EXISTS watch_default_notice_alerts (
+                user_id TEXT NOT NULL, key_hash TEXT NOT NULL, bbl TEXT NOT NULL,
+                observed_at TEXT NOT NULL, consent_at TEXT NOT NULL, hearing_on TEXT,
+                PRIMARY KEY (user_id, key_hash, bbl)
             );
             BEGIN IMMEDIATE;
             INSERT OR IGNORE INTO watch_deadlines
@@ -310,13 +323,6 @@ def _deadline_tables(bbl):
     return ("deadlines", "withheld_deadlines") if bbl is None else ("watch_deadlines", "withheld_watch_deadlines")
 
 
-def _save_deadline(deadline: dict[str, Any], snapshot_at: datetime) -> tuple[bool, bool]:
-    with closing(_open_deadlines()) as connection, connection:
-        connection.execute("BEGIN IMMEDIATE")
-        change, notified = _store_deadline(connection, deadline, snapshot_at)
-        return change is not None, notified
-
-
 def run_playbook(
     playbook_id: str,
     trigger: dict[str, Any],
@@ -326,17 +332,13 @@ def run_playbook(
     now: str | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Plan from one confirmed OATH observation in the flat trigger.
+    """Preview a plan from caller-supplied inputs without writing storage.
 
-    The caller supplies source, as_of, hearing_date, hearing_status, optional
-    hearing_result, and the consented summons key_hash (a SHA-256 hex digest).
-    It flags conflicting observations with ambiguous=True. For defaults it
-    supplies the notice date, default_notice_recorded_at when available, and
-    holiday_calendar with complete reviewed coverage (valid_from,
-    valid_through, holidays). The caller owns provenance and delivery.
+    Retain the tool's dry_run argument for compatibility. Only the internal
+    overnight path persists results after validating evidence and consent.
     """
     clock = _parse_instant(now) if now is not None else datetime.now(timezone.utc)
-    if clock is None:
+    if clock is None or not isinstance(trigger, dict):
         return facts.reply(None, "Invalid playbook clock.", [], as_of=now)
 
     today = _ny_day(clock)
@@ -379,7 +381,6 @@ def run_playbook(
     }
     evidence = [source_fact]
     run_id = f"run_{playbook_id}_{key_hash}_{hearing_on.isoformat()}"
-    notification_due = False
     if playbook_id == NEVER_DEFAULT:
         if not _confirms_upcoming(status, result) or hearing_on < today:
             return facts.reply(None, "OATH evidence does not establish an upcoming hearing.", [], as_of=run_at)
@@ -391,12 +392,12 @@ def run_playbook(
     else:
         if not _confirms_default(status, result) or hearing_on >= today:
             return facts.reply(None, "OATH evidence does not establish a missed hearing in default.", [], as_of=run_at)
-        delivered_on = parse_sane_date(trigger.get("default_notice_delivered_on"), today=today)
-        if delivered_on is None or not hearing_on <= delivered_on <= today:
-            return facts.reply(None, "The default notice mailing or hand-delivery date is UNKNOWN.", [], as_of=run_at)
         history = trigger.get("reopening_history")
         if history == "previously_granted":
             return facts.reply(None, "A prior reopening was granted. Contact OATH about options for a later default.", [], as_of=run_at)
+        delivered_on = parse_sane_date(trigger.get("default_notice_delivered_on"), today=today)
+        if delivered_on is None or not hearing_on <= delivered_on <= today:
+            return facts.reply(None, MISSING_NOTICE_REASON, [], as_of=run_at)
         eligibility = "first_request_confirmed" if history == "first_request_confirmed" else facts.UNKNOWN
         raw_recorded_at = trigger.get("default_notice_recorded_at")
         recorded_at = _parse_instant(raw_recorded_at)
@@ -422,6 +423,11 @@ def run_playbook(
                 "cite": OATH_MISSED_HEARING_CITE,
             },
         }
+        if due_on < today:
+            # The available notice evidence gives a mailing/delivery date,
+            # not the decision date and facts needed to compute a late filing date.
+            dates["conditional_reopening"] = {"status": "requires_review", "file_by": facts.UNKNOWN,
+                                               "cite": LATE_REQUEST_CITE}
         source_fact = {
             "kind": "oath_default_notice",
             "place": {},
@@ -448,22 +454,20 @@ def run_playbook(
         "playbook_id": playbook_id,
         "run_id": run_id,
     }
-    if not dry_run:
-        accepted, notification_due = _save_deadline(deadline, snapshot_at)
-        if not accepted:
-            return facts.reply(None, "The OATH observation is older than or conflicts with stored evidence.", [], as_of=run_at)
     reason = "Unofficial summary of public records. OATH decides. Use the official links for your options."
     if playbook_id == MISSED_HEARING and dates["first_request_eligibility"] == facts.UNKNOWN:
         reason += " The date applies only if this is your first request. Reopening history is UNKNOWN."
+    if playbook_id == MISSED_HEARING and due_on < today:
+        reason += " The 75-day period has passed. " + LATE_REQUEST_CITE["rule"]
     return facts.reply(
         {
             "run_id": run_id,
             "deadlines": [deadline],
             "action_ids": [],
-            "status": "dry_run" if dry_run else "ok",
+            "status": "dry_run",
             "dates": dates,
             "handoff_urls": urls,
-            "notification_due": notification_due,
+            "notification_due": False,
         },
         reason,
         evidence,
@@ -614,6 +618,9 @@ def withdraw_watch_consent(user_id: str, bbl: str, *, now: str) -> int:
         connection.execute(
             "DELETE FROM withheld_watch_deadlines WHERE user_id = ? AND bbl = ? AND consent_at <= ?", scope
         )
+        connection.execute(
+            "DELETE FROM watch_default_notice_alerts WHERE user_id = ? AND bbl = ? AND consent_at <= ?", scope
+        )
         return connection.execute(
             "DELETE FROM watch_deadlines WHERE user_id = ? AND bbl = ? AND consent_at <= ?", scope
         ).rowcount
@@ -623,12 +630,47 @@ def _summons_hash(secret, ticket):
     return hmac.new(secret, b"oath-summons:" + ticket.encode("utf-8"), sha256).hexdigest()
 
 
+def _default_notice_event_id(user_id, key_hash, hearing_on):
+    return sha256(json.dumps([DEFAULT_NOTICE_ALERT, user_id, key_hash, hearing_on]).encode()).hexdigest()
+
+
+def _set_default_notice_alert(connection, key, stamp, consent_at, hearing_on, *, fence=False):
+    prior = connection.execute(
+        """SELECT observed_at, hearing_on FROM watch_default_notice_alerts
+           WHERE user_id = ? AND key_hash = ? AND bbl = ?""", key,
+    ).fetchone()
+    if prior is None and hearing_on is None and not fence:
+        return
+    if prior and prior[0] > stamp:
+        return
+    if prior and prior[0] == stamp and prior[1] != hearing_on:
+        # Conflicting copies of one publication cannot establish an alert.
+        hearing_on = None
+    if prior and prior[1] and prior[1] != hearing_on:
+        connection.execute(
+            """UPDATE deadline_event_delivery SET lease_token = NULL, available_at = ?
+               WHERE event_id = ? AND delivered = 0 AND lease_token IS NOT NULL""",
+            (stamp, _default_notice_event_id(*key[:2], prior[1])),
+        )
+    connection.execute(
+        """INSERT INTO watch_default_notice_alerts VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT DO UPDATE SET observed_at = excluded.observed_at,
+           consent_at = excluded.consent_at, hearing_on = excluded.hearing_on""",
+        (*key, stamp, consent_at, hearing_on),
+    )
+    if hearing_on:
+        connection.execute(
+            "INSERT OR IGNORE INTO deadline_event_delivery (event_id, available_at) VALUES (?, ?)",
+            (_default_notice_event_id(*key[:2], hearing_on), stamp),
+        )
+
+
 def _withhold_deadline(connection, user_id, key_hash, observed, *, bbl, consent_at, changes,
-                       reason, change="needs_review"):
+                       reason, change="needs_review", alert_hearing=None):
     stamp = observed.isoformat(timespec="microseconds")
     key = (user_id, key_hash, bbl)
     visible = connection.execute(
-        """SELECT d.payload FROM watch_deadlines AS d
+        """SELECT d.payload, d.observed_at FROM watch_deadlines AS d
            WHERE d.user_id = ? AND d.key_hash = ? AND d.bbl = ? AND d.consent_at = ? AND d.observed_at <= ?
            AND NOT EXISTS (SELECT 1 FROM withheld_watch_deadlines AS w
                            WHERE w.user_id = d.user_id AND w.key_hash = d.key_hash AND w.bbl = d.bbl
@@ -644,6 +686,10 @@ def _withhold_deadline(connection, user_id, key_hash, observed, *, bbl, consent_
            WHERE excluded.observed_at >= withheld_watch_deadlines.observed_at""",
         (*key, stamp, consent_at, *key, stamp),
     )
+    if cursor.rowcount:
+        if visible and visible[1] == stamp:
+            alert_hearing = None
+        _set_default_notice_alert(connection, key, stamp, consent_at, alert_hearing, fence=True)
     if cursor.rowcount and visible:
         prior = json.loads(visible[0])
         _invalidate_deadline_lease(connection, prior, stamp)
@@ -687,7 +733,7 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                       for bbl, owners in by_bbl.items()}
         for location, owners in by_bbl.items():
             for owner, consent_at in owners.items():
-                for table in _deadline_tables(location):
+                for table in (*_deadline_tables(location), "watch_default_notice_alerts"):
                     connection.execute(
                         f"DELETE FROM {table} WHERE user_id = ? AND bbl = ? AND consent_at != '' AND consent_at < ?",
                         (owner, location, consent_at),
@@ -704,9 +750,12 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                 complete &= {bbl for bbl, _ in seen}
             for location in sorted(complete & by_bbl.keys()):
                 for owner, consent_at in by_bbl[location].items():
+                    scope = (owner, location, observed.isoformat(timespec="microseconds"))
                     prior = connection.execute(
-                        "SELECT key_hash FROM watch_deadlines WHERE user_id = ? AND bbl = ? AND observed_at < ?",
-                        (owner, location, observed.isoformat(timespec="microseconds")),
+                        """SELECT key_hash FROM watch_deadlines WHERE user_id = ? AND bbl = ? AND observed_at < ?
+                           UNION SELECT key_hash FROM watch_default_notice_alerts
+                           WHERE user_id = ? AND bbl = ? AND observed_at < ? AND hearing_on IS NOT NULL""",
+                        (*scope, *scope),
                     ).fetchall()
                     for (key_hash,) in prior:
                         if (location, key_hash) not in seen:
@@ -753,8 +802,10 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                     trigger["holiday_calendar"] = holiday_calendar
                 reply = run_playbook(playbook_id, trigger, user_id=user_id, now=now, dry_run=True)
                 if reply["answer"] == facts.UNKNOWN:
-                    withheld = _withhold_deadline(connection, user_id, key_hash, observed, bbl=bbl, consent_at=consent_at,
-                                                  changes=changes, reason="insufficient_evidence")
+                    alert_hearing = hearing_on.isoformat() if missed and reply["reason"] == MISSING_NOTICE_REASON else None
+                    withheld = _withhold_deadline(connection, user_id, key_hash, observed, bbl=bbl,
+                                                  consent_at=consent_at, changes=changes,
+                                                  reason="insufficient_evidence", alert_hearing=alert_hearing)
                     if missed and withheld:
                         unknown_defaults.append({
                             "user_id": user_id, "key_hash": key_hash, "hearing_on": hearing_on.isoformat(),
@@ -766,6 +817,9 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                 deadline["source_fact"]["place"] = {"bbl": bbl}
                 change, notification_due = _store_deadline(connection, deadline, observed, bbl=bbl, consent_at=consent_at,
                                                            changes=changes)
+                if change is not None:
+                    _set_default_notice_alert(connection, (user_id, key_hash, bbl),
+                                              observed.isoformat(timespec="microseconds"), consent_at, None)
                 if change is not None and (change != "unchanged" or notification_due):
                     item = {"change": change, "hearing_on": hearing_on.isoformat(), "deadline": deadline}
                     if missed:
@@ -793,7 +847,8 @@ def run_overnight_checks(snapshot, watches, *, now: str, key_secret: bytes, defa
     publication time. Pass reopening_history only when known, and a trusted
     holiday_calendar covering the filing date.
     OATH snapshot rows cannot supply a notice date. Notification flags indicate
-    first discovery. Use reserve_missed_hearing_notifications for delivery.
+    first discovery. Use reserve_missed_hearing_notifications for delivery of
+    both calculated deadlines and check-your-notice alerts without a deadline.
     A withheld deadline yields a non-delivery change with the owner, opaque
     deadline ID and a reason code. Missing rows in complete coverage yield
     removed; conflicting or insufficient evidence yields needs_review.
@@ -839,6 +894,7 @@ def _revision(deadline, consent_at):
 
 
 def _delivery_candidates(connection, watches, clock, today, *, missed, horizon_days):
+    watches = tuple(watches)
     through = today + timedelta(days=min(horizon_days, (date.max - today).days))
     earliest = (clock - MAX_SNAPSHOT_AGE).isoformat(timespec="microseconds")
     rows = _authorized_deadlines(connection, watches, clock, watch_only=not missed)
@@ -857,7 +913,28 @@ def _delivery_candidates(connection, watches, clock, today, *, missed, horizon_d
             if hearing_on is None or hearing_on < today or due > through:
                 continue
         deadline["status"] = _deadline_status(due, today)
-        yield _event_id(deadline, missed=missed), deadline, _revision(deadline, consent_at)
+        routing = {"kind": "missed_hearing_notification"} if missed else {"topic": "deadline.due"}
+        yield _event_id(deadline, missed=missed), deadline, _revision(deadline, consent_at), routing
+    if missed:
+        yield from _default_notice_candidates(connection, watches, clock, earliest)
+
+
+def _default_notice_candidates(connection, watches, clock, earliest):
+    active = _active_watches(connection, watches, clock)
+    current = clock.isoformat(timespec="microseconds")
+    rows = connection.execute(
+        """SELECT user_id, key_hash, bbl, consent_at, hearing_on FROM watch_default_notice_alerts
+           WHERE hearing_on IS NOT NULL AND observed_at BETWEEN ? AND ?
+           ORDER BY user_id, key_hash, bbl""", (earliest, current),
+    )
+    for owner, key_hash, bbl, consent_at, hearing_on in rows:
+        if active.get(bbl, {}).get(owner) != consent_at:
+            continue
+        event_id = _default_notice_event_id(owner, key_hash, hearing_on)
+        revision = sha256(json.dumps([event_id, bbl, consent_at]).encode()).hexdigest()
+        payload = {"user_id": owner, "hearing_on": hearing_on, "source": DATASET, "guidance_url": OATH_REOPEN,
+                   "message": "OATH lists a default. If you are the respondent, check the default decision for its mailing or hand-delivery date."}
+        yield event_id, payload, revision, {"kind": DEFAULT_NOTICE_ALERT}
 
 
 def _reserve_events(watches, *, now, horizon_days, limit, missed):
@@ -873,7 +950,7 @@ def _reserve_events(watches, *, now, horizon_days, limit, missed):
     with closing(_open_deadlines()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         candidates = _delivery_candidates(connection, watches, clock, today, missed=missed, horizon_days=horizon_days)
-        for event_id, deadline, revision in candidates:
+        for event_id, payload, revision, routing in candidates:
             token = f"{uuid4().hex}.{revision}"
             if missed:
                 cursor = connection.execute(
@@ -890,11 +967,7 @@ def _reserve_events(watches, *, now, horizon_days, limit, missed):
                     (event_id, expires, token, current),
                 )
             if cursor.rowcount:
-                envelope = {"event_id": event_id, "lease_token": token, "payload": deadline}
-                if missed:
-                    envelope["kind"] = "missed_hearing_notification"
-                else:
-                    envelope["topic"] = "deadline.due"
+                envelope = {"event_id": event_id, "lease_token": token, "payload": payload, **routing}
                 events.append(envelope)
                 if len(events) == limit:
                     break
@@ -923,7 +996,7 @@ def dispatch_deadline_event(event, watches, *, now: str, accept) -> bool:
     if today is None:
         raise ValueError("Invalid deadline delivery clock.")
     event_id, token = event["event_id"], event["lease_token"]
-    missed = event.get("kind") == "missed_hearing_notification"
+    missed = event.get("kind") in ("missed_hearing_notification", DEFAULT_NOTICE_ALERT)
     dispatch_token = uuid4().hex
     with closing(_open_deadlines()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -945,15 +1018,13 @@ def dispatch_deadline_event(event, watches, *, now: str, accept) -> bool:
             ).fetchone():
                 return False
             candidates = _delivery_candidates(connection, watches, clock, today, missed=missed, horizon_days=90)
-            deadline = next((row for key, row, revision in candidates if key == event_id and token.endswith(f".{revision}")), None)
+            matched = next(((payload, routing) for key, payload, revision, routing in candidates
+                            if key == event_id and token.endswith(f".{revision}")
+                            and all(event.get(field) == value for field, value in routing.items())), None)
             accepted = False
-            if deadline is not None:
-                message = {"event_id": event_id, "payload": deadline}
-                if missed:
-                    message["kind"] = "missed_hearing_notification"
-                else:
-                    message["topic"] = "deadline.due"
-                accepted = accept(message) is True
+            if matched is not None:
+                payload, routing = matched
+                accepted = accept({"event_id": event_id, "payload": payload, **routing}) is True
             _finish_deadline_event(connection, event_id, dispatch_token, delivered=accepted, clock=clock)
             return accepted
     except Exception:
