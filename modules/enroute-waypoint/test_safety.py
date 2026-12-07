@@ -92,6 +92,16 @@ class VisionSafety(unittest.TestCase):
         self.observations["street_signs"] = ["W 23rd St"]
         self.assert_fallback(self.evaluate())
 
+    def test_standalone_letter_is_not_a_directional_prefix(self):
+        self.instruction["street_name"] = "East Street"
+        self.observations["street_signs"] = ["E St"]
+        self.assert_fallback(self.evaluate())
+
+    def test_duplicate_observation_key_cannot_override_wrong_street(self):
+        reply = json.dumps({**self.observations, "street_signs": ["W 23rd St"]})
+        reply = reply[:-1] + ', "street_signs": ["E 23rd St"]}'
+        self.assert_fallback(validate_vision_result(reply, self.instruction, self.gps))
+
     def test_model_directions_and_safety_claims_are_ignored(self):
         self.observations.update(direction_icon="left", directions="Turn left", safety="Safe to cross")
         result = self.evaluate()

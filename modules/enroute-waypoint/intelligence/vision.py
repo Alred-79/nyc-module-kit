@@ -78,7 +78,7 @@ def default_bedrock_call(image_bytes, image_format, prompt, *, on_response=None)
             {"text": prompt},
         ]}],
         inferenceConfig={"maxTokens": max_tokens},
-        requestMetadata={"module": MODULE},  # so the owner can see our share of the Bedrock cost
+        requestMetadata={"module": MODULE},  # label invocation logs by module
     )
     blocks = response.get("output", {}).get("message", {}).get("content", [])
     model_text = "".join(block["text"] for block in blocks if isinstance(block.get("text"), str))

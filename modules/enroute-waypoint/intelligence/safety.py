@@ -38,6 +38,15 @@ ADVICE_WORDS = re.compile(
     r"safe\w*|unsafe|danger\w*|clear to|ignore)\b", re.IGNORECASE)
 
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
 def _observation_object(model_text):
     """Read one JSON object from a reply that may also contain prose."""
     if not isinstance(model_text, str):
@@ -46,7 +55,7 @@ def _observation_object(model_text):
     if start < 0:
         return {}
     try:
-        payload, end = json.JSONDecoder().raw_decode(model_text, start)
+        payload, end = json.JSONDecoder(object_pairs_hook=_unique_object).raw_decode(model_text, start)
     except (ValueError, RecursionError):
         return {}
     # An additional object makes it ambiguous which report to trust.
@@ -61,7 +70,8 @@ def _street_key(value):
         return ()
     suffix = words[-1].removesuffix(PERIOD)
     words[-1] = STREET_SUFFIXES.get(suffix, suffix)
-    if len(words) > 1:
+    # In "E St" the E is the entire name, so it is not a directional prefix.
+    if len(words) > 2 or (len(words) == 2 and words[-1] not in STREET_SUFFIXES.values()):
         prefix = words[0].removesuffix(PERIOD)
         words[0] = STREET_PREFIXES.get(prefix, prefix)
     # City signs say "E 16 St" where maps say "East 16th Street".
