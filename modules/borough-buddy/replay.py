@@ -7,6 +7,18 @@ from pathlib import Path
 from service import Service
 
 
+def replay_report_lookup(report_id, verification_id):
+    """Synthetic stand-in for the owner's report_query: a replayed, verified elevator report."""
+    return {
+        "report": {"report_id": "fixture-report", "kind": "elevator_out", "state": "verified",
+                   "replayed": True, "origin": "replayed"},
+        "verification": {"verification_id": "fixture-verification", "report_id": "fixture-report",
+                         "result": "verified", "official_status": "disagrees",
+                         "sources": [{"name": "MTA elevator feed", "dataset_id": "synthetic",
+                                      "as_of": "2026-12-12T13:08:00-05:00"}]},
+    }
+
+
 def build_fixture(window, route_departure_limit):
     circle = "synthetic-builders"
     names = {"demo-1": "Avery", "demo-2": "Chris", "demo-3": "Dana", "demo-4": "Sam"}
@@ -24,7 +36,8 @@ def build_fixture(window, route_departure_limit):
     service = Service(venues=venues, demo_circle_id=circle,
                       clock=lambda: datetime(2026, 12, 6, 12, tzinfo=timezone.utc),
                       event_validator=lambda payload: payload == event,
-                      route_departure_limit=route_departure_limit)
+                      route_departure_limit=route_departure_limit,
+                      report_lookup=replay_report_lookup)
     for member in names:
         service.register_profile({
             "id": member, "age": 27, "home": {"lat": 40.495, "lon": -74.446},
@@ -55,6 +68,7 @@ def replay():
         stages.append({
             "title": title, "version": visible["version"], "state": visible["status"],
             "venue": visible["venue"]["name"], "start": visible["start"], "end": visible["end"],
+            "source": visible.get("update_source"),
             "members": [(name, visible["member_status"][service._plan_pseudonym(plan["plan_id"], member)])
                         for member, name in names.items()],
         })
@@ -91,7 +105,9 @@ def render_html(stages):
         cards.append(
             f"<section><h2>{escape(step['title'])}</h2>"
             f"<p>Plan version {step['version']} · {escape(step['state'].title())}</p>"
-            f"<p>{escape(step['venue'])} · {start}–{end} ET</p><ul>{members}</ul></section>"
+            f"<p>{escape(step['venue'])} · {start}–{end} ET</p>"
+            + (f"<p><em>{escape(step['source'])}</em></p>" if step.get("source") else "")
+            + f"<ul>{members}</ul></section>"
         )
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
@@ -118,6 +134,8 @@ def main():
     for step in stages:
         members = ", ".join(f"{name}: {status}" for name, status in step["members"])
         print(f"v{step['version']} · {step['state']} · {step['venue']} · {members}")
+        if step.get("source"):
+            print(f"    {step['source']}")
 
 
 if __name__ == "__main__":

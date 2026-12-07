@@ -13,6 +13,9 @@ class RouteReplay(unittest.TestCase):
         self.assertEqual({status for _, status in changed["members"]}, {"waiting"})
         self.assertEqual([status for _, status in pending["members"]].count("accepted"), 3)
         self.assertEqual({status for _, status in final["members"]}, {"accepted"})
+        self.assertIsNone(original["source"])
+        self.assertIn("replayed elevator report", changed["source"])
+        self.assertIn("MTA elevator feed, as of 13:08 ET on Dec 12", changed["source"])
 
     def test_card_escapes_text_and_excludes_private_fields(self):
         stages = replay()
