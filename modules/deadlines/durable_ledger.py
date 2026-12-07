@@ -89,15 +89,21 @@ class DurableLedger:
                 ledger.autonomy_enabled = args[0]
                 result = {'enabled': args[0]}
             elif method == 'expire_due':
+                expired_actions = 0
                 for action in ledger._actions.values():
+                    was_pending = action['status'] == 'proposed'
                     ledger._expire(action)
-                result = {'expired_actions': 0}
+                    expired_actions += was_pending and action['status'] == 'expired'
+                result = {'expired_actions': expired_actions, 'expired_grants': 0}
             else:
                 result = getattr(ledger, method)(*args, **kwargs)
             if method == 'expire_due':
+                expired_grants = 0
                 for grant in ledger._grants.values():
                     if not grant.get('revoked_at') and not grant.get('expired_at') and datetime.fromisoformat(grant['expires_at']) <= self.clock():
                         grant['expired_at'] = self.clock().isoformat()
+                        expired_grants += 1
+                result['expired_grants'] = expired_grants
             events = []
             for action_id, action in ledger._actions.items():
                 old = old_actions.get(action_id)

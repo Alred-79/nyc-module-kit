@@ -112,6 +112,17 @@ def ack_due(deadline_id):
     return _book().ack_due(deadline_id)
 
 
+def expire_ledger_items():
+    """Host scheduler hook; persistent mode emits expiry events to the outbox."""
+    store = _store()
+    if not hasattr(store, "expire_due"):
+        return {"expired_actions": 0, "expired_grants": 0}
+    return store.expire_due()
+
+
+jobs = [{"name": "expire-ledger-items", "every": "1m", "run": expire_ledger_items}]
+
+
 def render_packet(kind, facts, *, user_id, lang="en", goal_id=None):
     # A source URL and consent marker supplied by the caller are not proof.
     # The owner must install a trusted fact resolver, an E2B job and S3 storage

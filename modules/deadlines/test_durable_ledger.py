@@ -74,3 +74,33 @@ class DurableLedgerTests(unittest.TestCase):
             DurableLedger(self.path, self.clock).create_grant('u1', 'hearing_reminder',
                 {'kind': 'calendar', 'id': 'default'}, {'max_per_day': 3, 'max_distance_km': 0},
                 (self.now + timedelta(days=5)).isoformat())
+
+    def test_expiry_scheduler_persists_action_and_grant_events(self):
+        ledger = DurableLedger(self.path, self.clock)
+        action = ledger.propose_action('u1', type='hearing_reminder', tier='A',
+            payload={'calendar_id': 'default', 'starts_at': (self.now + timedelta(days=1)).isoformat()},
+            preview='Reminder', ttl_seconds=60)
+        grant = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'calendar', 'id': 'default'},
+                                    {'max_per_day': 3}, (self.now + timedelta(seconds=60)).isoformat())
+        self.now += timedelta(seconds=61)
+        restarted = DurableLedger(self.path, self.clock)
+        outcome = restarted.expire_due()
+        self.assertEqual(outcome, {'expired_actions': 1, 'expired_grants': 1})
+        self.assertEqual([event['topic'] for event in restarted.pending_events()],
+                         ['action.proposed', 'grant.changed', 'action.expired', 'grant.changed'])
+        self.assertEqual(restarted.pending_events()[-1]['payload']['change'], 'expired')
+        self.assertEqual(restarted.expire_due(), {'expired_actions': 0, 'expired_grants': 0})
+
+    def test_expiry_boundary_repeat_and_revoked_grant(self):
+        ledger = DurableLedger(self.path, self.clock)
+        action = ledger.propose_action('u1', type='hearing_reminder', tier='A',
+            payload={'calendar_id': 'default', 'starts_at': (self.now + timedelta(days=1)).isoformat()},
+            preview='Reminder', ttl_seconds=60)
+        grant = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'calendar', 'id': 'default'},
+                                    {'max_per_day': 3}, (self.now + timedelta(seconds=60)).isoformat())
+        self.now += timedelta(seconds=60)
+        self.assertEqual(ledger.expire_due(), {'expired_actions': 1, 'expired_grants': 1})
+        count = len(ledger.pending_events())
+        self.assertEqual(ledger.expire_due(), {'expired_actions': 0, 'expired_grants': 0})
+        self.assertEqual(len(DurableLedger(self.path, self.clock).pending_events()), count)
+        self.assertEqual([event['topic'] for event in ledger.pending_events()].count('action.expired'), 1)
