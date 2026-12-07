@@ -13,6 +13,7 @@ Branch: `food-carts` · module: `deadlines` · checkpoint: 2026-12-07
 - `fixtures/synthetic_summons_cases.json` and `evaluation.py`: ten persisted synthetic cases with expected states. These are a smoke test, not a real-history replay score.
 - `backtest.py`: computes observed hearing lead time from sanitized first-seen snapshots, with New York dates, duplicate suppression, and explicit unknowns. No historical snapshots are included yet, so no performance claim is available.
 - `packets.py`: validates a small allowlist of fact fields and renders text-only `hearing_checklist` and `heat_log` PDFs with ReportLab for offline visual previews. Caller-supplied URLs and consent markers are **not proof**; the token-facing `service.render_packet` fails closed until the owner provides a trusted fact resolver, E2B rendering, and S3 storage. Install `modules/deadlines/requirements.txt` for local previews. Synthetic hearing and heat PDFs were rendered and visually inspected on 2026-12-07.
+- `sandbox_runtime.py`: a tested E2B packet lifecycle wrapper that requests the `nyc-pdf` template, creates a fresh sandbox with internet off, enforces a 60-second maximum, kills it in `finally`, and records one lifecycle result. It is not yet wired to packets and has only been exercised with a fake SDK sandbox; live E2B credentials and a built template are still needed.
 - `test_verification.py` and `test_ledger.py`: offline tests, including ten synthetic labelled summons cases. Recorded OATH replay fixtures are still needed.
 
 Run from the repository root:
