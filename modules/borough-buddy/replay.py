@@ -7,8 +7,7 @@ from pathlib import Path
 from service import Service
 
 
-def replay():
-    window = ["2026-12-12T14:00:00-05:00", "2026-12-12T16:00:00-05:00"]
+def build_fixture(window, route_departure_limit):
     circle = "synthetic-builders"
     names = {"demo-1": "Avery", "demo-2": "Chris", "demo-3": "Dana", "demo-4": "Sam"}
     venues = [
@@ -25,7 +24,7 @@ def replay():
     service = Service(venues=venues, demo_circle_id=circle,
                       clock=lambda: datetime(2026, 12, 6, 12, tzinfo=timezone.utc),
                       event_validator=lambda payload: payload == event,
-                      route_departure_limit=lambda *_: datetime.fromisoformat("2026-12-12T15:31:00-05:00"))
+                      route_departure_limit=route_departure_limit)
     for member in names:
         service.register_profile({
             "id": member, "age": 27, "home": {"lat": 40.495, "lon": -74.446},
@@ -39,8 +38,16 @@ def replay():
         })
 
     plan, = service.form_groups()
+    event["plan_id"] = plan["plan_id"]
+    return service, plan, event, names
+
+
+def replay():
+    window = ["2026-12-12T14:00:00-05:00", "2026-12-12T16:00:00-05:00"]
+    service, plan, event, names = build_fixture(
+        window, lambda *_: datetime.fromisoformat("2026-12-12T15:31:00-05:00")
+    )
     pid = plan["plan_id"]
-    event["plan_id"] = pid
     stages = []
 
     def capture(title):

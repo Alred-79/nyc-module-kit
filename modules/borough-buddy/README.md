@@ -44,6 +44,14 @@ open /tmp/borough-buddy-route-replay.html
 
 The coordinator confirms version 2, processes a synthetic route report through the replay validator, clears member responses for version 3, then confirms only after all four members explicitly accept. The terminal prints the same stages. The replay uses fictional residents, venues and report references. Shared host integration and a replay of an actual enRoute event still need verification.
 
+Generate the 50-item review sheet with:
+
+```bash
+python3 modules/borough-buddy/evaluate_replans.py --csv /tmp/borough-buddy-review.csv
+```
+
+Each synthetic case records its expected and observed result. For each row, human reviewers record pass or fail for the route and meetup constraints, the clarity of the explanation, and whether private details stayed out of the output. Record a reviewer and a note for each failed or unclear case. Automated results are reported separately. Replace synthetic route inputs with approved official-history fixtures when available before submitting the shared demo evaluation. Ten poisoned-input checks are included in the module test suite for the shared attack suite handoff.
+
 ## Still required before the hackathon demo is complete
 
 1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.

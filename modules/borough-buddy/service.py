@@ -140,6 +140,8 @@ class Service:
         return new
 
     def respond(self, plan_id, user_id, choice, version, counter=None):
+        if not isinstance(plan_id, str) or type(version) is not int:
+            return {"status": "invalid", "reason": "invalid plan reference or version"}
         plan = self.plans.get(plan_id)
         if not plan or user_id not in plan["participants"] or plan["status"] == "cancelled":
             return {"status": "unknown", "reason": "plan unavailable"}
@@ -210,6 +212,8 @@ class Service:
 
     def draft_member_counter(self, plan_id, user_id, version, request):
         """Return a private preview. Only an explicit, separate response changes the plan."""
+        if not isinstance(plan_id, str) or type(version) is not int:
+            return {"status": "invalid", "reason": "invalid plan reference or version"}
         plan = self.plans.get(plan_id)
         if not plan or user_id not in plan["participants"] or plan["status"] == "cancelled":
             return {"status": "unknown", "reason": "plan unavailable"}
