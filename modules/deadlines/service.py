@@ -3,6 +3,7 @@
 The host must authenticate callers and keep web_only tools out of MCP/model access.
 """
 from importlib.util import module_from_spec, spec_from_file_location
+import os
 from pathlib import Path
 
 
@@ -22,7 +23,9 @@ def _load(name):
 def _store():
     global _ledger
     if _ledger is None:
-        _ledger = _load("ledger").Ledger()
+        path = os.environ.get("DEADLINES_LEDGER_PATH")
+        _ledger = (_load("durable_ledger").DurableLedger(path)
+                   if path else _load("ledger").Ledger())
     return _ledger
 
 
