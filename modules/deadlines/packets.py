@@ -1,23 +1,241 @@
-"""Cited PDF evidence packet builder (Track B).
+"""Approval-gated offline PDF packets built from allowlisted facts."""
 
-Must-ship packet kinds:
-- hearing_checklist (for Never Default)
-- heat_log (for Home & Housing)
-
-TODO (Track B):
-- Render real PDFs inside an E2B sandbox (internet off, no keys) and upload to S3.
-- Add wording/privacy lints (0 banned words, 0 third-party names, every date cited).
-"""
 from __future__ import annotations
 
+from datetime import date
+from hashlib import sha256
+import math
+import re
+from textwrap import wrap
 from typing import Any
 
 try:
-    from .ledger import DEFAULT_LEDGER, InMemoryLedger
+    from .cards_render import BANNED_PHRASES, UNOFFICIAL_NOTICE, mask_summons_number
+    from .ledger import DEFAULT_LEDGER, SQLiteLedger
+    from .playbooks import FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE, OATH_RESCHEDULE
+    from .verify_summons import _parse_instant, parse_sane_date
 except ImportError:
-    from ledger import DEFAULT_LEDGER, InMemoryLedger
+    from cards_render import BANNED_PHRASES, UNOFFICIAL_NOTICE, mask_summons_number
+    from ledger import DEFAULT_LEDGER, SQLiteLedger
+    from playbooks import FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE, OATH_RESCHEDULE
+    from verify_summons import _parse_instant, parse_sane_date
 
-SUPPORTED_KINDS = frozenset({"hearing_checklist", "heat_log"})
+UNKNOWN = "UNKNOWN"
+TITLES = {"hearing_checklist": "Hearing checklist", "heat_log": "Heat log"}
+SUPPORTED_KINDS = frozenset(TITLES)
+OATH_SOURCE = "jz4z-kudi"
+HPD_SOURCE = "ygpa-z7cr"
+USER_SOURCE = "user_reading"
+NOTICE_SOURCE = "user_default_notice"
+HPD_GUIDANCE = "https://www.nyc.gov/site/hpd/services-and-information/heat-and-hot-water-information.page"
+SOURCES = {
+    OATH_SOURCE: "NYC Open Data / OATH Hearings Division Case Status (jz4z-kudi)",
+    HPD_SOURCE: "NYC Open Data / HPD complaints and problems (ygpa-z7cr)",
+    "KNYC": "National Weather Service / KNYC station",
+    "NWS": "National Weather Service",
+    USER_SOURCE: "User-provided temperature log",
+    NOTICE_SOURCE: "User-provided OATH default notice",
+}
+HEARING_FIELDS = {
+    "hearing_on": ("Hearing date", ("hearing_on", "hearing_date")),
+    "prep_by": ("Prepare by", ("prep_by", "prepare_by")),
+    "notice_on": ("Default notice mailed or hand-delivered", ("notice_on", "default_notice_delivered_on")),
+    "request_by": ("First-request deadline", ("request_by",)),
+    "summons_masked": ("Summons", ("summons_masked", "summons_number", "ticket_number")),
+}
+HEAT_FIELDS = {
+    "observed_at": ("Observed at", ("observed_at", "measured_at", "date")),
+    "indoor_f": ("Indoor reading (F)", ("indoor_f", "indoor_temperature_f", "temperature_f")),
+    "outdoor_f": ("Outdoor reading (F)", ("outdoor_f", "outdoor_temperature_f", "temperature_f")),
+    "complaint_count": ("HPD heat complaints", ("complaint_count", "heat_complaint_count")),
+}
+HEAT_FIELDS_BY_SOURCE = {
+    USER_SOURCE: ("observed_at", "indoor_f"),
+    "NWS": ("observed_at", "outdoor_f"),
+    "KNYC": ("observed_at", "outdoor_f"),
+    HPD_SOURCE: ("observed_at", "complaint_count"),
+}
+MAX_FACTS = 100
+
+
+def _date_text(value: Any, reference: date) -> str:
+    if _parse_instant(value) is not None:
+        value = value[:10]
+    day = parse_sane_date(value, today=reference)
+    return day.isoformat() if day is not None else UNKNOWN
+
+
+def _timestamp(value: Any) -> str:
+    instant = _parse_instant(value)
+    return instant.isoformat().replace("+00:00", "Z") if instant is not None else UNKNOWN
+
+
+def _summons(value: Any) -> str:
+    if isinstance(value, str):
+        if re.fullmatch(r"[0-9]{9}[0-9A-Za-z]", value):
+            return mask_summons_number(value)
+        if re.fullmatch(r"\*{4,6}[0-9]{3}[0-9A-Za-z]", value):
+            return value
+    return UNKNOWN
+
+
+def _reading(value: Any) -> float | int | str:
+    if type(value) in (float, int) and -150 <= value <= 250 and math.isfinite(value):
+        return value
+    return UNKNOWN
+
+
+def _project_facts(kind: str, facts: list[dict[str, Any]], user_id: str, *, stored: bool = False) -> list[dict[str, Any]]:
+    if not isinstance(facts, list) or not 1 <= len(facts) <= MAX_FACTS:
+        raise ValueError(f"A packet requires 1 to {MAX_FACTS} facts.")
+    projected = []
+    for fact in facts:
+        if not isinstance(fact, dict):
+            raise ValueError("Packet facts must be objects.")
+        if not stored and isinstance(fact.get("source_fact"), dict):
+            if fact.get("user_id") != user_id:
+                continue
+            deadline = fact
+            fact = deadline["source_fact"]
+            source_values = fact.get("value")
+            fact = {
+                **fact,
+                "value": {
+                    **(source_values if isinstance(source_values, dict) else {}),
+                    **{key: deadline.get(key) for key in ("kind", "due_on", "cite")},
+                },
+            }
+        source = fact.get("source")
+        if not stored and source == f"user:{user_id}":
+            source = NOTICE_SOURCE if kind == "hearing_checklist" and fact.get("kind") == "oath_default_notice" else USER_SOURCE
+        elif not stored and source in (USER_SOURCE, NOTICE_SOURCE):
+            source = None
+        if not isinstance(source, str):
+            continue
+        if kind == "hearing_checklist":
+            if source not in (OATH_SOURCE, NOTICE_SOURCE):
+                continue
+            fields = HEARING_FIELDS
+            selected = ("notice_on", "request_by") if source == NOTICE_SOURCE else HEARING_FIELDS
+        else:
+            if source not in HEAT_FIELDS_BY_SOURCE:
+                continue
+            fields = HEAT_FIELDS
+            selected = HEAT_FIELDS_BY_SOURCE[source]
+
+        fetched_at = _timestamp(fact.get("fetched_at") or fact.get("as_of"))
+        reference = date.fromisoformat(fetched_at[:10]) if fetched_at != UNKNOWN else None
+        raw = fact.get("value")
+        values = raw if isinstance(raw, dict) else {}
+        values = {**values}
+        # Accept the playbook's deadline shape only with the matching rule citation.
+        if kind == "hearing_checklist":
+            cite = values.get("cite")
+            cite_url = cite.get("url") if isinstance(cite, dict) else None
+            if values.get("kind") == "missed_hearing_first_request" and cite_url == FIRST_REQUEST_CITE["url"]:
+                values["request_by"] = values.get("due_on")
+            elif not stored:
+                values.pop("request_by", None)
+            if values.get("kind") == "hearing_preparation" and cite_url == OATH_HEARINGS:
+                values["prep_by"] = values.get("due_on")
+        clean = {}
+        for name in selected:
+            _, aliases = fields[name]
+            value = next((values[key] for key in aliases if key in values), None)
+            if reference is None:
+                clean[name] = UNKNOWN
+            elif name == "summons_masked":
+                clean[name] = _summons(value)
+            elif name in ("indoor_f", "outdoor_f"):
+                clean[name] = _reading(value)
+            elif name == "complaint_count":
+                clean[name] = value if type(value) is int and 0 <= value <= 1_000_000 else UNKNOWN
+            elif name == "observed_at":
+                stamp = _timestamp(value)
+                observed_day = _date_text(value if stamp == UNKNOWN else stamp, reference)
+                clean[name] = stamp if observed_day != UNKNOWN and stamp != UNKNOWN else observed_day
+            else:
+                clean[name] = _date_text(value, reference)
+        projected.append({
+            "source": source,
+            "fetched_at": fetched_at,
+            "value": clean,
+            "replayed": fact.get("replayed") is True,
+        })
+    if not projected:
+        raise ValueError("No supported source was supplied for this packet.")
+    return projected
+
+
+def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
+    if kind == "hearing_checklist":
+        lines = [
+            "Confirm the hearing date and how to respond with OATH.",
+            "Gather your summons and supporting records. Use OATH's official instructions.",
+            f"Official hearing guidance: {OATH_HEARINGS}",
+            f"Rescheduling: {OATH_RESCHEDULE}",
+            f"Missed hearings: {OATH_MISSED_HEARING_CITE['url']}",
+            "OATH decides whether to grant a new hearing. This checklist is not legal advice.",
+        ]
+        fields = HEARING_FIELDS
+    else:
+        lines = [
+            "Readings are recorded observations. HPD determines whether heat requirements were met.",
+            "Use the official agency instructions to seek help. This log is not a legal finding.",
+            f"Official heat and hot water guidance: {HPD_GUIDANCE}",
+        ]
+        fields = HEAT_FIELDS
+    lines.append("")
+    for index, fact in enumerate(facts, 1):
+        lines.append(f"[{index}] {SOURCES[fact['source']]}")
+        lines.append(f"Source snapshot or retrieval time: {fact['fetched_at']}")
+        if fact["replayed"]:
+            lines.append("Replayed data.")
+        for name, value in fact["value"].items():
+            lines.append(f"{fields[name][0]}: {value} [{index}]")
+        if fact["value"].get("prep_by", UNKNOWN) != UNKNOWN:
+            lines.append("The prepare-by date is a planning recommendation.")
+        if fact["value"].get("request_by", UNKNOWN) != UNKNOWN:
+            lines.append(f"First-request rule: {FIRST_REQUEST_CITE['url']}")
+        lines.append("")
+    if any(phrase in "\n".join(lines).lower() for phrase in BANNED_PHRASES):
+        raise ValueError("Packet wording failed validation.")
+    return lines
+
+
+def _pdf_document(title: str, lines: list[str]) -> bytes:
+    """Build a PDF 1.4 document with standard Courier and a byte-offset xref."""
+    wrapped = [item for line in lines for item in (wrap(line, width=90) or [""])]
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"]
+    page_refs = []
+    for start in range(0, len(wrapped), 46):
+        page_number = len(objects) + 1
+        page_refs.append(f"{page_number} 0 R")
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {page_number + 1} 0 R >>".encode("ascii")
+        )
+        text_lines = [title, UNOFFICIAL_NOTICE, "", *wrapped[start:start + 46]]
+        commands = ["BT", "/F1 9 Tf", "38 750 Td", "14 TL"]
+        for line in text_lines:
+            escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            commands.append(f"({escaped}) Tj T*")
+        commands.append("ET")
+        stream = "\n".join(commands).encode("ascii") + b"\n"
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream")
+    objects[1] = f"<< /Type /Pages /Kids [{' '.join(page_refs)}] /Count {len(page_refs)} >>".encode("ascii")
+
+    document = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(document))
+        document.extend(f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n")
+    xref = len(document)
+    document.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode("ascii"))
+    for offset in offsets[1:]:
+        document.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    document.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("ascii"))
+    return bytes(document)
 
 
 def render_packet(
@@ -27,20 +245,55 @@ def render_packet(
     user_id: str,
     lang: str = "en",
     goal_id: str | None = None,
-    ledger: InMemoryLedger | None = None,
+    ledger: SQLiteLedger | None = None,
 ) -> dict[str, Any]:
-    """Propose a tier-L local PDF packet built strictly from cited facts."""
-    if kind not in SUPPORTED_KINDS:
-        raise ValueError(f"Unsupported packet kind: {kind} (expected one of {sorted(SUPPORTED_KINDS)})")
-    if not facts_list:
-        raise ValueError("Cannot build a packet without at least one cited fact")
-
-    target_ledger = ledger or DEFAULT_LEDGER
+    """Propose a tier-L action with sanitized facts bound to the approval hash."""
+    if not isinstance(kind, str) or kind not in SUPPORTED_KINDS:
+        raise ValueError("Unsupported packet kind.")
+    if lang != "en":
+        raise ValueError("Only the reviewed English packet templates are available.")
+    if not isinstance(user_id, str) or not user_id.strip():
+        raise ValueError("A packet requires a user.")
+    facts = _project_facts(kind, facts_list, user_id)
+    pdf_hash = sha256(_pdf_document(TITLES[kind], _packet_lines(kind, facts))).hexdigest()
+    target_ledger = ledger if ledger is not None else DEFAULT_LEDGER
     return target_ledger.propose_action(
         user_id,
         type=f"packet.{kind}",
         tier="L",
-        payload={"kind": kind, "lang": lang, "fact_count": len(facts_list)},
-        preview=f"Build {kind} PDF ({len(facts_list)} cited facts). Unofficial summary of public records.",
+        payload={
+            "kind": kind,
+            "lang": lang,
+            "fact_count": len(facts),
+            "filename": f"{kind}.pdf",
+            "format": "pdf",
+            "facts": facts,
+            "pdf_sha256": pdf_hash,
+        },
+        preview=f"Build {TITLES[kind]} PDF ({len(facts)} cited facts). {UNOFFICIAL_NOTICE}.",
         goal_id=goal_id,
     )
+
+
+def approved_packet_pdf(action_id: str, *, user_id: str, ledger: SQLiteLedger | None = None) -> bytes:
+    """Return the actual PDF for an executed tier-L action owned by this user."""
+    target_ledger = ledger if ledger is not None else DEFAULT_LEDGER
+    action = target_ledger.get_action(action_id)
+    if (
+        action is None or action["user_id"] != user_id
+        or action["tier"] != "L" or action["status"] != "executed"
+        or (action.get("receipt") or {}).get("ok") is not True
+    ):
+        raise PermissionError("Packet delivery requires an approved action owned by the requester.")
+    payload = action["payload"]
+    kind = payload.get("kind")
+    if (
+        not isinstance(kind, str) or kind not in SUPPORTED_KINDS
+        or action["type"] != f"packet.{kind}" or payload.get("lang") != "en"
+    ):
+        raise ValueError("The approved action is not a supported PDF packet.")
+    facts = _project_facts(kind, payload.get("facts"), user_id, stored=True)
+    pdf = _pdf_document(TITLES[kind], _packet_lines(kind, facts))
+    if sha256(pdf).hexdigest() != payload.get("pdf_sha256"):
+        raise ValueError("Packet contents changed. Preview and approve a new packet.")
+    return pdf

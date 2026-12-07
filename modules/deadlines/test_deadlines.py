@@ -1,9 +1,11 @@
 """Tests for verify_summons, playbooks, packets, and service contract (Track B)."""
 from datetime import date, datetime, timezone
 from email.message import Message
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -405,6 +407,142 @@ class OfflinePlaybookTests(unittest.TestCase):
         self.assertEqual(playbooks.deadlines_for("unrelated-user", now=self.now)["answer"], [])
         later = playbooks.deadlines_for("test-user", now="2027-04-08T12:00:00-04:00")
         self.assertEqual(later["answer"], [])
+
+
+class OfflinePdfPacketTests(unittest.TestCase):
+    fetched_at = "2026-12-07T12:00:00Z"
+
+    def setUp(self):
+        self.ledger = ledger.InMemoryLedger()
+        self.addCleanup(self.ledger.close)
+
+    def propose(self, kind, facts, **options):
+        return packets.render_packet(kind, facts, user_id="u1", ledger=self.ledger, **options)
+
+    def decide(self, action, choice="approve", **options):
+        return self.ledger.decide(
+            action["action_id"], choice, plan_hash=action["plan_hash"], user_id="u1", **options
+        )
+
+    def download(self, action, user_id="u1"):
+        return packets.approved_packet_pdf(action["action_id"], user_id=user_id, ledger=self.ledger)
+
+    def assert_pdf_structure(self, content):
+        self.assertTrue(content.startswith(b"%PDF-1.4\n"))
+        self.assertTrue(content.endswith(b"%%EOF\n"))
+        xref_offset = int(content.rsplit(b"startxref\n", 1)[1].splitlines()[0])
+        header, subsection, free, *rows = content[xref_offset:].splitlines()
+        self.assertEqual((header, free.split()), (b"xref", [b"0000000000", b"65535", b"f"]))
+        count = int(subsection.split()[1])
+        for number, row in enumerate(rows[:count - 1], 1):
+            offset = int(row.split()[0])
+            self.assertTrue(content[offset:].startswith(f"{number} 0 obj\n".encode()))
+        for stream in re.finditer(rb"/Length ([0-9]+) >>\nstream\n", content):
+            end = stream.end() + int(stream[1])
+            self.assertTrue(content[end:].startswith(b"endstream"))
+
+    def test_approved_hearing_checklist_has_citations_and_masks_identifying_data(self):
+        fact = {
+            "source": "jz4z-kudi",
+            "fetched_at": self.fetched_at,
+            "replayed": True,
+            "value": {
+                "hearing_date": "2027-01-19T00:00:00.000",
+                "prep_by": "2027-01-12",
+                "summons_number": "012345678X",
+                "respondent_last_name": "PRIVATE_NAME",
+                "photo": "PRIVATE_IMAGE",
+                "notes": "you are eligible",
+            },
+        }
+        action = self.propose("hearing_checklist", [fact])
+        self.assertEqual((action["tier"], action["status"]), ("L", "proposed"))
+        self.assertEqual(self.ledger.executor_registry.local_files, {})
+        with self.assertRaises(PermissionError):
+            self.download(action)
+        self.decide(action)
+        with self.assertRaises(PermissionError):
+            self.download(action, user_id="another-user")
+        content = self.download(action)
+        self.assert_pdf_structure(content)
+        self.assertEqual(sha256(content).hexdigest(), action["payload"]["pdf_sha256"])
+        for text in (
+            b"Hearing checklist", b"Hearing date: 2027-01-19 [1]", b"Prepare by: 2027-01-12 [1]",
+            b"******678X", b"2026-12-07T12:00:00Z", b"jz4z-kudi", b"Replayed data",
+            b"Unofficial summary of public records", b"OATH decides",
+        ):
+            self.assertIn(text, content)
+        for private in ("PRIVATE_NAME", "PRIVATE_IMAGE", "012345678X", "you are eligible"):
+            self.assertNotIn(private, json.dumps(action))
+            self.assertNotIn(private.encode(), content)
+        self.ledger.undo(action["action_id"])
+        with self.assertRaises(PermissionError):
+            self.download(action)
+
+    def test_heat_log_contains_only_authorized_sourced_readings(self):
+        def fact(source, **value):
+            return {"source": source, "fetched_at": self.fetched_at, "value": value}
+
+        action = self.propose("heat_log", [
+            fact("user:u1", temperature_f=58.5, observed_at="2026-12-06T23:00:00-05:00", apartment="PRIVATE_UNIT"),
+            fact("KNYC", temperature_f=41),
+            fact("ygpa-z7cr", complaint_count=3),
+            fact("user:another-user", temperature_f=99.5),
+            {"source": "KNYC", "value": {"temperature_f": 29}},
+        ])
+        self.decide(action)
+        content = self.download(action)
+        self.assert_pdf_structure(content)
+        for text in (
+            b"Heat log", b"Indoor reading", b"58.5 [1]", b"2026-12-07T04:00:00Z",
+            b"41 [2]", b"HPD heat complaints: 3 [3]", b"UNKNOWN [4]", b"HPD determines",
+        ):
+            self.assertIn(text, content)
+        for private in (b"PRIVATE_UNIT", b"99.5", b"29 [4]", b"another-user", b"user:u1"):
+            self.assertNotIn(private, content)
+
+    def test_missed_hearing_packet_cites_notice_and_first_request_rule(self):
+        source = {
+            "kind": "oath_default_notice", "source": "user:u1", "fetched_at": self.fetched_at,
+            "value": {"default_notice_delivered_on": "2026-12-01"},
+        }
+        deadline = {
+            "user_id": "u1", "kind": "missed_hearing_first_request", "due_on": "2027-02-14",
+            "source_fact": source, "cite": playbooks.FIRST_REQUEST_CITE,
+        }
+        action = self.propose("hearing_checklist", [deadline])
+        self.decide(action)
+        content = self.download(action)
+        self.assertIn(b"User-provided OATH default notice", content)
+        self.assertIn(b"2026-12-01 [1]", content)
+        self.assertIn(b"First-request deadline: 2027-02-14 [1]", content)
+        self.assertIn(b"subchapter-e-defaults.page", content)
+
+    def test_rejected_or_edited_pdf_cannot_be_delivered(self):
+        fact = {"source": "KNYC", "fetched_at": self.fetched_at, "value": {"temperature_f": 41}}
+        action = self.propose("heat_log", [fact])
+        edited = self.decide(action, "edit", edits={"facts": [{**fact, "value": {"temperature_f": 90}}]})
+        self.decide(edited)
+        with self.assertRaises(PermissionError):
+            self.download(action)
+        with self.assertRaisesRegex(ValueError, "contents changed"):
+            self.download(edited)
+
+    def test_invalid_packet_inputs_and_multipage_structure(self):
+        for kind, facts, options in (
+            ("unrecognized", [], {}),
+            ("heat_log", [], {}),
+            ("heat_log", [None], {}),
+            ("heat_log", [{"source": "private source"}], {}),
+            ("heat_log", [{"source": "KNYC"}], {"lang": "es"}),
+        ):
+            with self.subTest(kind=kind, facts=facts, options=options), self.assertRaises(ValueError):
+                self.propose(kind, facts, **options)
+        action = self.propose("heat_log", [{"source": "KNYC", "fetched_at": self.fetched_at}] * 20)
+        self.decide(action)
+        content = self.download(action)
+        self.assert_pdf_structure(content)
+        self.assertGreater(content.count(b"/Type /Page "), 1)
 
 
 class PlaybookAndPacketTests(unittest.TestCase):
