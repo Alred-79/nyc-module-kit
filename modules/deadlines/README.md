@@ -89,6 +89,7 @@ transport error, dataset-wide row limit, normalization collision, or source
 publication change rejects the snapshot. The recorder or scheduler should
 surface those failures and partial coverage. A date filter is pending an
 explicit coverage contract because filtering can hide conflicting revisions.
+`quality.building_row_limit_reached` counts still-authorized capped lots.
 The optional `NYC_OPEN_DATA_APP_TOKEN` is read from the environment and sent
 only as a header to the official endpoints.
 
@@ -115,7 +116,9 @@ rows have no current consent grant.
 Dispatch holds a SQLite write transaction during durable acceptance to
 serialize publication with local withdrawal and evidence changes. Keep
 `accept` bounded and do not reenter deadline storage. A slow adapter can
-block other writers until SQLite's busy timeout. The sink must deduplicate by
+block other writers until SQLite's 15-second busy timeout. The deadline store
+does not enable WAL automatically. Review sidecar retention, backups, and
+secure deletion before enabling it on a deployed store. The sink must deduplicate by
 `event_id` and acknowledge only after durable acceptance. A process failure
 after acceptance and before acknowledgement can result in a retry of the
 same ID. The deadline card follows the once-per-summons specification. The
@@ -149,8 +152,9 @@ the original identifiers or a trusted mapping before planning migration.
 ## PR #3 review resolution
 
 This table reconciles [Chris's original review](https://github.com/Jiefeng8/nyc-module-kit/pull/3#issuecomment-7495371391)
-against the local branch. It does not represent a combined validation with
-the divergent fork branch.
+against the local reconciliation with `af9ca17`. The fork's `food-carts`
+tip after PR #5 changed CI configuration and group membership. It is a
+separate integration target.
 
 | Finding | Status | Resolution or next decision |
 |---|---|---|

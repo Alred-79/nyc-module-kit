@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import date, datetime, timezone
 from email.message import Message
 from hashlib import sha256
-from http.client import IncompleteRead
+from http.client import BadStatusLine, IncompleteRead
 from io import BytesIO
 import json
 import os
@@ -406,6 +406,21 @@ class ReplayEvaluationTests(unittest.TestCase):
 
 
 class OathCollectionTests(unittest.TestCase):
+    def test_transport_closes_http_errors_and_sanitizes_protocol_failures(self):
+        body = BytesIO(b"untrusted error body")
+        denied = HTTPError(collect_oath.API, 403, "untrusted detail", None, body)
+        with patch.object(collect_oath, "urlopen", side_effect=denied) as request:
+            with self.assertRaisesRegex(ValueError, r"^NYC Open Data returned HTTP 403\.$"):
+                collect_oath._fetch_json(collect_oath.API)
+            request.assert_called_once()
+        self.assertTrue(body.closed)
+        with patch.object(collect_oath, "urlopen", side_effect=BadStatusLine("untrusted detail")) as request, patch.object(
+            collect_oath, "sleep"
+        ):
+            with self.assertRaisesRegex(ValueError, r"^NYC Open Data returned an invalid HTTP response\.$"):
+                collect_oath._fetch_json(collect_oath.CATALOG)
+            self.assertEqual(request.call_count, 2)
+
     def test_truncated_response_surfaces_a_sanitized_failure(self):
         with patch.object(collect_oath, "urlopen", side_effect=IncompleteRead(b"private-partial-body")), patch.object(collect_oath, "sleep"):
             with self.assertRaisesRegex(ValueError, "incomplete response"):
@@ -569,6 +584,14 @@ class OperationalOathCollectionTests(unittest.TestCase):
             self.collect("2027-01-01T12:00:00Z", self.row,
                          {**self.row, "ticket_number": self.row["ticket_number"].lower()})
 
+    def test_operational_aliases_keep_the_existing_case_sensitive_key_format(self):
+        for ticket in ("000000041B", "000000041b"):
+            expected = collect_oath.hmac.new(self.secret, f"oath-operational-hmac-sha256-v1:{ticket}".encode("ascii"),
+                                            sha256).hexdigest()
+            self.assertEqual(collect_oath.operational_ticket_alias(ticket, key_secret=self.secret), expected)
+        with self.assertRaises(ValueError):
+            collect_oath.operational_ticket_alias("0000-00041B", key_secret=self.secret)
+
     def test_newer_active_consent_wins_but_no_active_owner_means_no_requests(self):
         instant = datetime.fromisoformat("2027-01-01T12:00:00Z")
         revoked = {**self.watch, "active": False, "consent_at": "2026-11-30T00:00:00Z"}
@@ -577,6 +600,21 @@ class OperationalOathCollectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "active consented"):
                 collect_oath.collect_operational([self.watch, {**revoked, "consent_at": instant.isoformat()}],
                                                  key_secret=self.secret, fetch=lambda _: {}, clock=lambda: instant)
+
+    def test_explicit_revocation_fences_an_older_grant_in_either_input_order(self):
+        instant = datetime.fromisoformat("2027-01-01T12:00:00Z")
+        old_inactive = {**self.watch, "active": False, "consent_at": "2026-10-01T00:00:00Z",
+                        "revoked_at": "2026-12-15T00:00:00Z", "withdrawn_at": "2026-11-01T00:00:00Z"}
+        renewed = {**self.watch, "consent_at": "2026-12-16T00:00:00Z"}
+        for entries in ((self.watch, old_inactive), (old_inactive, self.watch)):
+            self.assertEqual(playbooks._consented_bbls(entries, instant), {})
+        self.assertTrue(playbooks._consented_bbls([old_inactive, renewed], instant))
+        self.assertEqual(playbooks._consented_bbls([{**self.watch, "revoked_at": old_inactive["revoked_at"]}], instant), {})
+        self.assertTrue(playbooks._consented_bbls([{**renewed, "revoked_at": old_inactive["revoked_at"]}], instant))
+        with patch.object(collect_oath, "urlopen") as network:
+            with self.assertRaisesRegex(ValueError, "active consented"):
+                collect_oath.collect_operational([self.watch, old_inactive], key_secret=self.secret, clock=lambda: instant)
+            network.assert_not_called()
 
     secret = b"synthetic-collector-test-material"
     runner_secret = b"synthetic-runner-test-material-32"
@@ -641,6 +679,7 @@ class OperationalOathCollectionTests(unittest.TestCase):
         with patch.object(collect_oath, "MAX_WATCH_ROWS", 2):
             snapshot = collect_oath.collect_operational(watches, key_secret=self.secret, fetch=fetch, clock=lambda: at, page_size=2)
         self.assertEqual(snapshot["incomplete_bbls"], {first: "lot_row_limit"})
+        self.assertEqual(snapshot["quality"]["building_row_limit_reached"], 1)
         self.assertEqual(snapshot["complete_bbls"], [second])
         self.assertEqual(len(snapshot["oath_rows"]), 1)
         changes = playbooks.run_overnight_checks(snapshot, watches, now=later, key_secret=self.runner_secret)["changes"]
@@ -976,6 +1015,7 @@ class OfflinePlaybookTests(unittest.TestCase):
     def test_initialized_database_does_not_take_a_migration_write_lock(self):
         with closing(playbooks._open_deadlines()) as writer:
             self.assertEqual(writer.execute("PRAGMA user_version").fetchone()[0], playbooks.DEADLINES_SCHEMA_VERSION)
+            self.assertEqual(writer.execute("PRAGMA busy_timeout").fetchone()[0], 15_000)
             writer.execute("BEGIN IMMEDIATE")
             # A competing write would fail immediately. The versioned
             # initialization and reads must work while this writer is open.
@@ -1470,6 +1510,8 @@ class OvernightNeverDefaultTests(unittest.TestCase):
             unknown, = result["unknown_defaults"]
             self.assertEqual(unknown["deadline"], "UNKNOWN")
             self.assertFalse(unknown["notification_due"])
+            self.assertTrue(unknown["notice_date_needed"])
+            self.assertEqual(unknown["handoff_urls"], [playbooks.OATH_REOPEN])
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"], [])
         item, = self.run_default(row, notices)["changes"]
         self.assertTrue(item["notification_due"])
@@ -1555,6 +1597,8 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         unknown, = result["unknown_defaults"]
         self.assertEqual(unknown["deadline"], "UNKNOWN")
         self.assertFalse(unknown["notification_due"])
+        self.assertFalse(unknown["notice_date_needed"])
+        self.assertEqual(unknown["handoff_urls"], [playbooks.FIRST_REQUEST_CITE["url"]])
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])["answer"], [])
 
     def test_reschedule_replaces_missed_deadline_and_old_notice_cannot_trigger_second_notice(self):
@@ -1600,6 +1644,14 @@ class OvernightNeverDefaultTests(unittest.TestCase):
 
 
 class OfflinePdfPacketTests(unittest.TestCase):
+    def test_checklist_masking_matches_supported_raw_format_without_revealing_identifiers(self):
+        fact = {"source": "jz4z-kudi", "fetched_at": self.fetched_at,
+                "value": {"hearing_on": "2027-01-19", "summons_number": "0123 456 78x"}}
+        action = self.propose("hearing_checklist", [fact])
+        self.decide(action)
+        pdf = self.download(action)
+        self.assertIn(b"******678X", pdf)
+        self.assertNotIn(b"0123 456 78x", pdf)
     def test_approved_hearing_download_requires_revalidation(self):
         fact = {"source": "jz4z-kudi", "fetched_at": self.fetched_at, "value": {"hearing_on": "2027-01-19"}}
         action = self.propose("hearing_checklist", [fact])

@@ -14,13 +14,13 @@ try:
     from .ledger import DEFAULT_LEDGER, SQLiteLedger
     from .playbooks import (COMPUTATION_CITE, FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE,
                             OATH_RESCHEDULE, _first_request_due, _ny_day, hearing_plan)
-    from .verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, parse_sane_date
+    from .verify_summons import MASKABLE_TICKET_PATTERN, MAX_SNAPSHOT_AGE, _lookup_ticket, _parse_instant, parse_sane_date
 except ImportError:
     from cards_render import BANNED_PHRASES, UNOFFICIAL_NOTICE, mask_summons_number
     from ledger import DEFAULT_LEDGER, SQLiteLedger
     from playbooks import (COMPUTATION_CITE, FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE,
                            OATH_RESCHEDULE, _first_request_due, _ny_day, hearing_plan)
-    from verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, parse_sane_date
+    from verify_summons import MASKABLE_TICKET_PATTERN, MAX_SNAPSHOT_AGE, _lookup_ticket, _parse_instant, parse_sane_date
 
 UNKNOWN = "UNKNOWN"
 TITLES = {"hearing_checklist": "Hearing checklist", "heat_log": "Heat log"}
@@ -74,10 +74,12 @@ def _timestamp(value: Any) -> str:
 
 def _summons(value: Any) -> str:
     if isinstance(value, str):
-        if re.fullmatch(r"[0-9]{9}[0-9A-Za-z]", value):
-            return mask_summons_number(value)
-        if re.fullmatch(r"\*{4,6}[0-9]{3}[0-9A-Za-z]", value):
-            return value
+        stripped = value.strip()
+        ticket = _lookup_ticket(stripped)
+        if MASKABLE_TICKET_PATTERN.fullmatch(ticket):
+            return mask_summons_number(ticket)
+        if re.fullmatch(r"\*{4,6}[0-9]{3}[0-9A-Za-z]", stripped):
+            return stripped
     return UNKNOWN
 
 

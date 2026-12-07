@@ -42,6 +42,7 @@ NO_RESULT = {"", "NONE"}
 EVENT_LEASE_DURATION = timedelta(minutes=5)
 DEADLINES_SCHEMA_VERSION = 1
 PREP_DAYS = 7
+SQLITE_BUSY_TIMEOUT_SECONDS = 15
 OATH_HEARINGS = "https://www.nyc.gov/site/oath/hearings/hearings-frequently-asked-questions.page"
 OATH_RESCHEDULE = "https://www.nyc.gov/site/oath/hearings/reschedule-upcoming-hearing.page"
 OATH_REOPEN = "https://www.nyc.gov/site/oath/hearings/reopen-a-missed-hearing-default-online.page"
@@ -130,7 +131,7 @@ def _first_request_due(notice_on: date, calendar: Any) -> date | None:
 def _open_deadlines() -> sqlite3.Connection:
     path = Path(os.environ.get("NYC_DEADLINES_DB") or Path.home() / ".nyc-module-kit" / "deadlines.sqlite3")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    connection = sqlite3.connect(path)
+    connection = sqlite3.connect(path, timeout=SQLITE_BUSY_TIMEOUT_SECONDS)
     try:
         connection.execute("PRAGMA secure_delete = ON")
         _initialize_deadlines(connection)
@@ -450,6 +451,7 @@ def run_playbook(
             "days_remaining": max(0, (due_on - today).days),
             "first_request_eligibility": eligibility,
             "time_computation_cite": COMPUTATION_CITE,
+            "reasonable_excuse_cite": LATE_REQUEST_CITE,
             "planning_estimate": {
                 "due_on": (hearing_on + timedelta(days=75)).isoformat(),
                 "cite": OATH_MISSED_HEARING_CITE,
@@ -566,12 +568,18 @@ def _consented_bbls(watches, clock, *, withdrawals=None):
             or not isinstance(owner, str) or not owner.strip()
         ):
             continue
-        if watch.get("active", True) is not True:
+        inactive = watch.get("active", True) is not True
+        timestamps = [watch[field] for field in ("withdrawn_at", "revoked_at")
+                      if field in watch and (inactive or watch[field] is not None)]
+        if inactive or timestamps:
             # An inactive record closes its grant. Missing or invalid timing
-            # cannot prove it predates a replacement grant, so fail closed.
-            inactive_at = _parse_instant(watch.get("withdrawn_at", watch.get("consent_at")))
-            fence = inactive_at.isoformat(timespec="microseconds") if inactive_at and inactive_at <= clock else "~"
+            # cannot prove it predates a replacement grant. Explicit
+            # withdrawals take precedence over an out-of-date active flag.
+            instants = [_parse_instant(value) for value in timestamps or [watch.get("consent_at")]]
+            fence = (max(instants).isoformat(timespec="microseconds")
+                     if all(instant is not None and instant <= clock for instant in instants) else "~")
             revoked[bbl, owner] = max(revoked.get((bbl, owner), ""), fence)
+        if inactive:
             continue
         consent = _parse_instant(watch.get("consent_at"))
         expiry = _parse_instant(watch.get("expires_at"))
@@ -793,7 +801,8 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                     prior = connection.execute(
                         """SELECT key_hash FROM watch_deadlines WHERE user_id = ? AND bbl = ? AND observed_at < ?
                            UNION SELECT key_hash FROM watch_default_notice_alerts
-                           WHERE user_id = ? AND bbl = ? AND observed_at < ? AND hearing_on IS NOT NULL""",
+                           WHERE user_id = ? AND bbl = ? AND observed_at < ? AND hearing_on IS NOT NULL
+                           ORDER BY key_hash""",
                         (*scope, *scope),
                     ).fetchall()
                     for (key_hash,) in prior:
@@ -806,15 +815,15 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
             if not watched:
                 continue
             key_hash = _summons_hash(key_secret, ticket)
-            bbl = next(iter(watched))
+            bbl = min(watched)
             date_value = matches[0].get("hearing_date")
             statuses = {(_oath_code(row.get("hearing_status")), _oath_code(row.get("hearing_result"))) for row in matches}
             report = {"subject_key": {"type": "bbl", "value": bbl},
                       "claim": {"summons_number": ticket, "hearing_date": date_value}}
             verified = verify_summons(report, {"oath_rows": matches, "as_of": as_of, "now": now})
             if len(locations) != 1 or len(statuses) != 1 or verified["result"] != "verified":
-                for location in watched:
-                    for user_id, consent_at in by_bbl[location].items():
+                for location in sorted(watched):
+                    for user_id, consent_at in sorted(by_bbl[location].items()):
                         _withhold_deadline(connection, user_id, key_hash, observed, bbl=location, consent_at=consent_at,
                                            changes=changes, reason="conflicting_evidence" if len(matches) > 1
                                            else "insufficient_evidence")
@@ -848,7 +857,10 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                     if missed and withheld:
                         unknown_defaults.append({
                             "user_id": user_id, "key_hash": key_hash, "hearing_on": hearing_on.isoformat(),
-                            "deadline": facts.UNKNOWN, "notification_due": False, "reason": reply["reason"],
+                            "deadline": facts.UNKNOWN, "notification_due": False,
+                            "notice_date_needed": alert_hearing is not None,
+                            "handoff_urls": [OATH_REOPEN if alert_hearing is not None else FIRST_REQUEST_CITE["url"]],
+                            "reason": reply["reason"],
                         })
                     continue
                 answer = reply["answer"]

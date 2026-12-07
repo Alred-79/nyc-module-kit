@@ -20,7 +20,7 @@ from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import hmac
-from http.client import IncompleteRead
+from http.client import HTTPException, IncompleteRead
 import json
 import os
 from pathlib import Path
@@ -104,15 +104,30 @@ def _fetch_json(url):
                     raise ValueError("NYC Open Data response exceeded the byte limit.")
                 return json.loads(body)
         except HTTPError as problem:
-            retry_after = problem.headers.get("Retry-After")
-            if attempt or problem.code not in TRANSIENT or (
-                retry_after is not None and (not retry_after.isdecimal() or int(retry_after) > 5)
-            ):
+            retry_after = problem.headers.get("Retry-After") if problem.headers is not None else None
+            try:
+                problem.close()
+            except (OSError, HTTPException):
+                pass  # Preserve the bounded handling of the original HTTP status.
+            delay = 2
+            if retry_after is not None:
+                # Only retry a short numeric delay. Check before converting so
+                # a large or malformed untrusted header cannot escape handling.
+                if retry_after.isascii() and retry_after.isdecimal():
+                    digits = retry_after.lstrip("0") or "0"
+                    delay = int(digits) if len(digits) == 1 else None
+                else:
+                    delay = None
+            if attempt or problem.code not in TRANSIENT or delay is None or delay > 5:
                 raise ValueError(f"NYC Open Data returned HTTP {problem.code}.") from None
-            sleep(int(retry_after) if retry_after is not None else 2)
+            sleep(delay)
         except IncompleteRead:
             if attempt:
                 raise ValueError("NYC Open Data returned an incomplete response.") from None
+            sleep(2)
+        except HTTPException:
+            if attempt:
+                raise ValueError("NYC Open Data returned an invalid HTTP response.") from None
             sleep(2)
         except OSError:
             if attempt:
@@ -370,6 +385,10 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     current = _consented_bbls(lookup_watches() if lookup_watches else watches, finished_at)
     authorized = {bbl for bbl in authorized if initial[bbl].items() & current.get(bbl, {}).items()}
     rows, quality = _sanitize(pages, as_of, key_secret, authorized_bbls=authorized)
+    incomplete_bbls = {bbl: reason for bbl, reason in incomplete_bbls.items() if bbl in authorized}
+    capped_lots = sum(reason == "lot_row_limit" for reason in incomplete_bbls.values())
+    if capped_lots:
+        quality["building_row_limit_reached"] = capped_lots
     return {
         "origin": "official_nyc_open_data", "data_class": PRIVATE_OPERATIONAL,
         "identifier_scheme": OPERATIONAL_TICKET_SCHEME, "dataset_id": DATASET,
@@ -377,7 +396,7 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
         "as_of": _iso(as_of), "fetch_started_at": _iso(started_at), "fetched_at": _iso(retrieved_at),
         "selected_fields": list(OPERATIONAL_FIELDS), "quality": quality, "oath_rows": rows,
         "complete_bbls": sorted(complete_bbls & authorized),
-        "incomplete_bbls": {bbl: reason for bbl, reason in incomplete_bbls.items() if bbl in authorized},
+        "incomplete_bbls": incomplete_bbls,
     }
 
 
