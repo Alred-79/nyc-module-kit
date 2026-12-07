@@ -20,14 +20,16 @@ import { createDeepAgent } from 'deepagents';
 import { toolStrategy } from 'langchain';
 
 import { findCandidateGroups } from './engine';
+import { buildAgenticContext } from './agenticContext';
 import { OnboardingRejected, profileFromUser, type MatchableUser, type ProfileExtras } from './onboarding';
 import type { CandidateGroup, MatchProfile } from './types';
 import { createPlannerModel } from '../agent/model';
-import { searchPlaces } from '../agent/tools';
 import { randomId } from '../ids';
-import { planEvent } from '../agent/planner';
+import { planEvent, type PlanningGroup } from '../agent/planner';
 
 export const MIN_OPTED_IN = 15;
+
+export { buildAgenticContext } from './agenticContext';
 
 export interface PlaceAccess {
   id: string;
@@ -164,134 +166,48 @@ export async function formNewGroups(
 // Agentic group formation
 // ============================================================================
 
-/** User profile with personalization fields for the agent. */
-interface UserWithPersonalization {
-  id: string;
-  firstName: string;
-  area: string | null;
-  interests: { id: string }[];
-  availability: string; // JSON {day, block}[]
-  preferredGroupSize: number;
-  maxWalkMinutes: number;
-  indoorOutdoor: string;
-  currentHobbies: string;
-  dreamActivity: string;
-  idealCompanions: string;
-  additionalContext: string;
-}
-
-/** Group formation output from the agent. */
+/** The model can rank an already validated cohort, but cannot choose its members. */
 export const AgenticGroupDraftSchema = z.object({
-  name: z.string().min(1).max(100).describe('Name for the new group.'),
-  memberIds: z.array(z.string().min(1)).min(4).max(6).describe('User IDs for the group members (4-6).'),
-  rationale: z.string().min(1).max(500).describe('Why these members were grouped together.'),
-});
+  candidateIndex: z.number().int().nonnegative().describe('Index of one prevalidated cohort.'),
+}).strict();
 export type AgenticGroupDraft = z.infer<typeof AgenticGroupDraftSchema>;
 
-const AGENTIC_SYSTEM_PROMPT = `You are Borough Buddy's group formation agent for New York City.
+const AGENTIC_SYSTEM_PROMPT = `You rank prevalidated Borough Buddy meetup cohorts.
 
-You receive a pool of eligible users, each with:
-- First name and rough area
-- Interest tags
-- Available day/time blocks
-- Preferred group size and max walk minutes
-- Indoor/outdoor preference
-- Personal context (hobbies, dream activities, ideal companions, additional notes)
+You receive only aggregate candidate facts: group size, shared interest tags, shared time
+blocks, rounded meeting area, compatibility scores, and accessibility needs. You do not
+receive names, member IDs, addresses, individual schedules, or personal text.
 
-Your job:
-1. Analyze the pool and form ONE cohesive group of 4-6 people who would enjoy meeting each other.
-2. Consider: shared interests, compatible schedules, geographic proximity, similar group size preferences, and personal context compatibility.
-3. The group should feel like a natural fit - people who would actually want to hang out together.
-4. Return the group through the required structured output.
+Choose the candidate index with the best combination of shared interests, compatible
+time, proximity, and accessibility. Return only its index. Do not create or edit a cohort,
+choose members, pick a venue, or approve or publish an event.`;
 
-Rules:
-- Group must have 4-6 members.
-- Prefer people with overlapping interests and availability.
-- Consider personal context: hobbies, dream activities, and ideal companion descriptions should align.
-- Do not put people together who have conflicting preferences (e.g., someone who only wants indoor with someone who only wants outdoor).
-- Return a descriptive group name based on the common thread.
-- Provide a brief rationale explaining why this group makes sense.`;
-
-function buildAgenticContext(users: UserWithPersonalization[], now = new Date()) {
-  return {
-    users: users.map((u) => ({
-      id: u.id,
-      firstName: u.firstName,
-      area: u.area,
-      interests: u.interests.map((i) => i.id),
-      availability: JSON.parse(u.availability),
-      preferredGroupSize: u.preferredGroupSize,
-      maxWalkMinutes: u.maxWalkMinutes,
-      indoorOutdoor: u.indoorOutdoor,
-      currentHobbies: u.currentHobbies,
-      dreamActivity: u.dreamActivity,
-      idealCompanions: u.idealCompanions,
-      additionalContext: u.additionalContext,
-    })),
-    nowIso: now.toISOString(),
-    timezone: 'America/New_York',
-  };
-}
-
-async function formGroupWithAgent(
-  prisma: PrismaClient,
-  users: UserWithPersonalization[],
-  existingGroupMemberSets: string[][],
-): Promise<{ groupId: string; name: string; memberIds: string[] } | null> {
-  if (users.length < 4) return null;
+async function rankGroupsWithAgent(candidates: PlannedGroup[]): Promise<number | null> {
+  if (candidates.length === 0) return null;
 
   const agent = createDeepAgent({
     model: createPlannerModel(),
-    tools: [searchPlaces],
+    tools: [],
     systemPrompt: AGENTIC_SYSTEM_PROMPT,
     responseFormat: toolStrategy(AgenticGroupDraftSchema),
   });
 
-  const context = buildAgenticContext(users);
+  const context = buildAgenticContext(candidates);
   const result = await agent.invoke({
     messages: [{ role: 'user', content: JSON.stringify(context) }],
   });
 
   const draft = (result as { structuredResponse?: unknown }).structuredResponse;
-  if (!draft) return null;
-
   const parsed = AgenticGroupDraftSchema.safeParse(draft);
-  if (!parsed.success) return null;
-
-  const { name, memberIds, rationale } = parsed.data;
-
-  // Check for duplicate group (same exact members)
-  const proposedSet = new Set(memberIds);
-  for (const existingGroup of existingGroupMemberSets) {
-    if (existingGroup.length === memberIds.length && existingGroup.every((id) => proposedSet.has(id))) {
-      console.log(`Agentic group formation: duplicate group detected, skipping. Rationale: ${rationale}`);
-      return null;
-    }
-  }
-
-  // Create the group in the database
-  const groupId = randomId('grp');
-  await prisma.group.create({
-    data: {
-      id: groupId,
-      name,
-      members: { create: memberIds.map((userId) => ({ userId })) },
-    },
-  });
-
-  console.log(`Agentic group formed: ${name} (${groupId}) with ${memberIds.length} members. Rationale: ${rationale}`);
-  return { groupId, name, memberIds };
-}
-
-function getExistingGroupMemberSets(existing: { members: { userId: string }[] }[]): string[][] {
-  return existing.map((g) => g.members.map((m) => m.userId));
+  if (!parsed.success || parsed.data.candidateIndex >= candidates.length) return null;
+  return parsed.data.candidateIndex;
 }
 
 export interface AgenticFormOptions {
-  /** Maximum retry attempts if duplicate group is generated. Default 3. */
-  maxRetries?: number;
   /** Minimum eligible users required. Default 15. */
   minOptedIn?: number;
+  /** Let an all-demo pool skip the 15-person rule; never use for a real pilot. */
+  allowDemoExemption?: boolean;
 }
 
 export interface AgenticFormedGroup {
@@ -302,18 +218,16 @@ export interface AgenticFormedGroup {
 }
 
 /**
- * Agentic group formation: uses a LangChain deep agent to form a personalized group
- * based on users' open-ended responses, then creates an initial event for them.
+ * The deterministic matcher selects members. The model may rank only those eligible
+ * cohorts using aggregate context, after which the existing event planner drafts a meetup.
  */
 export async function formGroupsAgentic(
   prisma: PrismaClient,
   options: AgenticFormOptions = {},
 ): Promise<{ groups: AgenticFormedGroup[]; log: string[] }> {
-  const log: string[] = [];
-  const maxRetries = options.maxRetries ?? 3;
   const minOptedIn = options.minOptedIn ?? MIN_OPTED_IN;
 
-  // Load eligible users with personalization fields
+  // Read member rows in the server only; the model receives the matcher aggregates below.
   const [users, existingGroups, places] = await Promise.all([
     prisma.user.findMany({
       where: {
@@ -327,65 +241,47 @@ export async function formGroupsAgentic(
     prisma.place.findMany({ select: { id: true } }),
   ]);
 
-  log.push(`Loaded ${users.length} eligible users for agentic grouping`);
+  const plan = planNewGroups({
+    users,
+    existingGroups: existingGroups.map((group) => group.members.map((member) => member.userId)),
+    // Place currently has no structured accessibility fields, so only residents with
+    // no declared hard venue requirement can enter these server-demo cohorts.
+    places: places.map((place) => ({ id: place.id, supports: [] })),
+    allowDemoExemption: options.allowDemoExemption,
+    minOptedIn,
+  });
+  const log = [...plan.log];
+  if (plan.groups.length === 0) return { groups: [], log };
 
-  if (users.length < minOptedIn) {
-    log.push(`Only ${users.length} opted in, need ${minOptedIn}. No group formed.`);
-    return { groups: [], log };
+  let selectedIndex = 0;
+  try {
+    const ranked = await rankGroupsWithAgent(plan.groups);
+    if (ranked !== null) selectedIndex = ranked;
+    else log.push('Agent ranking unavailable; deterministic candidate selected.');
+  } catch {
+    log.push('Agent ranking failed; deterministic candidate selected.');
   }
 
-  // Convert to UserWithPersonalization type
-  const usersWithPersonalization: UserWithPersonalization[] = users.map((u) => ({
-    id: u.id,
-    firstName: u.firstName,
-    area: u.area,
-    interests: u.interests,
-    availability: u.availability,
-    preferredGroupSize: u.preferredGroupSize,
-    maxWalkMinutes: u.maxWalkMinutes,
-    indoorOutdoor: u.indoorOutdoor,
-    currentHobbies: u.currentHobbies,
-    dreamActivity: u.dreamActivity,
-    idealCompanions: u.idealCompanions,
-    additionalContext: u.additionalContext,
-  }));
-
-  const existingGroupMemberSets = getExistingGroupMemberSets(existingGroups);
-
-  // Try to form a group with retries for duplicates
-  let formedGroup: { groupId: string; name: string; memberIds: string[] } | null = null;
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    log.push(`Agentic group formation attempt ${attempt}/${maxRetries}`);
-    formedGroup = await formGroupWithAgent(prisma, usersWithPersonalization, existingGroupMemberSets);
-    if (formedGroup) break;
-    log.push(`Attempt ${attempt} produced duplicate or invalid group, retrying...`);
-  }
-
-  if (!formedGroup) {
-    log.push(`Failed to form unique group after ${maxRetries} attempts.`);
-    return { groups: [], log };
-  }
-
-  // Now create an event for this group using the existing planner
-  const { groupId, name, memberIds } = formedGroup;
-  let eventCreated = false;
+  const candidate = plan.groups[selectedIndex] ?? plan.groups[0]!;
+  const memberIds = candidate.memberIds;
+  const name = groupName(candidate);
+  const groupId = randomId('grp');
+  const eventId = randomId('mtg');
 
   try {
-    // Load the full group with members for planEvent
-    const group = await prisma.group.findUnique({
-      where: { id: groupId },
-      include: {
-        members: { include: { user: { include: { interests: true } } } },
-        meetups: { select: { id: true, title: true, status: true, startsAtIso: true } },
-      },
-    });
-
-    if (!group) {
-      throw new Error('Group not found after creation');
-    }
-
-    const eventId = randomId('mtg');
-    const draft = await planEvent(group as any, eventId);
+    const usersById = new Map(users.map((user) => [user.id, user] as const));
+    const groupForPlanning: PlanningGroup = {
+      id: groupId,
+      name,
+      hasUnreadMessages: false,
+      members: memberIds.map((userId) => {
+        const user = usersById.get(userId);
+        if (!user) throw new Error('cohort_member_missing');
+        return { groupId, userId, user };
+      }),
+      meetups: [],
+    };
+    const draft = await planEvent(groupForPlanning, eventId);
 
     // Find the place
     const place = await prisma.place.findUnique({
@@ -403,31 +299,37 @@ export async function formGroupsAgentic(
       throw new Error('Planner returned time in the past');
     }
 
-    // Create meetup with isFollowUpOffer = false (first meeting)
-    await prisma.meetup.create({
-      data: {
-        id: eventId,
-        groupId: group.id,
-        title: draft.title,
-        activitySummary: draft.activitySummary,
-        icebreakers: JSON.stringify(draft.icebreakers),
-        venueId: place.id,
-        startsAtIso: startsAt,
-        endsAtIso: endsAt,
-        status: draft.status,
-        isFollowUpOffer: false, // This is the first meeting
-        interests: { connect: place.interests.map(({ id }) => ({ id })) },
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.group.create({
+        data: {
+          id: groupId,
+          name,
+          members: { create: memberIds.map((userId) => ({ userId })) },
+        },
+      });
+      await tx.meetup.create({
+        data: {
+          id: eventId,
+          groupId,
+          title: draft.title,
+          activitySummary: draft.activitySummary,
+          icebreakers: JSON.stringify(draft.icebreakers),
+          venueId: place.id,
+          startsAtIso: startsAt,
+          endsAtIso: endsAt,
+          status: draft.status,
+          isFollowUpOffer: false,
+          interests: { connect: place.interests.map(({ id }) => ({ id })) },
+        },
+      });
     });
 
-    eventCreated = true;
-    log.push(`Event created for group ${name} (${groupId}): ${draft.title}`);
-  } catch (error) {
-    console.error('Agentic event creation failed:', error);
-    log.push(`Event creation failed for group ${name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    log.push(`A group of ${memberIds.length} was formed and a meetup proposal was stored.`);
+    return { groups: [{ groupId, name, memberIds, eventCreated: true }], log };
+  } catch {
+    log.push('Event planning or persistence failed; no group or meetup was stored.');
+    return { groups: [], log };
   }
-
-  return { groups: [{ groupId, name, memberIds, eventCreated }], log };
 }
 
 function groupName(g: CandidateGroup): string {
