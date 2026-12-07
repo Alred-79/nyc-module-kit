@@ -12,6 +12,7 @@ import secrets
 from zoneinfo import ZoneInfo
 
 from matching import PARTS, find_candidate_groups
+from onboarding import OnboardingRejected, profile_from_onboarding
 from persistence import persisted
 from residents import INTERESTS
 from venues import find_suitable_venues, load_venues
@@ -225,6 +226,26 @@ class Service:
         self.profiles[profile["id"]] = profile
 
     @persisted(write=True)
+    def register_onboarding(self, user_id, onboarding, building, *, blocked_ids=(), suspended=False):
+        """Accept the resident API's onboarding fields for one signed-in user.
+
+        The host supplies user_id, the caller's one active building and block
+        list out-of-band. Hard rules are applied before the profile is stored;
+        a rejected record removes any earlier profile so a withdrawn consent or
+        attestation stops future matching at once.
+        """
+        try:
+            profile = profile_from_onboarding(user_id, onboarding, building,
+                                              blocked_ids=blocked_ids, suspended=suspended)
+        except OnboardingRejected as rejected:
+            if isinstance(user_id, str):
+                self.profiles.pop(user_id, None)
+            self.log.append(f"onboarding rejected: {rejected.code}")
+            return {"status": "rejected", "reason": rejected.code}
+        self.profiles[user_id] = profile
+        return {"status": "ok", "slots": len(profile["availability"])}
+
+    @persisted(write=True)
     def post_intent(self, intent):
         user = intent.get("user_id")
         if user not in self.profiles:
@@ -289,9 +310,16 @@ class Service:
             for group in find_candidate_groups(people):
                 ids = group["member_ids"]
                 constraints = [by_user[u].get("constraints", {}) for u in ids]
-                picks = find_suitable_venues(group, venues, slot=slot,
+                # Onboarding accessibility needs are hard venue requirements.
+                # Step-free uses the catalog flag; any other need must be listed
+                # by the curator in the venue's own accessibility field.
+                needs = set().union(*(self.profiles[u].get("accessibility", ()) for u in ids))
+                need_step_free = any(c.get("step_free") for c in constraints) or "step-free" in needs
+                other_needs = needs - {"step-free"}
+                eligible = [v for v in venues if other_needs <= set(v.get("accessibility", ()))]
+                picks = find_suitable_venues(group, eligible, slot=slot,
                     need_indoor=any(c.get("indoor") for c in constraints),
-                    need_step_free=any(c.get("step_free") for c in constraints), limit=1)
+                    need_step_free=need_step_free, limit=1)
                 if not picks:
                     self.log.append(f"{group['candidate_id']}: no eligible free venue open {slot} nearby")
                     continue
@@ -320,10 +348,10 @@ class Service:
                     "respond_by": (common_start - timedelta(hours=48)).isoformat(),
                     "activity": activity,
                     "venue": picks[0], "why": group["activity_tags"],
-                    "approvals": [], "responses": {}, "round": 0,
+                    "approvals": [], "approved_versions": {}, "responses": {}, "round": 0,
                     "_candidate": group, "_slot": slot,
                     "_need_indoor": any(c.get("indoor") for c in constraints),
-                    "_need_step_free": any(c.get("step_free") for c in constraints),
+                    "_need_step_free": need_step_free,
                     "_countered_by": [], "_counter_rounds": 0, "_route_changes": set()}
                 if self.activity_planner and remaining_model_calls:
                     remaining_model_calls -= 1
@@ -383,10 +411,13 @@ class Service:
             self._publish_plan_cards(plan)
             return {"status": "ok", "version": plan["version"], "choice": "counter"}
         plan["responses"][user_id] = choice
+        approved_versions = plan.setdefault("approved_versions", {})
         if choice == "accept":
             plan["approvals"] = sorted(set(plan["approvals"]) | {user_id})
+            approved_versions[user_id] = plan["version"]
         else:
             plan["approvals"] = [u for u in plan["approvals"] if u != user_id]
+            approved_versions.pop(user_id, None)
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
             "round": plan["round"], "seq": self._next_negotiation_seq(plan_id), "actor": "member",
             "kind": "approve" if choice == "accept" else "decision",
@@ -407,8 +438,10 @@ class Service:
             plan["status"] = "cancelled"
             self._publish_plan_cards(plan)
             return {"status": "cancelled", "version": plan["version"], "reason": "response deadline passed"}
-        # Only approvals for the currently displayed version count.
-        approvals = sorted(set(plan["approvals"]) & set(plan["participants"]))
+        # Only approvals for the currently displayed version count. Each accept
+        # records the version it was given for, so an approval can never carry
+        # over to a later version even if a code path forgets to clear it.
+        approvals = _current_approvals(plan)
         if len(approvals) >= plan["quorum"]:
             if self.venue_loader and not any(
                 v["venue_id"] == plan["venue_id"] and v.get("verified") is True
@@ -629,7 +662,8 @@ class Service:
         return [self._public_plan(p, user_id) for _, p in sorted(self.plans.items()) if user_id in p["participants"]]
 
     def _public_plan(self, plan, user_id):
-        hidden = {"approvals", "responses", "round", "change_summary", "_countered_by", "_counter_rounds"}
+        hidden = {"approvals", "approved_versions", "responses", "round", "change_summary",
+                  "_countered_by", "_counter_rounds"}
         public = {k: v for k, v in plan.items() if k not in hidden and not k.startswith("_")}
         statuses = {}
         my_status = "waiting"
@@ -714,6 +748,15 @@ def _route_affected_handler(payload):
 
 
 handlers = {"route.affected": _route_affected_handler}
+
+
+def _current_approvals(plan):
+    """Participants whose recorded approval is for the plan's current version."""
+    versions = plan.get("approved_versions")
+    current = set(plan["approvals"]) & set(plan["participants"])
+    if versions is not None:  # plans saved before versioned approvals have none
+        current = {u for u in current if versions.get(u) == plan["version"]}
+    return sorted(current)
 
 
 def _requested_start(request, start, end):
