@@ -106,7 +106,7 @@ To wire the coordinator into the shared host:
 4. Schedule `coordinator.store.flush_events(publish)` to retry pending events.
    The coordinator also attempts immediate delivery after each committed write.
    A delivery can be repeated if the publisher succeeds and the acknowledgment
-fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
+   fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
 and its event identifiers as appropriate.
 
 Profiles, intents, plans, versioned responses, and building consent are stored
