@@ -49,13 +49,13 @@ pnpm dev          # http://localhost:8000 (watch mode)
 DATABASE_URL="file:./dev.db"
 PORT=8000
 OPENROUTER_API_KEY=""
-OPENROUTER_MODEL="openai/gpt-4o-mini"
+OPENROUTER_MODEL="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
 ```
 
 `DATABASE_URL` is resolved relative to `prisma/`, so the database lives at `prisma/dev.db`.
 `OPENROUTER_API_KEY` is required by `POST /getEventRecommendations`; without it that route returns
-`503`. `OPENROUTER_MODEL` defaults to `openai/gpt-4o-mini`; any tool-calling model slug from
-OpenRouter works.
+`503`. `OPENROUTER_MODEL` defaults to `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`; set it
+to any tool-calling model slug that your OpenRouter guardrails allow.
 
 To use Postgres instead: change `provider` in `prisma/schema.prisma` to `postgresql`, point
 `DATABASE_URL` at your server, and run `pnpm db:push` again. User interests, event tags, and place

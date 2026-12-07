@@ -1,7 +1,7 @@
 import { ChatOpenAI } from '@langchain/openai';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
-const DEFAULT_OPENROUTER_MODEL = 'openai/gpt-4o-mini';
+const DEFAULT_OPENROUTER_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free';
 
 /**
  * OpenRouter exposes an OpenAI-compatible API, so ChatOpenAI can talk to it by changing
