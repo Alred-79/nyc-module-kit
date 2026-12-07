@@ -268,7 +268,7 @@ def collect(fetch=_fetch_json, *, page_size=PAGE_SIZE):
 
 
 def _lot_query(bbl):
-    borough = next(name for name, code in BOROUGH_CODES.items() if code == bbl[0])
+    boroughs = ", ".join(f"'{name}'" for name, code in BOROUGH_CODES.items() if code == bbl[0])
     borough_field, block_field, lot_field = LOCATION_FIELDS
 
     def variants(component):
@@ -277,7 +277,7 @@ def _lot_query(bbl):
         return ", ".join(f"'{plain.zfill(width)}'" for width in range(len(plain), len(component) + 1))
 
     return (
-        f"{borough_field} = '{borough}' AND {block_field} IN ({variants(bbl[1:6])}) "
+        f"upper({borough_field}) IN ({boroughs}) AND {block_field} IN ({variants(bbl[1:6])}) "
         f"AND {lot_field} IN ({variants(bbl[6:])})"
     )
 
@@ -328,7 +328,9 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
             coverage_ok &= all(isinstance(row, dict) and derive_bbl(row) == bbl and _valid_ticket(row.get("ticket_number")) for row in page)
             pages.append([row for row in page if not isinstance(row, dict) or derive_bbl(row) == bbl])
             if len(page) < limit:
-                if coverage_ok:
+                # An empty first response cannot distinguish an empty lot from
+                # an unrecognized source location spelling or format.
+                if coverage_ok and (offset or page):
                     complete_bbls.add(bbl)
                 break
         else:

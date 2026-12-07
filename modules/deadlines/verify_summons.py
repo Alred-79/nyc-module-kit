@@ -21,6 +21,7 @@ BOROUGH_CODES = {
     "BROOKLYN": "3",
     "QUEENS": "4",
     "STATEN IS": "5",
+    "STATEN ISLAND": "5",
 }
 DATE_PATTERN = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
 TIME_PATTERN = r"T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"

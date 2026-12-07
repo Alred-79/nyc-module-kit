@@ -564,13 +564,46 @@ class OperationalOathCollectionTests(unittest.TestCase):
                 return metadata
             params = parse_qs(urlsplit(url).query)
             self.assertEqual(params["$select"], [",".join(collect_oath.OPERATIONAL_FIELDS)])
-            self.assertIn("violation_location_borough = 'BROOKLYN'", params["$where"][0])
+            self.assertIn("upper(violation_location_borough)", params["$where"][0])
+            self.assertIn("'BROOKLYN'", params["$where"][0])
             self.assertIn("violation_location_block_no IN ('1234', '01234')", params["$where"][0])
             self.assertIn("violation_location_lot_no IN ('1', '01', '001', '0001')", params["$where"][0])
             offset = int(params["$offset"][0])
             return list(rows[offset:offset + int(params["$limit"][0])])
 
         return collect_oath.collect_operational([self.watch], key_secret=self.secret, fetch=fetch, clock=lambda: at)
+
+    def test_ambiguous_empty_lot_is_not_attested_complete(self):
+        snapshot = self.collect("2027-01-01T12:00:00Z")
+        self.assertEqual(snapshot["complete_bbls"], [])
+
+    def test_staten_island_alias_is_consistent_between_filter_and_row_validation(self):
+        row = {**self.row, "violation_location_borough": " Staten Island "}
+        self.assertEqual(verify_summons.derive_bbl(row), "5012340001")
+        where = collect_oath._lot_query("5012340001")
+        self.assertIn("upper(violation_location_borough)", where)
+        self.assertIn("'STATEN IS'", where)
+        self.assertIn("'STATEN ISLAND'", where)
+
+    def test_legacy_empty_operational_coverage_cannot_withdraw_a_deadline(self):
+        now = "2027-01-01T12:00:00Z"
+        later = "2027-01-01T12:01:00Z"
+        watches = [self.watch]
+        snapshot = self.collect(now, self.row)
+        original, = playbooks.run_overnight_checks(snapshot, watches, now=now, key_secret=self.runner_secret)["changes"]
+        old_empty = {**self.collect(later), "complete_bbls": [self.watch["key_value"]]}
+        result = playbooks.run_overnight_checks(old_empty, watches, now=later, key_secret=self.runner_secret)
+        self.assertEqual(result["changes"], [])
+        visible, = playbooks.deadlines_for(self.watch["owner"], now=later, watches=watches)["answer"]
+        self.assertEqual(visible["deadline_id"], original["deadline"]["deadline_id"])
+        # A complete response with a verified lot match can establish removal.
+        later = "2027-01-01T12:02:00Z"
+        other_row = {**self.row, "ticket_number": "000000042B"}
+        complete = self.collect(later, other_row)
+        result = playbooks.run_overnight_checks(complete, watches, now=later, key_secret=self.runner_secret)
+        removed, added = result["changes"]
+        self.assertEqual((removed["change"], removed["deadline_id"]), ("removed", visible["deadline_id"]))
+        self.assertEqual(added["change"], "new")
 
     def test_operational_output_round_trips_into_verifier_and_overnight_runner(self):
         first = "2027-01-01T12:00:00Z"
@@ -1110,9 +1143,49 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertEqual(reserve(watches, now=next_day), [])
 
     def test_conflicting_copies_of_the_same_snapshot_withhold_the_event(self):
-        self.run_checks(self.row)
+        first, = self.run_checks(self.row)
+        event, = self.reserve()
+        change, = self.run_checks({**self.row, "hearing_date": "2027-01-10"})
+        self.assertEqual(change, {
+            "change": "needs_review", "deadline_id": first["deadline"]["deadline_id"],
+            "user_id": self.watch["owner"], "reason": "conflicting_evidence", "notification_due": False,
+        })
         self.assertEqual(self.run_checks({**self.row, "hearing_date": "2027-01-10"}), [])
+        self.assertFalse(playbooks.dispatch_deadline_event(event, [self.watch], now=self.now, accept=self.fail))
         self.assertEqual(self.reserve(), [])
+
+    def test_late_discovery_and_same_day_hearing_are_immediately_deliverable(self):
+        for hearing_on, prepare_by in (("2027-01-04", "2026-12-28"), ("2027-01-01", "2026-12-25")):
+            with self.subTest(hearing_on=hearing_on):
+                row = {**self.row, "ticket_number": hearing_on.replace("-", "") + "0X", "hearing_date": hearing_on}
+                change, = self.run_checks(row)
+                self.assertEqual(change["deadline"]["due_on"], prepare_by)
+                event, = playbooks.reserve_deadline_events([self.watch], now=self.now, horizon_days=0)
+                self.assertEqual(event["payload"]["status"], "passed")
+                self.assertEqual(event["payload"]["source_fact"]["value"]["hearing_on"], hearing_on)
+                self.assertTrue(playbooks.dispatch_deadline_event(event, [self.watch], now=self.now, accept=lambda _: True))
+                self.assertEqual(self.reserve(), [])
+
+    def test_rescheduled_with_prior_default_is_eligible_only_for_preparation(self):
+        row = {**self.row, "hearing_status": "RESCHEDULED", "hearing_result": "DEFAULTED"}
+        change, = self.run_checks(row)
+        self.assertEqual(change["deadline"]["playbook_id"], playbooks.NEVER_DEFAULT)
+        event, = self.reserve()
+        self.assertEqual(event["payload"]["source_fact"]["value"]["hearing_result"], "DEFAULTED")
+        self.assertEqual(playbooks.reserve_missed_hearing_notifications([self.watch], now=self.now), [])
+        for status, result in (("NEW ISSUANCE", "DEFAULTED"), ("RESCHEDULED", "IN VIOLATION"),
+                               ("RESCHEDULED", "UNKNOWN")):
+            with self.subTest(status=status, result=result):
+                self.assertEqual(self.run_checks({**row, "ticket_number": "000000002X",
+                                                  "hearing_status": status, "hearing_result": result}), [])
+
+    def test_same_day_lease_cannot_dispatch_after_new_york_midnight(self):
+        before_midnight = "2027-01-02T04:59:00Z"
+        after_midnight = "2027-01-02T05:00:00Z"
+        self.run_checks({**self.row, "hearing_date": "2027-01-01"}, now=before_midnight)
+        event, = self.reserve(before_midnight)
+        self.assertFalse(playbooks.dispatch_deadline_event(event, [self.watch], now=after_midnight, accept=self.fail))
+        self.assertEqual(self.reserve(after_midnight), [])
 
     def test_passed_prepare_by_does_not_hide_upcoming_hearing(self):
         self.run_checks(self.row)
@@ -1122,7 +1195,8 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertEqual((stored["status"], stored["due_on"]), ("passed", "2027-01-02"))
         self.assertEqual(stored["source_fact"]["value"]["hearing_on"], "2027-01-09")
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], horizon_days=5, **arguments)["answer"], [])
-        self.assertEqual(self.reserve(later), [])
+        event, = self.reserve(later)
+        self.assertEqual(event["payload"]["due_on"], stored["due_on"])
 
     def test_newer_complete_snapshot_withholds_missing_summons_and_invalidates_lease(self):
         self.run_checks(self.row)
@@ -1132,9 +1206,30 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         owner = self.watch["owner"]
         self.assertEqual(len(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"]), 1)
         complete = {**self.snapshot(now=later), "complete_bbls": [self.watch["key_value"]]}
-        self.replay(complete, [self.watch], now=later)
+        change, = self.replay(complete, [self.watch], now=later)["changes"]
+        self.assertEqual(change, {
+            "change": "removed", "deadline_id": event["payload"]["deadline_id"],
+            "user_id": owner, "reason": "missing_from_complete_snapshot", "notification_due": False,
+        })
+        self.assertEqual(self.replay(complete, [self.watch], now=later)["changes"], [])
         self.assertEqual(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"], [])
         self.assertFalse(playbooks.dispatch_deadline_event(event, [self.watch], now=later, accept=self.fail))
+
+    def test_conflicting_rows_retire_the_lease_even_if_the_same_hearing_returns(self):
+        self.run_checks(self.row)
+        event, = self.reserve()
+        watches = [self.watch]
+        later = "2027-01-01T12:01:00Z"
+        conflict = {**self.row, "hearing_status": "RESCHEDULED"}
+        review, = self.run_checks(self.row, conflict, now=later)
+        self.assertEqual((review["change"], review["reason"]), ("needs_review", "conflicting_evidence"))
+        recovery = "2027-01-01T12:02:00Z"
+        restored, = self.run_checks(self.row, now=recovery)
+        self.assertEqual(restored["change"], "updated")
+        self.assertFalse(playbooks.dispatch_deadline_event(event, watches, now=recovery, accept=self.fail))
+        next_event, = self.reserve(recovery)
+        self.assertEqual(next_event["event_id"], event["event_id"])
+        self.assertNotEqual(next_event["lease_token"], event["lease_token"])
 
     def test_consent_freshness_and_conflicting_evidence(self):
         for watch in (
