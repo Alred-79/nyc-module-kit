@@ -1,0 +1,4422 @@
+[
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-5e724a1fa393b231c88671a2f559926554b091a34488b7d7229cd6048c3d0efd",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:00:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "invite",
+          "start": "2026-12-12T14:00:00-05:00",
+          "status": "proposed",
+          "suggested_activity": null,
+          "update_reason": null,
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 1
+        }
+      }
+    ],
+    "kind": "match",
+    "priority": 1,
+    "title": "Review your Borough Buddy invitation",
+    "user_id": "demo-1",
+    "why_mine": "You opted into neighbor meetups; review this proposal and respond only if you want to join."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-f462030ee59d4cddd28dccb2f7d58e9903d46c230bc05bb0ac42faf4300033e7",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:00:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "invite",
+          "start": "2026-12-12T14:00:00-05:00",
+          "status": "proposed",
+          "suggested_activity": null,
+          "update_reason": null,
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 1
+        }
+      }
+    ],
+    "kind": "match",
+    "priority": 1,
+    "title": "Review your Borough Buddy invitation",
+    "user_id": "demo-2",
+    "why_mine": "You opted into neighbor meetups; review this proposal and respond only if you want to join."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-23ed7d7cb3487084aff2120294ba35d0d8874b0a9047762bd748e9090784603f",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:00:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "invite",
+          "start": "2026-12-12T14:00:00-05:00",
+          "status": "proposed",
+          "suggested_activity": null,
+          "update_reason": null,
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 1
+        }
+      }
+    ],
+    "kind": "match",
+    "priority": 1,
+    "title": "Review your Borough Buddy invitation",
+    "user_id": "demo-3",
+    "why_mine": "You opted into neighbor meetups; review this proposal and respond only if you want to join."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-d7c82bac519e8fd5abf49db30adf8601af41b600a3e80d608b9b9fc721bc9070",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:00:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "invite",
+          "start": "2026-12-12T14:00:00-05:00",
+          "status": "proposed",
+          "suggested_activity": null,
+          "update_reason": null,
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 1
+        }
+      }
+    ],
+    "kind": "match",
+    "priority": 1,
+    "title": "Review your Borough Buddy invitation",
+    "user_id": "demo-4",
+    "why_mine": "You opted into neighbor meetups; review this proposal and respond only if you want to join."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-dfa924c2933dbe817bb279e38b26659e851be6783f0be8bef09e8d68265a263d",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:0d3dfd2d33a622217e27088ae85df8325318d9ffe1a32366f724806b50e6a791",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "countering",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "countering"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-d2fae32db83489ba127776c1393afa9db3717b6f7818583cc6b691399da2efe1",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:a4d2e2d12be827eec364472d739c377e7c2d7bf59988ec0a9bf4461eb8aeb6cc",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "countering"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-be70c215e17cb462d59a1f5cc4dfab09ebc34a5f517a3ab0f4af9bb6ea3b6bc1",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:a4d2e2d12be827eec364472d739c377e7c2d7bf59988ec0a9bf4461eb8aeb6cc",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "countering"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-264a1790befd6881f5b65941ac5ad638b7e487cea91965d05fb7fd3d801a1688",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:a4d2e2d12be827eec364472d739c377e7c2d7bf59988ec0a9bf4461eb8aeb6cc",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "countering"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-0968e34599c2ce9e8160ee628428afae53c730a2a9919d41396eb1de4a312379",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:ff7205f4757459559542b9a09eeeacceaf5747af9890d575b31cc8f70e0a2d02",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-3eb5ab719c115bc4145a6398e9c74a0ab6407c0fa4f89c8bd895453018a36cf1",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:cbcc10c0b654684ad0db066199cd0d44d72c3ab636175995d0b420207258e0c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-1f9d902bdadfd6f4f7a6153fda95a74955467a212e58f7aa869e1a0f4a994e18",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:cbcc10c0b654684ad0db066199cd0d44d72c3ab636175995d0b420207258e0c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-069e819ee799702a6a6f6984d623bc4fde91733e0e718e1e21f6ce76d3723ea1",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:cbcc10c0b654684ad0db066199cd0d44d72c3ab636175995d0b420207258e0c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-83feb480f8fc27c7b2c18a3546809cba9d812c1542403bc474ea9ad10a1a3934",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:f035df525a6f20f5232cb19eb28908e73326e85367c9f60dc9bad06d9ea372c7",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-01bcbfbcdb44ed128ab5e30eb9b4b199d2903bde64880a09dc8f1085715907a3",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:f035df525a6f20f5232cb19eb28908e73326e85367c9f60dc9bad06d9ea372c7",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-e87988897dd1529d9cbd7f151a4d19daf23b399f1a36e4e375fadf84152ef471",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:56ce5c60187f60edb86ab12a071e7afcc5389f91d997efdcad259066d7dd64b4",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-1a1510cd4ae23b934c27e09fd5a08fe70e4db9199710b727dff2c228a98c9bb9",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:56ce5c60187f60edb86ab12a071e7afcc5389f91d997efdcad259066d7dd64b4",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-b3c2bf90bed68af102807a058565aa50dc24a5aa456562c6550b4c9e8db4cf1d",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:1b5f8663dee9fc9f1ce86c2109de7156ddf43c693ea4a0d3c1466afe88478760",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-7d1be044572a8d970b50d5885919fd2eb33b08ca1cd4724299a8963a85096442",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:1b5f8663dee9fc9f1ce86c2109de7156ddf43c693ea4a0d3c1466afe88478760",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-fe3d23dcdba4c2f0f8b1c8419406e6d6d1b8c8627359c49b697ccd4837d4188c",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:1b5f8663dee9fc9f1ce86c2109de7156ddf43c693ea4a0d3c1466afe88478760",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-8dc80f47d4c4d261a8f9f5a35ad9ebbdd4bba23d85dbae74f16c69b92d0c0133",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:88b5adb7e9916b6707254c68b5b0f4f22888ddee2f4707563d104678acdefb85",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-4ed6b1227fad732075c5122944b31776ead1f05c5a5a357503a20983aaa653e6",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-15c92286423c125684bed5d8e19c071e1fd2e2d4084411a3928b81901fbaeb73",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-5dad0ddb18337e160f7b1dd9a7e0bc79e2a9331bc3963cef5c1c7bcd8beecb55",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-e4e6f7bf8afd749119f96fd6fe3096592bf2626b764959bb894876989d41fe05",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A member counterproposal requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-bab35df4a317b0c5bfea8fe182f2dff1104a11aee8ddaa9e4866656118187ada",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-12T16:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-1",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-e0397517ddd06e44af93202f224cf239127abfeee52b3c13cb0dfd5aee85cf0b",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-12T16:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-2",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-b24080d2898d8f28764d121fc7c5a208a0b4b2bdb63621e69580191d8c03ed8c",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-12T16:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-3",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-c4ee4f4fb4ede1ebf69eb55da164641e9b1844af764605822f0e5e3abd454023",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-12T16:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo plaza",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.495,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-plaza",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T16:00:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T16:00:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A member counterproposal requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.495,
+            "lon": -74.446,
+            "name": "Demo plaza",
+            "venue_id": "fixture-plaza"
+          },
+          "version": 2
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-4",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-3df5d92a17dd0a5450f8045b6dc9884205832814b1e2fc657045087525866401",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-16ca1d413a5d7cc485a245c6c00259c99cc30cd2d2e35bd096991534e8195b83",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-81c1f48804bfbf303900555c354636a9ce693b1d73e27bbac801000c558f8a97",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-16bb624673fd5fd988bdeeb21e15c1f54371d1fc17bba9460bb1563ca3fc0494",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 0,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "waiting"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-26e9498473b99cdb5b03c934ca4eb5b918d988afdfadadf4b84708fc6fbfaa7e",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:cd2fc9fe41c1007c25ea32b7e1a9e88ae97ce3349be3b61be9e3a20affcd4268",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-9faee7e1ed9172d0ec264f246a82dee260890eaa1e3a0368bca656372623c599",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:dd705fffaa696f169ed66676aa9cf1157ae4ff64dda48f16557ef7f7cc003034",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-ba797cd63c2033034f04a363b15017b9a4c906855e154419b31a3f29177e0dd8",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:dd705fffaa696f169ed66676aa9cf1157ae4ff64dda48f16557ef7f7cc003034",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-f7257382d26dd2cb53eddeb8374b16d7646e5fec561ad72e7acac6ed1ccae87a",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:dd705fffaa696f169ed66676aa9cf1157ae4ff64dda48f16557ef7f7cc003034",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 1,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "waiting"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-197e1227722fa2789cd43c8aa958611de600d3746e10484975bc9717c49b3f54",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:8d95f84fbb52982f966abd07d97023a4e1801e52e675604c9412987a220dc58a",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-fe06719c6575ce373cc3fb460399f43512ad306a965a99be1545db46422d158a",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:8d95f84fbb52982f966abd07d97023a4e1801e52e675604c9412987a220dc58a",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-f3489c9b7a7fabfffd0112ec969ef611798d6910335bc87853d3864bdae1e380",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:10150cefbfa3660fe4cbc5f0232118bd2a6fda987c99a29862003f9473111e8e",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-8f92a227694497bf5207b5841d246e93210dfca4a66119020560409b1df1b703",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:10150cefbfa3660fe4cbc5f0232118bd2a6fda987c99a29862003f9473111e8e",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 2,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "waiting"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-611b6620d12b7b3206208f6aa13d134ce7a7b0dbd14ee0fcea2dee7c61514887",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:221bc47f33436224dcfe845a6a482f96ed65e8a039acf62daba1a8a893d11c61",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-5fefa4263b84a2641dfdbd23d0c528b919e37bf4db2de888da5a286cd9d96e6c",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:221bc47f33436224dcfe845a6a482f96ed65e8a039acf62daba1a8a893d11c61",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-a21e4d2040683c817102eb98151caed694937d5bb8c43d4cec12b1eb96276954",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:221bc47f33436224dcfe845a6a482f96ed65e8a039acf62daba1a8a893d11c61",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-6dc76f7c4df6666111269d9c05cfcc72c9d9713b9aa613edd36857836894d66e",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:1eaa36c58777c1612681115018755299a5d7346b9127df3cf15668c8996cdb90",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 3,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "waiting",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "waiting"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-32176fad9516f8f252f719376d859ed9a73bffc3e962db555eeb2525ef89de6a",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-1",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-7c8016dc0cded3d55f017c7daff06d02c1de99d719806a3e17fe6517dce642f6",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-2",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-43a8e287ecb9387e57a764232cf719e19216cde019ee2e15a1745447391403ac",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-3",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-2dfa69e181c205ed3d55674652ff6bd5075740552f010082608b48b2448cbc23",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-10T14:00:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "reveal",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "changed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "replan",
+    "priority": 1,
+    "title": "Review the updated Borough Buddy plan",
+    "user_id": "demo-4",
+    "why_mine": "A checked route change requires a new plan review. Every member must respond to the current version."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-941dae48f6402b895dc0e5d9bc360ddb97405fd05a5b889a55d09beccbfd4451",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-5c1ad30de6b82efb0a95b3c151d2be950a4e5258f003c16221e776e7b27a2902",
+    "expires_at": "2026-12-12T15:31:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-1",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-55719b97ee66da2493952ce0dda52ce8796de1506662c7bb236030ba3311ab98",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-65085723ce80b3ef069a4a62e00405ab990e6309f93d3acb8839efb9c688a211",
+    "expires_at": "2026-12-12T15:31:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-2",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-7613df8ed1deb18bc8004792b1727cbd21b268eb6df98e240fc0f1e4fc3b87f1",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-48866abbf953c8f5792e88427fdbec7ae6c235df5f8bbbf2a54a9cf6e54a5606",
+    "expires_at": "2026-12-12T15:31:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-3",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  },
+  {
+    "action_ids": [],
+    "card_id": "borough-buddy-0b103d2cb62e7b57733b20986abc15d7d3e114696bb61317a99e71871026e27f",
+    "created_at": "2026-12-06T12:00:00Z",
+    "dedupe_key": "borough-buddy-2f8ee39759aa8289836e68c2fd4e2784d1b779987ad4ffb5878287c028206606",
+    "expires_at": "2026-12-12T15:31:00-05:00",
+    "facts": [
+      {
+        "fetched_at": "2026-12-06T12:00:00Z",
+        "kind": "borough_buddy.meetup",
+        "known_at": "2026-12-06T12:00:00Z",
+        "place": {
+          "address": "Demo courtyard",
+          "as_of": {
+            "borough-buddy-plan": "2026-12-06T12:00:00Z"
+          },
+          "bbl": null,
+          "bin": null,
+          "block": null,
+          "borough": null,
+          "cb": null,
+          "council_district": null,
+          "elevators": [],
+          "evac_zone": null,
+          "lat": 40.498,
+          "lon": -74.446,
+          "lot": null,
+          "nta": null,
+          "place_id": "fixture-courtyard",
+          "precinct": null,
+          "school_district": null,
+          "segments": [],
+          "stations": []
+        },
+        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "source": "borough-buddy-plan",
+        "valid_from": "2026-12-12T14:30:00-05:00",
+        "valid_to": "2026-12-12T15:31:00-05:00",
+        "value": {
+          "accepted_count": 4,
+          "activity": "board games",
+          "end": "2026-12-12T15:31:00-05:00",
+          "my_status": "accepted",
+          "participant_status": [
+            {
+              "member": "member-0cfffec967f719f3",
+              "status": "accepted"
+            },
+            {
+              "member": "member-39352e6023750fed",
+              "status": "accepted"
+            },
+            {
+              "member": "member-a1f92810579cfc78",
+              "status": "accepted"
+            },
+            {
+              "member": "member-bdfe98e369e58158",
+              "status": "accepted"
+            }
+          ],
+          "plan_id": "plan_fb1e97415920709cfef4130ff82bd247",
+          "quorum": 4,
+          "stage": "confirmed",
+          "start": "2026-12-12T14:30:00-05:00",
+          "status": "confirmed",
+          "suggested_activity": null,
+          "update_reason": "A checked route change requires a new plan review.",
+          "venue": {
+            "kind": "plaza",
+            "lat": 40.498,
+            "lon": -74.446,
+            "name": "Demo courtyard",
+            "venue_id": "fixture-courtyard"
+          },
+          "version": 3
+        }
+      }
+    ],
+    "kind": "brief_item",
+    "priority": 0,
+    "title": "Your Borough Buddy meetup is confirmed",
+    "user_id": "demo-4",
+    "why_mine": "The group reached its acceptance quorum. Check your own response before attending."
+  }
+]
