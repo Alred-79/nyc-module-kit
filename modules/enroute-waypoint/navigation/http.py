@@ -17,6 +17,9 @@ class HttpError(RuntimeError):
 
 
 class Http:
+    def __init__(self, timeout=TIMEOUT_SECONDS, retry=True):
+        self.timeout, self.retry = timeout, retry
+
     def get_json(self, url, params=None, headers=None):
         if params:
             url = url + "?" + urllib.parse.urlencode(params)
@@ -27,11 +30,12 @@ class Http:
         hdrs = {"Content-Type": "application/json", **(headers or {})}
         return self._send(urllib.request.Request(url, data=data, headers=hdrs, method="POST"))
 
-    def _send(self, request, retry=True):
+    def _send(self, request, retry=None):
+        retry = self.retry if retry is None else retry
         where = urllib.parse.urlsplit(request.full_url)
         endpoint = where.netloc + where.path  # never the query string: it could hold a token
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as resp:
+            with urllib.request.urlopen(request, timeout=self.timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
             body = err.read().decode("utf-8", "replace")

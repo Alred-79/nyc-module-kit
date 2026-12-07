@@ -37,7 +37,8 @@ Missing ratings and grades sort last. They are never filled in.
 |---|---|---|
 | `nyc` | key set, origin and destination inside NYC | DOHMH + Google Places + Google Routes |
 | `local` | key set, route outside NYC | Google Places + Google Routes; municipal fields `not_applicable` |
-| `offline` | no `GOOGLE_MAPS_API_KEY`, or `NAV_MODE=offline` | the saved DOHMH snapshot (Flatiron → Union Square), simulated places, straight-line times; every result has `source: "simulated"` |
+| `osm` | no `GOOGLE_MAPS_API_KEY` | walking route from OpenStreetMap through OSRM (`source: "openstreetmap"`); places and detour times as in `offline`. If the server fails, the route is the `offline` one |
+| `offline` | `NAV_MODE=offline` (no network) | the saved DOHMH snapshot (Flatiron → Union Square), simulated places, straight-line times; every result has `source: "simulated"`. Only Union Square → Madison Square Park has steps, each labelled "demo directions" |
 
 ## Wiring (Person 1)
 
@@ -84,7 +85,8 @@ Pass `nav.discovery_candidates` as `find_candidates(categories)`. It:
 ```
 GOOGLE_MAPS_API_KEY=     # Routes API + Places API (New) enabled; restrict the key to these two
 SOCRATA_APP_TOKEN=       # optional; without it NYC Open Data throttles and sometimes returns 503
-NAV_MODE=auto            # auto | nyc | local | offline
+NAV_MODE=auto            # auto | nyc | local | osm | offline
+OSRM_BASE_URL=           # optional; default https://routing.openstreetmap.de/routed-foot
 KNOWN_CHAINS_FILE=       # optional extra chain names, one per line
 ```
 
@@ -102,6 +104,12 @@ KNOWN_CHAINS_FILE=       # optional extra chain names, one per line
     IDs (`plan/SHARED.md`, data rules).
   - Google data never goes into shared cards or reports.
   - The offline fixture contains no Google data.
+- **OpenStreetMap walking routes** (`navigation/osrm.py`)
+  - Data © OpenStreetMap contributors, ODbL. Show that credit with the route.
+  - The default server is FOSSGIS's free public one: shared, no uptime promise, light use only (at most one
+    request a second). We call it once per new route or stop change, never per location update.
+  - It receives the start, stops and destination. Run your own OSRM and set `OSRM_BASE_URL` before real users.
+  - Many NYC sidewalks have no name in OSM. Those parts say "Follow the path on the map", and See can't confirm them.
 - **The chain list** is hand-written (`navigation/chains.py`) and will miss small local chains.
   Prefix matching can wrongly flag an independent business that starts with a chain's name.
   A known example is "Subway Inn".

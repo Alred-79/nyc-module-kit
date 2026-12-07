@@ -8,7 +8,7 @@ Keys live only in `modules/enroute-waypoint/.env` (git-ignored) or your shell. N
 | AWS credentials | Ask, See | An AWS profile (`AWS_PROFILE`) or access keys, allowed to call `bedrock:InvokeModel`. |
 | `BEDROCK_MAX_TOKENS` | optional | Default 4000. It includes the model's thinking, so small values cut answers off. |
 | `BEDROCK_VISION_MODEL_ID` | optional | A different model for photos. |
-| `GOOGLE_MAPS_API_KEY` | real routes and places | Without it results are simulated. See [navigation.md](navigation.md), also for `SOCRATA_APP_TOKEN` and `NAV_MODE`. |
+| `GOOGLE_MAPS_API_KEY` | real routes and places | Without it walking routes come from OpenStreetMap and places are simulated. See [navigation.md](navigation.md), also for `SOCRATA_APP_TOKEN` and `NAV_MODE`. |
 
 Load `.env` and start the server, from `modules/enroute-waypoint`:
 

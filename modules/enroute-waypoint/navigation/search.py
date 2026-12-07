@@ -7,32 +7,39 @@ Routes API -> enforce the detour limit -> rank -> at most three (Ask) or five (D
 Modes:
   nyc      route inside NYC: DOHMH inspection data plus Google Places and Routes
   local    route outside NYC: Google Places and Routes only; municipal fields "not_applicable"
-  offline  no keys: saved DOHMH snapshot + simulated places + straight-line times, all labelled
+  osm      no Google key: walking route from OpenStreetMap (osrm.py), everything else as offline;
+           if that server fails, the route is the offline one
+  offline  no network: saved DOHMH snapshot + simulated places + straight-line times, all labelled
            source="simulated"
-Set NAV_MODE to force one; the default "auto" picks offline when GOOGLE_MAPS_API_KEY is unset.
+Set NAV_MODE to force one; the default "auto" picks osm when GOOGLE_MAPS_API_KEY is unset.
 """
 import json
+import logging
 import os
 
-from . import chains, detour, geo, municipal, places, routing
+from . import chains, detour, geo, municipal, osrm, places, routing
 from .http import HttpError
 
-MODE_NYC, MODE_LOCAL, MODE_OFFLINE = "nyc", "local", "offline"
+log = logging.getLogger(__name__)
+MODE_NYC, MODE_LOCAL, MODE_OSM, MODE_OFFLINE = "nyc", "local", "osm", "offline"
 SIMULATED = "simulated"
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(os.path.dirname(HERE), "fixtures")
 DOHMH_FIXTURE = os.path.join(FIXTURES, "dohmh_flatiron_union_sq.json")
 PLACES_FIXTURE = os.path.join(FIXTURES, "places_simulated.json")
+# The one offline walk with written steps, so See can be shown without a Google key. Every step says it is a demo.
+DEMO_START, DEMO_END, DEMO_RADIUS_M = (40.7359, -73.9911), (40.7420, -73.9877), 100  # Union Sq -> Madison Sq Park
+DEMO_STEPS = ("Head north on Broadway (demo directions)", "Arrive: Madison Square Park (demo directions)")
 MAX_QUERIES = 3          # Discover: at most three categories per trigger (one Places call each)
 
 
 def choose_mode(origin, destination, env=None):
     env = os.environ if env is None else env
     forced = (env.get("NAV_MODE") or "auto").lower()
-    if forced in (MODE_NYC, MODE_LOCAL, MODE_OFFLINE):
+    if forced in (MODE_NYC, MODE_LOCAL, MODE_OSM, MODE_OFFLINE):
         return forced
     if not env.get("GOOGLE_MAPS_API_KEY"):
-        return MODE_OFFLINE
+        return MODE_OSM
     return MODE_NYC if geo.in_nyc(origin) and geo.in_nyc(destination) else MODE_LOCAL
 
 
@@ -85,14 +92,21 @@ class OfflineServices:
     def route(self, origin, destination, stops=()):
         pts = [origin, *stops, destination]
         dist = sum(geo.haversine_m(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+        steps, details = ["Simulated route (offline test data): no real directions available"], []
+        if (geo.haversine_m(origin, DEMO_START) <= DEMO_RADIUS_M
+                and geo.haversine_m(destination, DEMO_END) <= DEMO_RADIUS_M):
+            start, end = ({"lat": p[0], "lng": p[1]} for p in (origin, destination))
+            steps = list(DEMO_STEPS)
+            details = [{"instruction": steps[0], "distance_meters": int(dist * geo.STREET_GRID_FACTOR),
+                        "start": start, "end": end},
+                       {"instruction": steps[1], "distance_meters": 0, "start": end, "end": end}]
         return {"origin": {"lat": origin[0], "lng": origin[1]},
                 "destination": {"lat": destination[0], "lng": destination[1]},
                 "stops": [{"lat": s[0], "lng": s[1]} for s in stops],
                 "duration_seconds": int(dist * geo.STREET_GRID_FACTOR / geo.WALKING_SPEED_MPS),
                 "distance_meters": int(dist * geo.STREET_GRID_FACTOR),
                 "polyline": geo.encode_polyline(pts),
-                "steps": ["Simulated route (offline test data): no real directions available"],
-                "step_details": [], "source": SIMULATED}
+                "steps": steps, "step_details": details, "source": SIMULATED}
 
     def legs(self, origin, destination, stops):
         return (self._seconds(origin, destination),
@@ -119,13 +133,29 @@ class OfflineServices:
                 if any(geo.haversine_m(pt, (r["lat"], r["lng"])) <= municipal.MATCH_RADIUS_M for pt in points)]
 
 
+class OsmServices(OfflineServices):
+    """A real walking route; places and detour times stay the offline stand-ins, so searches never call the server."""
+
+    def __init__(self, http=None):
+        super().__init__()
+        self.http = http
+
+    def route(self, origin, destination, stops=()):
+        try:
+            return osrm.compute_route(origin, destination, stops, http=self.http)
+        except (HttpError, routing.RoutingError, OSError, ValueError) as problem:
+            # Not the message: an OSRM address contains the walker's start and destination.
+            log.warning("OpenStreetMap route unavailable (%s); using a simulated one", type(problem).__name__)
+            return super().route(origin, destination, stops)
+
+
 def _today():
     import datetime
     return datetime.date.today().isoformat()
 
 
 def services_for(mode):
-    return OfflineServices() if mode == MODE_OFFLINE else LiveServices()
+    return {MODE_OFFLINE: OfflineServices, MODE_OSM: OsmServices}.get(mode, LiveServices)()
 
 
 # --- pure merge and filter --------------------------------------------------------------------
@@ -198,14 +228,14 @@ def find_along_route(origin, destination, searches, *, services, mode, route=Non
     notes = []
     route = route or services.route(origin, destination)
     path = geo.decode_polyline(route["polyline"]) if route.get("polyline") else [origin, destination]
-    offline = mode == MODE_OFFLINE
+    offline = mode in (MODE_OFFLINE, MODE_OSM)
     pool = []
     for s in searches[:MAX_QUERIES]:
         cuisine, category = s.get("cuisine"), s.get("category") or s.get("query") or s.get("cuisine") or "place"
         if not cuisine and municipal.dohmh_cuisines(category):
             cuisine = category   # Discover's "independent cafe" -> DOHMH Coffee/Tea
         food = municipal.is_food_request(s.get("query"), cuisine, s.get("category"))
-        use_dohmh = mode in (MODE_NYC, MODE_OFFLINE) and food and geo.in_nyc(origin)
+        use_dohmh = mode in (MODE_NYC, MODE_OSM, MODE_OFFLINE) and food and geo.in_nyc(origin)
         records, status_if_missing = [], "not_applicable"
         if use_dohmh:
             try:

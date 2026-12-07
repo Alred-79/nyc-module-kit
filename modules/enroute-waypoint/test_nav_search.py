@@ -61,7 +61,7 @@ def run(services, mode="nyc", **kw):
 
 class Mode(unittest.TestCase):
     def test_auto_mode(self):
-        self.assertEqual(search.choose_mode(FLATIRON, UNION_SQ, {}), "offline")
+        self.assertEqual(search.choose_mode(FLATIRON, UNION_SQ, {}), "osm")
         key = {"GOOGLE_MAPS_API_KEY": "k"}
         self.assertEqual(search.choose_mode(FLATIRON, UNION_SQ, key), "nyc")
         self.assertEqual(search.choose_mode((42.36, -71.06), (42.35, -71.05), key), "local")
@@ -203,6 +203,17 @@ class Offline(unittest.TestCase):
         out = self.tools().discovery_candidates(["independent cafe"])
         self.assertTrue(out)
         self.assertTrue(all(c["cuisine"] == "Coffee/Tea" and c["category"] == "independent cafe" for c in out))
+
+    def test_only_the_demo_walk_has_steps_and_they_say_demo(self):
+        offline = search.OfflineServices()
+        demo = offline.route(search.DEMO_START, search.DEMO_END)
+        self.assertEqual(demo["steps"], [d["instruction"] for d in demo["step_details"]])
+        self.assertTrue(all("demo directions" in s for s in demo["steps"]))
+        self.assertEqual(demo["source"], "simulated")
+        for ends in ((search.DEMO_END, search.DEMO_START), (FLATIRON, UNION_SQ), (search.DEMO_START, (40.7265, -73.9818))):
+            other = offline.route(*ends)
+            self.assertEqual(other["step_details"], [])
+            self.assertIn("no real directions", other["steps"][0])
 
     def test_route_and_stop_keep_destination(self):
         tools = self.tools()
