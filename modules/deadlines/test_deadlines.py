@@ -1,7 +1,9 @@
 """Tests for verify_summons, playbooks, packets, and service contract (Track B)."""
 from datetime import date
 import json
+import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -210,6 +212,9 @@ class OfflinePlaybookTests(unittest.TestCase):
     now = "2027-04-06T12:00:00-04:00"
 
     def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.database = Path(directory) / "deadlines.sqlite3"
+        self.enterContext(patch.dict(os.environ, {"NYC_DEADLINES_DB": str(self.database)}))
         self.trigger = {
             "source": "jz4z-kudi",
             "as_of": "2027-04-06T12:00:00Z",
@@ -285,16 +290,46 @@ class OfflinePlaybookTests(unittest.TestCase):
                 self.assertEqual(answer["handoff_urls"], [playbooks.OATH_REOPEN])
 
     def test_missed_notification_is_once_per_user_and_summons(self):
-        with patch.object(playbooks, "_notified", set()):
-            def notify(**kwargs):
-                return self.run_plan(playbooks.MISSED_HEARING, **kwargs)["answer"]["notification_due"]
+        def notify(**kwargs):
+            return self.run_plan(playbooks.MISSED_HEARING, **kwargs)["answer"]["notification_due"]
 
-            self.assertFalse(notify(default_notice_delivered_on="2027-01-20"))
-            self.assertFalse(notify(dry_run=True))
-            self.assertTrue(notify())
-            self.assertFalse(notify(hearing_date="2027-01-20"))
-            self.assertTrue(notify(user_id="other-user"))
-            self.assertTrue(notify(key_hash="b" * 64))
+        self.assertFalse(notify(dry_run=True))
+        self.assertFalse(self.database.exists())
+        self.assertTrue(notify())
+        # Each call opens a new connection to the same file.
+        self.assertFalse(notify(hearing_date="2027-01-20", as_of="2027-04-06T13:00:00Z"))
+        self.assertTrue(notify(user_id="other-user"))
+        self.assertTrue(notify(key_hash="b" * 64))
+
+    def test_deadline_updates_and_older_or_conflicting_snapshots_cannot_replace_it(self):
+        old = {"hearing_status": "NEW ISSUANCE", "hearing_result": None, "hearing_date": "2027-04-13"}
+        new = {**old, "hearing_status": "RESCHEDULED", "hearing_date": "2027-04-20",
+               "as_of": "2027-04-06T13:00:00Z"}
+        first = self.run_plan(playbooks.NEVER_DEFAULT, **old)["answer"]["deadlines"][0]
+        revised = self.run_plan(playbooks.NEVER_DEFAULT, **new)["answer"]["deadlines"][0]
+        self.assertEqual(first["deadline_id"], revised["deadline_id"])
+        self.assertEqual(self.run_plan(playbooks.NEVER_DEFAULT, **old)["answer"], "UNKNOWN")
+        conflict = {**new, "hearing_date": "2027-04-21"}
+        self.assertEqual(self.run_plan(playbooks.NEVER_DEFAULT, **conflict)["answer"], "UNKNOWN")
+        results = playbooks.deadlines_for("test-user", now=self.now)["answer"]
+        self.assertEqual([item["due_on"] for item in results], ["2027-04-13"])
+        later = playbooks.deadlines_for("test-user", now="2027-04-13T12:00:00-04:00", horizon_days=0)
+        self.assertEqual(later["answer"][0]["status"], "due")
+
+    def test_deadline_queries_filter_by_user_key_and_inclusive_horizon(self):
+        self.run_plan(playbooks.MISSED_HEARING)
+        self.run_plan(playbooks.MISSED_HEARING, key_hash="b" * 64, default_notice_delivered_on="2027-01-22")
+        self.run_plan(playbooks.MISSED_HEARING, user_id="other-user", key_hash="c" * 64)
+        for keys, horizon, expected in (
+            (None, 0, ["a"]), (None, 1, ["a", "b"]), (["B" * 64], 1, ["b"]),
+            (["c" * 64], 90, []), ([], 90, []),
+        ):
+            with self.subTest(keys=keys, horizon=horizon):
+                reply = playbooks.deadlines_for("test-user", keys=keys, horizon_days=horizon, now=self.now)
+                self.assertEqual([item["key_hash"] for item in reply["answer"]], [key * 64 for key in expected])
+        self.assertEqual(playbooks.deadlines_for("unrelated-user", now=self.now)["answer"], [])
+        later = playbooks.deadlines_for("test-user", now="2027-04-08T12:00:00-04:00")
+        self.assertEqual(later["answer"], [])
 
 
 class PlaybookAndPacketTests(unittest.TestCase):

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
+from hashlib import sha256
+import json
+import os
 from pathlib import Path
 import re
+import sqlite3
 import sys
-from threading import Lock
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,8 +49,26 @@ PREP_CITE = {
     "checked_on": "2026-12-07",
 }
 
-_notified: set[tuple[str, str]] = set()
-_notification_lock = Lock()
+def _open_deadlines() -> sqlite3.Connection:
+    path = Path(os.environ.get("NYC_DEADLINES_DB") or Path.home() / ".nyc-module-kit" / "deadlines.sqlite3")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    connection = sqlite3.connect(path)
+    try:
+        connection.executescript("""
+            CREATE TABLE IF NOT EXISTS deadlines (
+                user_id TEXT NOT NULL, key_hash TEXT NOT NULL, observed_at TEXT NOT NULL,
+                due_on TEXT NOT NULL, payload TEXT NOT NULL,
+                PRIMARY KEY (user_id, key_hash)
+            );
+            CREATE TABLE IF NOT EXISTS missed_notifications (
+                user_id TEXT NOT NULL, key_hash TEXT NOT NULL,
+                PRIMARY KEY (user_id, key_hash)
+            );
+        """)
+    except sqlite3.Error:
+        connection.close()
+        raise
+    return connection
 
 
 def hearing_plan(
@@ -75,16 +97,34 @@ def _oath_code(value: Any) -> str | None:
     return value.strip().upper() if isinstance(value, str) else None
 
 
-def _should_notify(user_id: str, key_hash: str, dry_run: bool) -> bool:
-    """Reserve a single notification per user and summons in this process."""
-    if dry_run:
-        return False
-    with _notification_lock:
-        key = (user_id, key_hash)
-        if key in _notified:
-            return False
-        _notified.add(key)
-        return True
+def _deadline_status(due_on: date, today: date) -> str:
+    return "passed" if due_on < today else "due" if due_on == today else "upcoming"
+
+
+def _save_deadline(deadline: dict[str, Any], snapshot_at: datetime) -> tuple[bool, bool]:
+    """Store the latest observation and reserve any notification atomically."""
+    key = (deadline["user_id"], deadline["key_hash"])
+    observed_at = snapshot_at.isoformat(timespec="microseconds")
+    with closing(_open_deadlines()) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        existing = connection.execute(
+            "SELECT observed_at, payload FROM deadlines WHERE user_id = ? AND key_hash = ?", key
+        ).fetchone()
+        if existing and existing[0] >= observed_at:
+            prior = json.loads(existing[1])
+            if existing[0] > observed_at or any(prior[field] != deadline[field] for field in ("run_id", "due_on")):
+                return False, False
+        else:
+            connection.execute(
+                """INSERT INTO deadlines VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id, key_hash) DO UPDATE SET
+                   observed_at = excluded.observed_at, due_on = excluded.due_on, payload = excluded.payload""",
+                (*key, observed_at, deadline["due_on"], json.dumps(deadline)),
+            )
+        if deadline["playbook_id"] == MISSED_HEARING and deadline["status"] != "passed":
+            inserted = connection.execute("INSERT OR IGNORE INTO missed_notifications VALUES (?, ?)", key)
+            return True, inserted.rowcount == 1
+        return True, False
 
 
 def run_playbook(
@@ -102,7 +142,7 @@ def run_playbook(
     hearing_result, and the consented summons key_hash (a SHA-256 hex digest).
     It flags conflicting observations with ambiguous=True. For defaults it
     supplies default_notice_delivered_on from the mailed or hand-delivered notice.
-    The caller owns evidence provenance and durable notification delivery.
+    The caller owns evidence provenance and notification delivery.
     """
     clock = _parse_instant(now) if now is not None else datetime.now(timezone.utc)
     if clock is None:
@@ -183,11 +223,9 @@ def run_playbook(
             "fetched_at": run_at,
         }
         evidence.append(source_fact)
-        if today <= due_on:
-            notification_due = _should_notify(user_id, key_hash, dry_run)
 
     deadline = {
-        "deadline_id": f"{run_id}_{kind}",
+        "deadline_id": "deadline_" + sha256(json.dumps([user_id, key_hash, kind]).encode()).hexdigest(),
         "user_id": user_id,
         "key_type": "summons_number",
         "key_hash": key_hash,
@@ -196,10 +234,14 @@ def run_playbook(
         "source_fact": source_fact,
         "cite": cite,
         "confidence": "possible",
-        "status": "passed" if due_on < today else "due" if due_on == today else "upcoming",
+        "status": _deadline_status(due_on, today),
         "playbook_id": playbook_id,
         "run_id": run_id,
     }
+    if not dry_run:
+        accepted, notification_due = _save_deadline(deadline, snapshot_at)
+        if not accepted:
+            return facts.reply(None, "The OATH observation is older than or conflicts with stored evidence.", [], as_of=run_at)
     return facts.reply(
         {
             "run_id": run_id,
@@ -223,5 +265,30 @@ def deadlines_for(
     horizon_days: int = 90,
     now: str | None = None,
 ) -> dict[str, Any]:
-    """Return UNKNOWN until deadline storage is wired."""
-    return facts.reply(None, "No stored deadlines yet (stub)", [], as_of=now)
+    """List this user's due and upcoming deadlines through an inclusive horizon."""
+    clock = _parse_instant(now) if now is not None else datetime.now(timezone.utc)
+    if (
+        clock is None or not isinstance(user_id, str) or not user_id.strip()
+        or type(horizon_days) is not int or horizon_days < 0
+        or (keys is not None and (not isinstance(keys, list) or not all(
+            isinstance(key, str) and re.fullmatch(r"[a-fA-F0-9]{64}", key) for key in keys
+        )))
+    ):
+        return facts.reply(None, "Invalid deadline query.", [], as_of=now)
+    today = date.fromisoformat(now[:10]) if now is not None else clock.date()
+    through = today + timedelta(days=min(horizon_days, (date.max - today).days))
+    selected = None if keys is None else {key.lower() for key in keys}
+    with closing(_open_deadlines()) as connection:
+        rows = connection.execute(
+            """SELECT key_hash, payload FROM deadlines
+               WHERE user_id = ? AND due_on BETWEEN ? AND ? AND observed_at <= ?
+               ORDER BY due_on, key_hash""",
+            (user_id, today.isoformat(), through.isoformat(), clock.isoformat(timespec="microseconds")),
+        ).fetchall()
+    deadlines = [json.loads(payload) for key, payload in rows if selected is None or key in selected]
+    for deadline in deadlines:
+        deadline["status"] = _deadline_status(date.fromisoformat(deadline["due_on"]), today)
+    evidence = [deadline["source_fact"] for deadline in deadlines]
+    # An empty query result comes from the local index, rather than missing OATH evidence.
+    reply = facts.reply(deadlines, "Stored deadlines in the requested date range.", evidence, as_of=now or clock.isoformat())
+    return {**reply, "answer": deadlines}
