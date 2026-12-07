@@ -1,5 +1,5 @@
-// Shapes the frontend expects from the enroute-waypoint backend.
-// Proposed in API.md; Person 1 owns the final contract (docs/api-contracts.md).
+// The app's own shapes. src/api/live.ts converts the backend's (backend/schemas.py,
+// docs/api-contracts.md) into these, so screens don't change when the backend does.
 
 export type LatLng = { lat: number; lng: number };
 
@@ -117,6 +117,8 @@ export type SeeRequest = {
 export type SeeResponse = {
   /** Contextual help tied to the verified step. */
   guidance: string;
+  /** What the photo seems to show ("This looks like the Brooklyn Bridge."); never confirms a step. null = nothing. */
+  description: string | null;
   /** What the model read in the photo, e.g. street signs or storefronts. */
   evidence: string[];
   /** false → the photo does not support guidance; the app falls back to the map. */
@@ -134,9 +136,12 @@ export type DiscoverRequest = {
 
 export type DiscoverResponse = {
   suggestion: Recommendation | null;
+  /** Plain words for the walker. */
   reason: string;
+  /** The backend's reason code (docs/api-contracts.md, Discover), when it gave one. */
+  code?: string | null;
   simulated: boolean;
 };
 
 /** origin: GPS fix, or the text the walker typed ("Union Square", "14 St station"). */
-export type RouteRequest = { origin: LatLng | string; destination: string };
+export type RouteRequest = { origin: LatLng | string; destination: string; preferences?: Preferences; optedIn?: boolean };

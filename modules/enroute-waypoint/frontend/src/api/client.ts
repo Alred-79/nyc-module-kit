@@ -16,9 +16,11 @@ export type Capabilities = {
   stopsViaAgent: boolean;
   see: boolean;
   discover: boolean;
+  /** true → send every location update to the backend, which applies the 200 m / 2-minute rules. */
+  discoverServerGated: boolean;
 };
 
-const MOCK_CAPABILITIES: Capabilities = { removeStop: true, stopsViaAgent: false, see: true, discover: true };
+const MOCK_CAPABILITIES: Capabilities = { removeStop: true, stopsViaAgent: false, see: true, discover: true, discoverServerGated: false };
 
 export const capabilities: Capabilities = API_MODE === "live" ? LIVE_CAPABILITIES : MOCK_CAPABILITIES;
 

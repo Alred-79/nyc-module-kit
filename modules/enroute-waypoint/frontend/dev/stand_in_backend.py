@@ -1,28 +1,34 @@
-"""Run Person 1's real FastAPI app (backend/main.py) with a stand-in for the AI model.
+"""Run the team's real backend (backend/main.py) with stand-ins for the two AI calls.
 
-Lets anyone try the frontend's live mode without AWS Bedrock keys. Only the model is replaced:
-trips, preferences, find_places, propose_stop and the confirm step are the team's own code,
-so this also checks that the frontend and backend agree on field names.
+Lets anyone try the frontend's live mode with no AWS keys and no internet. Only the model calls
+are replaced: trips, routes (NAV_MODE=offline replays saved data), places, inspections, Discover,
+proposals, stop confirmation and removal, elevator intake, reports, the elevator check and saved
+subway trips are all the team's own code. So this also checks that the frontend and backend agree.
 
-    pip install fastapi uvicorn
+    pip install fastapi uvicorn pillow
     python3 modules/enroute-waypoint/frontend/dev/stand_in_backend.py      # serves on :8000
     cd modules/enroute-waypoint/frontend && VITE_API_MODE=live npm run dev
 
-The stand-in is not an agent: it reads the cuisine and a "place_id ..." mention from the message
-with simple rules, then calls the same tools the real agent would.
+The stand-ins are not AI:
+- the chat "agent" reads a cuisine word or a "place_id ..." mention, then calls the same tools
+  the real agent would (find_places, propose_stop);
+- the photo "model" always reports a clear photo with a "Broadway" street sign, so See shows a
+  match on Broadway steps and the fallback elsewhere.
 """
-import ast
+import json
+import os
 import re
 import sys
 from pathlib import Path
 
+os.environ.setdefault("NAV_MODE", "offline")
 MODULE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(MODULE))
 
 from backend import agent as waypoint_agent  # noqa: E402
-from backend import main, mock_tools  # noqa: E402
+from backend import main, trip_tools  # noqa: E402
 
-CUISINES = ("thai", "pizza", "coffee")
+CUISINES = ("thai", "pizza", "coffee", "cafe", "bakery", "books")
 
 
 class _Message:
@@ -30,52 +36,41 @@ class _Message:
         self.text = text
 
 
-def _preferences(context):
-    match = re.search(r"\[trip preferences: (\{.*?\})\]", context)
-    try:
-        return ast.literal_eval(match.group(1)) if match else {}
-    except (ValueError, SyntaxError):
-        return {}
-
-
 class StandInAgent:
     def __init__(self, tools):
-        self.tools = {tool.__name__: tool for tool in tools}
+        self.tools = {getattr(tool, "__name__", ""): tool for tool in tools}
 
     def invoke(self, state, config=None):
-        context = state["messages"][-1]["content"]
-        request = context.splitlines()[-1]
-        prefs = _preferences(context)
-
-        wanted = re.search(r"place_id ([\w-]+)", request)
+        request = state["messages"][-1]["content"].splitlines()[-1]
+        wanted = re.search(r"place_id ([\w:.-]+)", request)
         if wanted:
-            every_place = mock_tools.find_places("", max_detour_seconds=1800, exclude_chains=False)
-            place = next((p for p in every_place if p["place_id"] == wanted.group(1)), None)
-            if place is None:
-                return {"messages": [_Message("I can't find that place any more.")]}
-            self.tools["propose_stop"](place["place_id"], place["name"], place["lat"], place["lng"], place["detour_seconds"])
-            return {"messages": [_Message(f"I've asked you to confirm {place['name']} as a stop.")]}
-
+            answer = self.tools["propose_stop"](wanted.group(1))
+            return {"messages": [_Message(f"I've asked you to confirm the stop ({answer.split(' sent')[0]}).")]}
         cuisine = next((c for c in CUISINES if c in request.lower()), None)
-        found = self.tools["find_places"](
-            request,
-            cuisine=cuisine,
-            max_detour_seconds=prefs.get("max_detour_seconds", 300),
-            exclude_chains=prefs.get("exclude_chains", True),
-        )
+        found = self.tools["find_places"](request, cuisine=cuisine)
         if not found:
             return {"messages": [_Message("Nothing on your route fits that within your detour limit.")]}
-        names = ", ".join(p["name"] for p in found)
-        return {"messages": [_Message(f"Found {len(found)} on your way: {names}. Grades are from the last inspection, not a guarantee.")]}
+        names = ", ".join(p["name"] if isinstance(p, dict) else str(p) for p in found[:3])
+        return {"messages": [_Message(f"Found these on your way: {names}. Grades are from the last inspection, not a guarantee.")]}
 
 
-def build_agent(extra_tools=(), model=None, on_places=None):
-    tools = list(mock_tools.ALL_TOOLS)
-    if on_places is not None:
-        tools = [waypoint_agent.recording_tool(t, on_places) if t is mock_tools.find_places else t for t in tools]
-    return StandInAgent([*tools, *extra_tools])
+def stand_in_photo_model(image_bytes, image_format, prompt, *args, **kwargs):
+    return json.dumps({"street_signs": ["Broadway"], "landmarks": [], "businesses": [],
+                       "image_quality": "clear", "scene": "a street corner"})
 
 
+def build_agent(extra_tools=(), model=None):
+    return StandInAgent(list(extra_tools))
+
+
+_init = trip_tools.TripTools.__init__
+
+
+def _init_with_stand_in(self, *args, call_model=None, **kwargs):
+    _init(self, *args, call_model=call_model or stand_in_photo_model, **kwargs)
+
+
+trip_tools.TripTools.__init__ = _init_with_stand_in
 waypoint_agent.missing_env = lambda: []
 waypoint_agent.build_agent = build_agent
 app = main.create_app()

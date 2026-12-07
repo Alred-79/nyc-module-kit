@@ -170,6 +170,7 @@ export const mockApi = {
     return delay(
       {
         guidance: `This is a simulated answer; the backend will read your photo. Your next verified step is: ${step.instruction}.`,
+        description: "This looks like a street corner (simulated).",
         evidence: ["(simulated) street sign: E 14 St", "(simulated) storefront awning"],
         matches_route: true,
         step_index: req.step_index,
