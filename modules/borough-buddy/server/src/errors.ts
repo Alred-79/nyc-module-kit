@@ -23,6 +23,8 @@ export const badRequest = (message?: string) => new HttpError(422, message);
 export const unauthorized = (message?: string) => new HttpError(401, message);
 export const notFound = (message?: string) => new HttpError(404, message);
 export const conflict = (message?: string) => new HttpError(409, message);
+export const badGateway = (message?: string) => new HttpError(502, message);
+export const serviceUnavailable = (message?: string) => new HttpError(503, message);
 
 /** Wraps async route handlers so thrown/rejected errors reach the error middleware. */
 export function asyncHandler(
@@ -61,6 +63,10 @@ function titleFor(status: number): string {
       return 'Conflict';
     case 422:
       return 'Unprocessable Entity';
+    case 502:
+      return 'Bad Gateway';
+    case 503:
+      return 'Service Unavailable';
     default:
       return 'Internal Server Error';
   }

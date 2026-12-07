@@ -48,9 +48,14 @@ pnpm dev          # http://localhost:8000 (watch mode)
 ```
 DATABASE_URL="file:./dev.db"
 PORT=8000
+OPENROUTER_API_KEY=""
+OPENROUTER_MODEL="openai/gpt-4o-mini"
 ```
 
 `DATABASE_URL` is resolved relative to `prisma/`, so the database lives at `prisma/dev.db`.
+`OPENROUTER_API_KEY` is required by `POST /getEventRecommendations`; without it that route returns
+`503`. `OPENROUTER_MODEL` defaults to `openai/gpt-4o-mini`; any tool-calling model slug from
+OpenRouter works.
 
 To use Postgres instead: change `provider` in `prisma/schema.prisma` to `postgresql`, point
 `DATABASE_URL` at your server, and run `pnpm db:push` again. User interests, event tags, and place
@@ -86,18 +91,27 @@ Mirrors `BoroughBuddyApi` / `src/api/remoteClient.ts` in the mobile app.
 | `POST /me/safety-actions`         | Block / report / account-deletion requests.         |
 | `GET  /meetups/:id`               | Meetup detail (members only).                       |
 | `POST /meetups/:id/rsvp`          | `{ "decision": "accepted" \| "declined" }`; confirms at 3 accepts. |
-| `GET  /venues/:id`                | Public venue summary.                               |
-| `POST /getEventRecommendations`   | Placeholder for the Deep Agents planner (501 until wired). |
+| `GET  /venues/:id`                | Public venue summary (backed by `Place`; legacy `Venue` fallback). |
+| `POST /getEventRecommendations`   | `{ "groupId": "..." }` → plans and saves a Meetup (`201`). |
 
-Errors are RFC 7807-style `{ title, detail }` with status `400/401/404/409/422/500/501`, matching
-the mobile client's status → error-code mapping.
+Errors are RFC 7807-style `{ title, detail }` with status `400/401/404/409/422/500/502/503`,
+matching the mobile client's status → error-code mapping.
 
-## Event recommendation agent (in progress)
+## Event recommendation agent
 
-`POST /getEventRecommendations` is mounted behind auth and currently returns `501`; the Deep Agents
-planner will be added next. `src/agent/tools.ts` already exposes the `searchPlaces` LangChain tool,
-which takes an interest **ID** (e.g. `{ "interest": "board_games" }`) and returns matching places
-with their addresses, descriptions, and interest tags.
+`POST /getEventRecommendations` is mounted behind auth. Send `{ "groupId": "grp_..." }`; the caller
+must be a member of the group. The route loads the group's members, interest tags, and availability,
+then runs a Deep Agents planner (via OpenRouter) with the `searchPlaces` tool:
+
+- `src/agent/tools.ts` — `searchPlaces` takes an interest **ID** (e.g. `{ "interest": "board_games" }`)
+  and returns matching places with their addresses, descriptions, and interest tags.
+- `src/agent/recommendation.ts` — Zod schema for the structured `Meetup` the agent must return.
+- `src/agent/planner.ts` — system prompt, group context, and `createDeepAgent` invocation.
+- `src/agent/model.ts` — OpenRouter `ChatOpenAI` factory (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`).
+
+The chosen `venueId` must be a seeded `Place`; the saved Meetup copies that Place's interest tags.
+Returns the same `MeetupProposal` shape as the home feed (`201`), `503` when no API key is set, and
+`502` if the planner output cannot be persisted.
 
 ## Point the mobile app at this server
 
@@ -119,8 +133,9 @@ On a physical device, `localhost` points at the phone — use your machine's LAN
 ```
 server/
   prisma/
-    schema.prisma        # models: User, Session, Venue, Group, GroupMember, Meetup (= Event), Rsvp,
-                         #         SafetyAction, Interest (M2M with User, Meetup, Place), Place
+    schema.prisma        # models: User, Session, Venue (legacy), Group, GroupMember,
+                         #         Meetup (= Event, references Place), Rsvp, SafetyAction,
+                         #         Interest (M2M with User, Meetup, Place), Place
     seed.ts              # demo data (mirrors mobile/src/api/mockData.ts)
   src/
     index.ts             # bootstrap + listen
@@ -132,7 +147,7 @@ server/
     db.ts                # PrismaClient singleton
     errors.ts            # HttpError + error middleware
     json.ts, ids.ts, constants.ts
-    agent/tools.ts       # LangChain tools for the planner (searchPlaces)
+    agent/               # model.ts, planner.ts, recommendation.ts, tools.ts
     routes/              # auth.ts, me.ts, meetups.ts, venues.ts, recommendations.ts
 ```
 

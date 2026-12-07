@@ -8,6 +8,7 @@ import type {
   IndoorOutdoorPref,
   InterestTag,
   NeighborhoodArea,
+  VenueType,
   WalkMinutes,
 } from '../src/contracts';
 import {
@@ -364,6 +365,144 @@ const PLACES: {
   },
 ];
 
+// Display metadata for the API's venue summary (PublicVenueSummary). Kept separate from
+// the place descriptions above so the Place table can also be used by the agent.
+interface PlaceMeta {
+  type: VenueType;
+  neighborhoodLabel: string;
+  approxWalkMinutes: number;
+  isIndoor: boolean;
+  accessibilityNote?: string;
+}
+
+const PLACE_META: Record<string, PlaceMeta> = {
+  place_tompkins_square_park: {
+    type: 'park',
+    neighborhoodLabel: 'Tompkins Square',
+    approxWalkMinutes: 6,
+    isIndoor: false,
+    accessibilityNote: 'Paved paths throughout the park',
+  },
+  place_east_river_esplanade: {
+    type: 'park',
+    neighborhoodLabel: 'East River',
+    approxWalkMinutes: 12,
+    isIndoor: false,
+    accessibilityNote: 'Paved waterfront path',
+  },
+  place_moma: {
+    type: 'public_space',
+    neighborhoodLabel: 'Midtown',
+    approxWalkMinutes: 20,
+    isIndoor: true,
+    accessibilityNote: 'Elevators and accessible galleries',
+  },
+  place_met_museum: {
+    type: 'public_space',
+    neighborhoodLabel: 'Upper East Side',
+    approxWalkMinutes: 25,
+    isIndoor: true,
+  },
+  place_tenement_museum: {
+    type: 'public_space',
+    neighborhoodLabel: 'Lower East Side',
+    approxWalkMinutes: 15,
+    isIndoor: true,
+  },
+  place_nypl_tompkins: {
+    type: 'library',
+    neighborhoodLabel: 'Tompkins Square',
+    approxWalkMinutes: 5,
+    isIndoor: true,
+  },
+  place_word_bookstore: {
+    type: 'public_space',
+    neighborhoodLabel: 'East Village',
+    approxWalkMinutes: 8,
+    isIndoor: true,
+  },
+  place_ninth_street_espresso: {
+    type: 'public_space',
+    neighborhoodLabel: 'East Village',
+    approxWalkMinutes: 7,
+    isIndoor: true,
+  },
+  place_variety_roasters: {
+    type: 'public_space',
+    neighborhoodLabel: 'East Village',
+    approxWalkMinutes: 6,
+    isIndoor: true,
+  },
+  place_junipers_table: {
+    type: 'public_space',
+    neighborhoodLabel: 'Alphabet City',
+    approxWalkMinutes: 9,
+    isIndoor: true,
+  },
+  place_knife_and_board: {
+    type: 'public_space',
+    neighborhoodLabel: 'East Village',
+    approxWalkMinutes: 10,
+    isIndoor: true,
+  },
+  place_greenmarket: {
+    type: 'plaza',
+    neighborhoodLabel: 'Tompkins Square',
+    approxWalkMinutes: 7,
+    isIndoor: false,
+  },
+  place_hex_and_counter: {
+    type: 'public_space',
+    neighborhoodLabel: 'Union Square',
+    approxWalkMinutes: 14,
+    isIndoor: true,
+    accessibilityNote: 'Step-free entrance',
+  },
+  place_quizmasters: {
+    type: 'public_space',
+    neighborhoodLabel: 'East Village',
+    approxWalkMinutes: 8,
+    isIndoor: true,
+  },
+  place_bowery_ballroom: {
+    type: 'public_space',
+    neighborhoodLabel: 'Lower East Side',
+    approxWalkMinutes: 12,
+    isIndoor: true,
+  },
+  place_blue_note_jazz: {
+    type: 'public_space',
+    neighborhoodLabel: 'Greenwich Village',
+    approxWalkMinutes: 15,
+    isIndoor: true,
+  },
+  place_village_cinema: {
+    type: 'public_space',
+    neighborhoodLabel: 'East Village',
+    approxWalkMinutes: 9,
+    isIndoor: true,
+  },
+  place_rooftop_films: {
+    type: 'park',
+    neighborhoodLabel: 'Lower East Side',
+    approxWalkMinutes: 18,
+    isIndoor: false,
+  },
+  place_clayroom: {
+    type: 'public_space',
+    neighborhoodLabel: 'East Village',
+    approxWalkMinutes: 8,
+    isIndoor: true,
+  },
+  place_sixth_street_garden: {
+    type: 'community_garden',
+    neighborhoodLabel: 'Alphabet City',
+    approxWalkMinutes: 10,
+    isIndoor: false,
+    accessibilityNote: 'Open to the public during posted garden hours',
+  },
+};
+
 const userIdFor = (key: string) => `usr_${key}`;
 
 const GROUP_IDS = {
@@ -418,9 +557,12 @@ async function main(): Promise<void> {
 
   for (const place of PLACES) {
     const { interests, ...rest } = place;
+    const meta = PLACE_META[place.id];
+    if (!meta) throw new Error(`Missing display metadata for ${place.id}`);
     await prisma.place.create({
       data: {
         ...rest,
+        ...meta,
         interests: { connect: interests.map((id) => ({ id })) },
       },
     });
@@ -478,7 +620,7 @@ async function main(): Promise<void> {
       activitySummary: 'Bring a book you loved and leave with a new one.',
       icebreakers: ['What book do you recommend to everyone?'],
       interests: ['books_reading'] as InterestTag[],
-      venueId: 'ven_tompkins_square_library',
+      venueId: 'place_nypl_tompkins',
       startsAtIso: at(bookSwapDay, '11:00'),
       endsAtIso: at(bookSwapDay, '12:00'),
       status: 'completed',
@@ -503,7 +645,7 @@ async function main(): Promise<void> {
         'What’s one thing you want to try in the neighborhood this season?',
       ],
       interests: ['coffee_walks', 'parks_gardens'] as InterestTag[],
-      venueId: 'ven_tompkins_square_park',
+      venueId: 'place_tompkins_square_park',
       startsAtIso: at(coffeeWalkDay, '10:00'),
       endsAtIso: at(coffeeWalkDay, '11:30'),
       status: 'proposed',
@@ -527,7 +669,7 @@ async function main(): Promise<void> {
         'Film, phone or digital — and why?',
       ],
       interests: ['photography', 'parks_gardens'] as InterestTag[],
-      venueId: 'ven_la_plaza_cultural',
+      venueId: 'place_east_river_esplanade',
       startsAtIso: at(photoWalkDay, '14:00'),
       endsAtIso: at(photoWalkDay, '15:30'),
       status: 'confirmed',
@@ -547,7 +689,7 @@ async function main(): Promise<void> {
         'Your group clicked at the book swap. Want to meet again among the plants?',
       icebreakers: ['What’s something new you read since the book swap?'],
       interests: ['books_reading', 'parks_gardens'] as InterestTag[],
-      venueId: 'ven_6bc_botanical_garden',
+      venueId: 'place_sixth_street_garden',
       startsAtIso: at(followUpDay, '11:00'),
       endsAtIso: at(followUpDay, '12:30'),
       status: 'proposed',

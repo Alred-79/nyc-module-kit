@@ -48,6 +48,7 @@ model Session {
   @@index([userId])
 }
 
+// Legacy location model retained for old records; Meetups now point at Place.
 model Venue {
   id                String  @id
   name              String
@@ -56,8 +57,6 @@ model Venue {
   approxWalkMinutes Int
   isIndoor          Boolean
   accessibilityNote String?
-
-  meetups Meetup[]
 }
 
 model Group {
@@ -94,7 +93,7 @@ model Meetup {
   isFollowUpOffer Boolean  @default(false)
 
   group     Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  venue     Venue      @relation(fields: [venueId], references: [id])
+  place     Place      @relation(fields: [venueId], references: [id])
   rsvps     Rsvp[]
   interests Interest[] @relation("MeetupInterests")
 
@@ -112,13 +111,21 @@ model Interest {
 }
 
 // A candidate location the agent can plan an event around, tagged by Interest.
+// Display fields mirror the API's PublicVenueSummary so a Place can be projected
+// into the existing `venue` shape.
 model Place {
-  id          String @id
-  name        String
-  address     String
-  description String
+  id                String  @id
+  name              String
+  address           String
+  description       String
+  type              String  @default("public_space")
+  neighborhoodLabel String  @default("East Village")
+  approxWalkMinutes Int     @default(10)
+  isIndoor          Boolean @default(false)
+  accessibilityNote String?
 
   interests Interest[] @relation("PlaceInterests")
+  meetups   Meetup[]
 }
 
 model Rsvp {

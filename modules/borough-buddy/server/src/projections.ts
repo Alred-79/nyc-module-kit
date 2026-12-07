@@ -1,4 +1,4 @@
-import type { Interest, Prisma, User, Venue } from '@prisma/client';
+import type { Interest, Place, Prisma, User, Venue } from '@prisma/client';
 
 import {
   GroupSummarySchema,
@@ -22,7 +22,7 @@ import { parseJson } from './json';
 export type UserWithInterests = User & { interests: Interest[] };
 
 export const meetupInclude = {
-  venue: true,
+  place: true,
   group: { include: { members: true } },
   rsvps: true,
 } satisfies Prisma.MeetupInclude;
@@ -55,6 +55,19 @@ export function projectProfile(user: UserWithInterests): UserProfile {
   });
 }
 
+export function projectPlace(place: Place): PublicVenueSummary {
+  return PublicVenueSummarySchema.parse({
+    id: place.id,
+    name: place.name,
+    type: place.type,
+    neighborhoodLabel: place.neighborhoodLabel,
+    approxWalkMinutes: place.approxWalkMinutes,
+    isIndoor: place.isIndoor,
+    ...(place.accessibilityNote ? { accessibilityNote: place.accessibilityNote } : {}),
+  });
+}
+
+/** Legacy projection for rows that still reference the old Venue table. */
 export function projectVenue(venue: Venue): PublicVenueSummary {
   return PublicVenueSummarySchema.parse({
     id: venue.id,
@@ -88,7 +101,7 @@ export function projectMeetup(meetup: MeetupWithRelations, viewerId: string): Me
     title: meetup.title,
     activitySummary: meetup.activitySummary,
     icebreakers: parseJson<string[]>(meetup.icebreakers, []),
-    venue: projectVenue(meetup.venue),
+    venue: projectPlace(meetup.place),
     startsAtIso: meetup.startsAtIso.toISOString(),
     endsAtIso: meetup.endsAtIso.toISOString(),
     timezone: PILOT_TIMEZONE,
