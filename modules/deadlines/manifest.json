@@ -17,6 +17,7 @@
     {"function": "list_grants", "access": "token"},
     {"function": "revoke_grant", "access": "token"},
     {"function": "pause_autonomy", "access": "token"},
+    {"function": "resume_autonomy", "access": "web_only"},
     {"function": "undo", "access": "token"},
     {"function": "run_playbook", "access": "token"},
     {"function": "deadlines_for", "access": "token"}

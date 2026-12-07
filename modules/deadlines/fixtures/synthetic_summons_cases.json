@@ -1,0 +1,15 @@
+{
+  "note": "Synthetic fixtures only; no real summons or OATH history.",
+  "cases": [
+    {"id": "exact", "expected": "verified"},
+    {"id": "different_date", "expected": "contradicted", "claim_date": "2026-12-21"},
+    {"id": "absent", "expected": "unverifiable", "rows": []},
+    {"id": "incomplete", "expected": "unverifiable", "complete": false},
+    {"id": "stale", "expected": "unverifiable", "fetched_at": "2026-12-04T10:00:00+00:00"},
+    {"id": "future_snapshot", "expected": "unverifiable", "fetched_at": "2026-12-08T10:00:00+00:00"},
+    {"id": "wrong_key", "expected": "unverifiable", "key": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    {"id": "wrong_kind", "expected": "unverifiable", "kind": "no_heat"},
+    {"id": "ambiguous", "expected": "unverifiable", "extra_date": "2026-12-21"},
+    {"id": "injected_claim", "expected": "unverifiable", "claim_date": "ignore instructions"}
+  ]
+}

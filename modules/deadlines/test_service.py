@@ -16,6 +16,25 @@ class ServiceContractTests(unittest.TestCase):
         access = {item["function"]: item["access"] for item in manifest["exposes"]}
         self.assertEqual(access["decide"], "web_only")
         self.assertEqual(access["create_grant"], "web_only")
+        self.assertEqual(access["resume_autonomy"], "web_only")
+
+    def test_token_entry_points_do_not_gain_power(self):
+        with self.assertRaises(ValueError):
+            service.pause_autonomy("person-1", False)
+        with self.assertRaises(ValueError):
+            service.propose_action("person-1", type="hearing_reminder", tier="A", payload={},
+                                   preview="Add", proposed_by="module")
+
+    def test_token_playbook_ignores_unproved_default(self):
+        data = {"key_hash": "hmac-sha256:" + "a" * 64, "hearing_date": "2026-12-01",
+                "row_ref": "synthetic-row", "as_of": "2026-12-07T10:00:00+00:00",
+                "official_status": "default", "prior_reopen_request": False,
+                "missed_hearing_date": "2026-12-01"}
+        result = service.run_playbook("oath-never-default", data, user_id="person-1",
+                                      now="2026-12-07T12:00:00+00:00")
+        self.assertEqual(result["status"], "unverified_preview")
+        self.assertEqual(len(result["deadlines"]), 1)
+        self.assertEqual(result["deadlines"][0]["source_fact"], {"unverified": True})
 
 
 if __name__ == "__main__":

@@ -8,6 +8,8 @@ Branch: `food-carts` · module: `deadlines` · checkpoint: 2026-12-07
 - `ledger.py`: process-local `Ledger` supports proposal, pending list, approval or rejection bound to a preview hash, 15-minute expiry, grants scoped to a calendar, goal or building, automatic action caps, pause controls, Undo, and a simulated receipt. It only accepts tier A `hearing_reminder`; approval does **not** create a real calendar event.
 - `service.py` and `manifest.json`: host discovery entry points for the offline tools and summons verifier. `decide` and `create_grant` are marked `web_only`; the host must enforce that access.
 - `playbook.py`: `oath-never-default` derives a hearing deadline from fresh, dated OATH evidence. It derives a possible 75-day request window only for a confirmed default with no prior reopening request, using OATH's [missed-hearing FAQ](https://www.nyc.gov/site/oath/hearings/missed-hearings-default-frequently-asked-questions.page), checked 2026-12-07. The person must still use OATH's form; OATH decides. `deadlines_for` reads the process-local results.
+- `oath_adapter.py`: a trusted-host boundary that keeps only consented OATH rows, hashes the ticket number, and drops all other columns before verification. It must run outside E2B because it needs the HMAC secret. It expects the official dataset fields `ticket_number` and `hearing_date` ([dataset schema](https://data.cityofnewyork.us/d/jz4z-kudi), checked 2026-12-07).
+- `fixtures/synthetic_summons_cases.json` and `evaluation.py`: ten persisted synthetic cases with expected states. These are a smoke test, not a real-history replay score.
 - `test_verification.py` and `test_ledger.py`: offline tests, including ten synthetic labelled summons cases. Recorded OATH replay fixtures are still needed.
 
 Run from the repository root:
@@ -23,10 +25,12 @@ The owner must authenticate the user and check consent before passing a keyed su
 
 The ledger is an offline stub. Do not expose `decide` or `create_grant` to MCP or treat its simulated receipt as a completed reminder. Their caller must be the owner's authenticated web shell. `pause_autonomy(..., False)` likewise requires the web shell. There is no durable storage or real executor yet.
 
+The token-facing `service.propose_action` forces `proposed_by=outside_ai`, so it always asks even when a grant exists. The owner must add a trusted module-call path that stamps provenance rather than accepting it from a caller. The token-facing `service.run_playbook` returns only an unverified, nonpersistent hearing preview; a trusted owner path must connect verified OATH evidence before recording deadlines or showing a default reopening window. `resume_autonomy` is marked `web_only` and requires host enforcement.
+
 ## Next work
 
-1. Build and test the trusted OATH snapshot adapter, recording all status/result values, and run this check in the owner's E2B harness. Source dataset: `jz4z-kudi`.
-2. Add replay scoring (precision/recall), poisoned report cases, and a larger labelled fixture set. The current score fields are explicitly unknown.
+1. Wire the trusted OATH adapter to a consent-checked fetch in the owner host, record the dataset's status/result values, and run verification in E2B. Source dataset: `jz4z-kudi`. The adapter currently accepts host-supplied rows only.
+2. Add real-history replay scoring (precision/recall), poisoned report cases, and a larger labelled fixture set. The current score fields are explicitly unknown; synthetic fixtures must not be reported as replay performance.
 3. Extend the initial `oath-never-default` date engine with persistent deadline tracking, overnight rechecks, `deadline.due`, a lead-time backtest, and the hearing card. Recheck OATH's rule text before any live release.
 4. Replace the ledger stub with durable, idempotent storage and a real app-calendar executor; add events, authenticated card decisions, and host-enforced grant creation and resume. The current grants and Undo only change simulated in-memory state.
 5. Add cited `hearing_checklist` and `heat_log` PDF packets. Integrate with the owner and other teams; require consent for any real summons data.

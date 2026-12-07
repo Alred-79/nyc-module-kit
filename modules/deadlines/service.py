@@ -37,7 +37,11 @@ def verify_summons(report, inputs):
 
 
 def propose_action(user_id, **kwargs):
-    return _store().propose_action(user_id, **kwargs)
+    if "proposed_by" in kwargs:
+        raise ValueError("caller cannot set action provenance")
+    # The shared token endpoint cannot distinguish an outside AI from a module
+    # yet. Ask for every action until the owner host stamps trusted provenance.
+    return _store().propose_action(user_id, proposed_by="outside_ai", **kwargs)
 
 
 def list_pending_approvals(user_id):
@@ -61,7 +65,14 @@ def revoke_grant(grant_id, *, user_id):
 
 
 def pause_autonomy(user_id, paused=True):
-    return _store().pause_autonomy(user_id, paused)
+    if paused is not True:
+        raise ValueError("resuming autonomy requires the authenticated web shell")
+    return _store().pause_autonomy(user_id, True)
+
+
+def resume_autonomy(user_id):
+    """Web-shell-only entry point; never expose as a token/MCP tool."""
+    return _store().pause_autonomy(user_id, False)
 
 
 def undo(action_id, *, user_id):
@@ -69,8 +80,18 @@ def undo(action_id, *, user_id):
 
 
 def run_playbook(playbook_id, trigger, *, user_id, goal_id=None, now=None, dry_run=False):
-    return _book().run_playbook(playbook_id, trigger, user_id=user_id, goal_id=goal_id,
-                                now=now, dry_run=dry_run)
+    # Caller-supplied status is not proof of an OATH default. The token tool
+    # previews the hearing only and never writes a deadline.
+    safe_trigger = dict(trigger)
+    for key in ("official_status", "prior_reopen_request", "missed_hearing_date"):
+        safe_trigger.pop(key, None)
+    result = _book().run_playbook(playbook_id, safe_trigger, user_id=user_id, goal_id=goal_id,
+                                  now=now, dry_run=True)
+    result["status"] = "unverified_preview"
+    for deadline in result["deadlines"]:
+        deadline["confidence"] = "possible"
+        deadline["source_fact"] = {"unverified": True}
+    return result
 
 
 def deadlines_for(user_id, *, keys=None, horizon_days=90, now=None):
