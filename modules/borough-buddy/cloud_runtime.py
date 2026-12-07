@@ -58,7 +58,8 @@ class Supabase:
             return None
 
     def verified_venues(self):
-        fields = "venue_id,name,kind,lat,lon,free,indoor,step_free,open,good_for,verified,opening_hours_verified"
+        fields = ("venue_id,name,kind,lat,lon,free,indoor,step_free,open,closed_days,closed_slots,good_for,"
+                  "verified,opening_hours_verified")
         rows = self._request("/rest/v1/borough_buddy_venues?" + urlencode({
             "select": fields, "order": "venue_id", "limit": 1000,
         }), self.publishable_key)
