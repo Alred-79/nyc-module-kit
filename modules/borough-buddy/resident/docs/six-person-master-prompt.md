@@ -2,7 +2,7 @@
 
 **For:** Borough Buddy team
 **GitHub delivery target:** [Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit](https://github.com/Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit)
-**Status:** PR #8 merged into `main` on 2026-12-07. Resident counter assistance passed a real Bedrock/Deep Agents smoke using synthetic facts (`cb80591`); mounted-secret support is `b6ad9ab`. Cross-group proposal/quorum/event logic is `6467f75`. These changes are in open PR #10. The Python replay covers the cross-group proposal-to-event lifecycle, but the resident app and Render demo do not call that coordinator yet. Hosted deployment, app integration, and authenticated smoke remain pending. Pilot data review and operations remain separate gates.
+**Status:** PR #8 merged into `main` on 2026-12-07. Resident counter assistance passed a real Bedrock/Deep Agents smoke using synthetic facts (`cb80591`); mounted-secret support is `b6ad9ab`. PR #10 now includes the resident database's cross-group cohort selection and a passing synthetic API/database acceptance run. The hosted service still needs maintainer review/merge, a fresh Render deployment, and an authenticated smoke. Pilot data review and operations remain separate gates.
 
 ## 1. Decision summary
 
@@ -19,7 +19,7 @@ The Group 6 proposal and sprint PDFs explain the product intent: small gathering
 
 - The existing Python matcher already uses the Group 6 weights: **35% proximity, 25% interests, 25% availability, 10% social preference, 5% budget**. It also enforces opt-in, adult eligibility, blocks, shared time, walking limits and 4-6 person groups. Do not replace it with the simpler app planner or rewrite it without evidence.
 - The module already has **16 New Brunswick venue candidates**, so “no venues loaded” is inaccurate for PR #8. Their hours/access have not been curator-reviewed. They must be treated as candidates and withheld from recommendations until verified.
-- The older brief's Supabase reference is not the governing database choice for either current track: the pilot app uses PostgreSQL/PostGIS; the Module Kit shared plan assigns hosting/state to the owner and expects a module contract, not a new team database.
+- Database clarification: the hosted resident pilot uses Supabase-hosted PostgreSQL/PostGIS with Drizzle for schema access and migrations. Prisma is an ORM, not a database; it appears only in the separate legacy Express demo, whose Prisma schema defaults to local SQLite. The Module Kit shared plan assigns its own hosting/state boundary to the owner and does not imply a second team-managed database.
 - The Python module has Deep Agents/Bedrock copy assistance, Bedrock request attribution and E2B synthetic simulation. The resident app now also has a no-tools Deep Agent counter explanation behind its own default-off flag, plus deterministic fallback.
 - PR #8's matcher, venue candidates, versioned quorum/counters, route re-planning, consent and sponsor integrations are merged. The module's 16 venue candidates remain unreviewed; shared-host rendering and human-rated evaluation remain open.
 
@@ -91,7 +91,7 @@ Keep these invariants in every change:
 | Venue data | 15-25 verified, free, public places with sources and current review fields; unknowns are rejected | 16 candidates loaded; human review still blocked |
 | Supabase | Scoped schema/storage and recipient-only projections with no secrets in clients | Hosted project/migrations applied; synthetic runtime/RLS checks passed |
 | Deep Agents/Bedrock | Counter assistant uses only allowlisted shared facts, no tools/actions, Bedrock tag, timeout fallback | Local synthetic Bedrock smoke returned Deep Agent copy; `cb80591` and mounted-secret support `b6ad9ab` are in PR #10; hosted deploy/authenticated smoke still pending |
-| Cross-group event | Mix residents from past groups, avoid overlapping commitments, and create a stable event only after current-cohort quorum | Python coordinator commit `6467f75`; synthetic replay passes; resident app/host integration is still open |
+| Cross-group event | Mix residents from past groups, avoid overlapping commitments, and create a stable event only after current-cohort quorum | Resident Postgres migration `0022`; full synthetic API/database acceptance verifies residents from two past groups and quorum confirmation; hosted deploy remains pending |
 | E2B | Synthetic input only, no internet/key, bounded run, validated result, sandbox killed | 73 module tests pass; credentialed 40-resident smoke previously succeeded |
 | Resident host | Render resident web/API health, deployed UI, recurring worker and DB connectivity | Render web/API health was verified; recurring worker schedule remains unconfigured |
 | PR delivery | Checks and summary on branch; reviewer can inspect the diff | PR #8 merged; PR #10 is open and awaits maintainer review/merge. GitHub's existing check runs the Python suite only; a TypeScript server test/typecheck job has now been added. |

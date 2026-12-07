@@ -12,6 +12,7 @@ import { deliverPendingPushes } from "./push-delivery.js";
 const policyRejections = new Set([
   "POLICY_REJECTED",
   "INSUFFICIENT_INVITEES",
+  "INSUFFICIENT_DIVERSE_INVITEES",
   "INVALID_LOCATION",
   "UNVERIFIED_VENUE",
   "FACILITY_PERMISSION_REQUIRED",
@@ -338,7 +339,7 @@ async function processBuildingLifecycle(
     );
     for (const item of feedback.rows) {
       await client.query(
-        "insert into notifications (id, building_id, user_id, event_id, type, title, body, dedupe_key) values (gen_random_uuid(), $1, $2, $3, 'feedback', 'How did it go?', 'Share private feedback about the gathering. Only you can see your comment.', 'feedback:' || $3::text || ':' || $2::text) on conflict (dedupe_key) do nothing",
+        "insert into notifications (id, building_id, user_id, event_id, type, title, body, dedupe_key) values (gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, 'feedback', 'How did it go?', 'Share private feedback about the gathering. Only you can see your comment.', 'feedback:' || $3::uuid::text || ':' || $2::uuid::text) on conflict (dedupe_key) do nothing",
         [buildingId, item.user_id, item.event_id],
       );
     }

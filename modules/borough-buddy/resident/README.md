@@ -16,6 +16,12 @@ The Codex Pro coordinator workflow proposes small private gatherings, requires e
 
 The planner does not use an external place or weather feed. No resident, venue, or event data is fabricated by the seed command. The member-facing Deep Agent is disabled by default. Enable it with `BOROUGH_BUDDY_MEMBER_AGENT_ENABLED=true` and the API's Bedrock credential. It receives only activity tags, the shared proposed time, and public venue name and neighborhood; it has no visible tools or subagents, cannot submit or approve anything, and times out to a deterministic explanation.
 
+### Which database stack is current?
+
+Prisma is an ORM, not a database. The hosted resident service uses Supabase PostgreSQL/PostGIS and Drizzle for schema access and migrations. The separate legacy `server` demo uses Express and Prisma, with SQLite as its local default; it is not the hosted resident API.
+
+Fresh coordinator proposals now mix invitees from different prior confirmed meetup groups when those histories exist. The database chooses eligible residents from distinct groups before filling the remaining seats. It skips a new meetup if the only eligible residents are all from one prior group. A follow-up requested by enough attendees remains an opt-in invitation to that group.
+
 ## Repository layout
 
 | Path | Purpose |

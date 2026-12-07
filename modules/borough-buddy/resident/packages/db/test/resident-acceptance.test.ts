@@ -196,6 +196,29 @@ test("six resident signup through a confirmed, private follow-up", { timeout: 24
       residents.push({cookie,id:String(me.payload.data.resident.id),email});
     }
 
+    const priorGroupIds: string[] = [];
+    if (!keepDemoEvent) {
+      // Synthetic attendance history proves the worker forms its next draft
+      // from residents who were last together in different confirmed groups.
+      for (const memberIndexes of [[0,2,3,4],[1,5,6,7]]) {
+        const priorGroupId = randomUUID();
+        priorGroupIds.push(priorGroupId);
+        await db.query(
+          "insert into events(id,building_id,source,title,description,category,rationale,expected_attendance,starts_at,ends_at,timezone,status,capacity,min_participants,amenity_id,published_at) values($1,$2,'acceptance','Prior synthetic meetup','Synthetic history','acceptance-history','Historical fixture',4,now()-interval '60 days',now()-interval '60 days'+interval '1 hour','America/New_York','completed',4,4,$3,now()-interval '60 days')",
+          [priorGroupId,buildingId,venueId],
+        );
+        const memberIds = memberIndexes.map((index) => residents[index]!.id);
+        await db.query(
+          "insert into event_invites(id,building_id,event_id,user_id,status,expires_at,responded_at) select gen_random_uuid(),$1,$2,user_id,'accepted',now()+interval '1 day',now()-interval '60 days' from unnest($3::uuid[]) as invitee(user_id)",
+          [buildingId,priorGroupId,memberIds],
+        );
+        await db.query(
+          "insert into event_rsvps(id,building_id,event_id,user_id,status) select gen_random_uuid(),$1,$2,user_id,'going' from unnest($3::uuid[]) as attendee(user_id)",
+          [buildingId,priorGroupId,memberIds],
+        );
+      }
+    }
+
     if (!keepDemoEvent) {
       const otherBuilding = randomUUID();
       const otherCode = "OTHER-" + otherBuilding.replaceAll("-", "").slice(0,16);
@@ -246,6 +269,13 @@ test("six resident signup through a confirmed, private follow-up", { timeout: 24
     assert.equal(invitees.size,6,"all six opted-in eligible residents should be invited");
     assert.ok(!invitees.has(residents[8].id),"opted-out residents must not be grouped");
     assert.ok(!(invitees.has(residents[0].id)&&invitees.has(residents[1].id)),"blocked residents must not be grouped together");
+    if (priorGroupIds.length) {
+      const representedGroups = await db.query(
+        "select count(distinct history.event_id)::int as count from event_rsvps history join event_invites fresh on fresh.building_id=history.building_id and fresh.user_id=history.user_id where fresh.event_id=$1 and history.event_id=any($2::uuid[]) and history.status='going'",
+        [eventId,priorGroupIds],
+      );
+      assert.ok(Number(representedGroups.rows[0]?.count) >= 2,"a fresh invitation cohort should mix residents from at least two prior groups");
+    }
     const invited=residents.filter((r)=>invitees.has(r.id));
     const inviteNotices=await call(invited[0].cookie,"/api/me/notifications");
     assert.ok(inviteNotices.payload.data.some((item:any)=>item.eventId===eventId&&item.type==="invitation"),"invitation should create an in-app update");
@@ -329,6 +359,41 @@ test("six resident signup through a confirmed, private follow-up", { timeout: 24
     const {runLifecycleJobs}=await import("../../../apps/worker/src/coordinator.js");
     await runLifecycleJobs();
     assert.equal((await db.query("select status from events where id=$1",[eventId])).rows[0].status,"completed");
+    if (!keepDemoEvent) {
+      // With only the just-finished cohort eligible, a normal proposal must
+      // defer rather than recreate that one group. Repeat requests below are
+      // allowed to invite that same group again as a fresh proposal.
+      await db.query(
+        "update resident_profiles set opted_in_to_planning=false where building_id=$1 and user_id not in (select user_id from event_rsvps where event_id=$2 and status='going')",
+        [buildingId,eventId],
+      );
+      const temporaryBlocks=await db.query(
+        "delete from resident_blocks where building_id=$1 and ((blocker_user_id=$2 and blocked_user_id=$3) or (blocker_user_id=$3 and blocked_user_id=$2)) returning blocker_user_id,blocked_user_id",
+        [buildingId,invited[0]!.id,invited[1]!.id],
+      );
+      const noMixPlanAt=new Date(Date.now()+8*86_400_000);
+      let noMixProposal: string | null;
+      try {
+        noMixProposal=await coordinateBuilding(buildingId,noMixPlanAt,noMixPlanAt);
+      } finally {
+        for(const block of temporaryBlocks.rows) {
+          await db.query(
+            "insert into resident_blocks(building_id,blocker_user_id,blocked_user_id) values($1,$2,$3) on conflict do nothing",
+            [buildingId,block.blocker_user_id,block.blocked_user_id],
+          );
+        }
+      }
+      assert.equal(noMixProposal,null);
+      const skipped=await db.query(
+        "select summary->'reasonCodes' as reasons from agent_runs where building_id=$1 and status='skipped' order by started_at desc limit 1",
+        [buildingId],
+      );
+      assert.ok(skipped.rows[0]?.reasons?.includes("INSUFFICIENT_DIVERSE_INVITEES"));
+      await db.query(
+        "update resident_profiles set opted_in_to_planning=true where building_id=$1 and user_id=any($2::uuid[])",
+        [buildingId,residents.slice(0,8).map((resident)=>resident.id)],
+      );
+    }
     for(const resident of invited.slice(0,4)) {
       const feedback=await call(resident.cookie,"/api/events/"+eventId+"/feedback","POST",{attended:true,enjoyment:5,feltSafe:true,wouldMeetAgain:true,comment:"Private feedback "+tag});
       assert.equal(feedback.response.status,201);
@@ -340,7 +405,7 @@ test("six resident signup through a confirmed, private follow-up", { timeout: 24
     process.env.GLOBAL_AGENT_ENABLED="true";
     process.env.WORKER_DATABASE_URL=runtime.WORKER_DATABASE_URL;
     process.env.AGENT_DATABASE_URL=runtime.AGENT_DATABASE_URL;
-    const repeatPlanAt=new Date(Date.now()+8*86_400_000);
+    const repeatPlanAt=new Date(Date.now()+15*86_400_000);
     await worker.send("agent.plan",{asOf:repeatPlanAt.toISOString()});
     const followupId=await waitForPlannerEvent(buildingId,eventId);
     const followup=(await db.query("select follow_up_event_id,status from events where id=$1",[followupId])).rows[0];
