@@ -11,6 +11,11 @@ try {
   const client = await pool.connect();
   try {
     await client.query("select pg_advisory_lock(728468210)");
+    const database = await client.query<{ name: string }>(
+      "select quote_ident(current_database()) as name",
+    );
+    const databaseIdentifier = database.rows[0]?.name;
+    if (!databaseIdentifier) throw new Error("Could not resolve database name");
     const alreadyApplied = await client.query(
       "select to_regclass('public.schema_migrations') as table_name",
     );
@@ -36,7 +41,16 @@ try {
       );
       await client.query("begin");
       try {
-        await client.query(migration);
+        // The initial migration predates hosted databases with fixed names.
+        const sql =
+          name === "0000_initial.sql"
+            ? migration.replace(
+                "ON DATABASE borough_buddy TO borough_worker",
+                () =>
+                  "ON DATABASE " + databaseIdentifier + " TO borough_worker",
+              )
+            : migration;
+        await client.query(sql);
         await client.query(
           "insert into public.schema_migrations (name) values ($1)",
           [name],
