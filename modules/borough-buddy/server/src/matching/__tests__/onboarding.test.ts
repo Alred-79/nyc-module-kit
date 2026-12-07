@@ -99,7 +99,7 @@ describe('planNewGroups', () => {
     assert.equal(oldOnly.groups.length, 0);
 
     const mixed = planNewGroups({
-      users: [...four, user('u04')],
+      users: [...four.map((id) => user(id)), user('u04')],
       existingGroups: [four],
       places,
       minOptedIn: 5,
