@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from durable_ledger import DurableLedger
@@ -53,6 +55,37 @@ class DurableLedgerTests(unittest.TestCase):
             with self.subTest(starts=starts), self.assertRaises(ValueError):
                 ledger.propose_action('u1', type='hearing_reminder', tier='A',
                     payload={'calendar_id': 'default', 'starts_at': starts}, preview='reminder')
+
+    def test_retire_deadline_removes_unpublished_due_event(self):
+        ledger = DurableLedger(self.path, self.clock)
+        key = 'hmac-sha256:' + 'a' * 64
+        other_key = 'hmac-sha256:' + 'b' * 64
+        retained_key = 'hmac-sha256:' + 'c' * 64
+        def record(deadline_id, user_id, key_hash):
+            ledger.record_deadline({
+                'deadline_id': deadline_id, 'user_id': user_id, 'key_hash': key_hash,
+                'key_type': 'summons_number', 'kind': 'oath_reopen_request',
+                'due_on': '2026-12-08', 'source_fact': {'dataset_id': 'jz4z-kudi'},
+                'cite': 'https://www.nyc.gov/site/oath/hearings/missed-hearings-default-frequently-asked-questions.page',
+                'playbook_id': 'oath-never-default', 'run_id': 'verification-1',
+            })
+        record('reopen-1', 'u1', key)
+        record('reopen-2', 'u2', key)
+        record('reopen-3', 'u1', other_key)
+        record('reopen-4', 'u1', retained_key)
+        self.assertEqual(ledger.emit_due_deadlines(now=self.now.isoformat(), lead_days=7), 4)
+        self.assertTrue(ledger.ack_event('deadline:reopen-1'))
+        self.assertTrue(ledger.retire_deadline('u1', key, 'oath_reopen_request'))
+        self.assertFalse(ledger.retire_deadline('u1', key, 'oath_reopen_request'))
+        self.assertTrue(ledger.retire_deadline('u1', other_key, 'oath_reopen_request'))
+        self.assertEqual({item['key_hash'] for item in ledger.deadlines_for('u1')}, {retained_key})
+        self.assertEqual({event['event_id'] for event in ledger.pending_events()},
+                         {'deadline:reopen-2', 'deadline:reopen-4'})
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute('SELECT delivered FROM ledger_outbox WHERE event_id=?',
+                                        ('deadline:reopen-1',)).fetchone()[0], 1)
+            self.assertIsNone(db.execute('SELECT delivered FROM ledger_outbox WHERE event_id=?',
+                                         ('deadline:reopen-3',)).fetchone())
 
     def test_outbox_commits_with_decision_and_replays_until_ack(self):
         ledger = DurableLedger(self.path, self.clock)
@@ -173,6 +206,24 @@ class DurableLedgerTests(unittest.TestCase):
         self.assertEqual(ledger.pending_events(), [])
         self.assertEqual(ledger.emit_due_deadlines(), 1)
         self.assertEqual(ledger.pending_events()[0]['event_id'], 'deadline:new')
+
+    def test_older_fresh_snapshot_cannot_replace_persisted_deadline(self):
+        ledger = DurableLedger(self.path, self.clock)
+        base = {'user_id': 'u1', 'key_hash': 'hmac-sha256:' + '9' * 64,
+                'kind': 'oath_hearing', 'source_fact': {'dataset_id': 'jz4z-kudi'},
+                'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi',
+                'playbook_id': 'oath-never-default', 'run_id': 'v1'}
+        latest = dict(base, deadline_id='latest', due_on='2026-12-10',
+                      source_fact={'dataset_id': 'jz4z-kudi', 'as_of': '2026-12-07T10:00:00+00:00'})
+        ledger.record_deadline(latest)
+        stale = dict(base, deadline_id='stale', due_on='2026-12-11',
+                     source_fact={'dataset_id': 'jz4z-kudi', 'as_of': '2026-12-07T09:00:00+00:00'})
+        with self.assertRaisesRegex(ValueError, 'older OATH evidence'):
+            ledger.record_deadline(stale)
+        undated = dict(base, deadline_id='undated', due_on='2026-12-12')
+        with self.assertRaisesRegex(ValueError, 'undated evidence'):
+            ledger.record_deadline(undated)
+        self.assertEqual(ledger.deadlines_for('u1')[0]['deadline_id'], 'latest')
 
     def test_reverification_same_due_date_does_not_reset_emitted_event(self):
         ledger = DurableLedger(self.path, self.clock)

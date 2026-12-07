@@ -260,10 +260,29 @@ class DurableLedger:
         date.fromisoformat(deadline['due_on'])
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('BEGIN IMMEDIATE')
-            previous = db.execute('SELECT deadline_id,due_on,emitted FROM deadlines WHERE user_id=? AND key_hash=? AND kind=?',
+            previous = db.execute('SELECT deadline_id,due_on,emitted,body FROM deadlines WHERE user_id=? AND key_hash=? AND kind=?',
                                   (deadline['user_id'], deadline['key_hash'], deadline['kind'])).fetchone()
             event_id = deadline['deadline_id']
             emitted = 0
+            if previous:
+                old_body = json.loads(previous[3])
+                old_as_of = old_body.get('source_fact', {}).get('as_of')
+                new_as_of = deadline.get('source_fact', {}).get('as_of')
+                if old_as_of:
+                    if not isinstance(new_as_of, str) or not new_as_of:
+                        raise ValueError('dated deadline state cannot be replaced by undated evidence')
+                    from datetime import datetime
+                    if not isinstance(old_as_of, str):
+                        raise ValueError('stored OATH source timestamp is invalid')
+                    try:
+                        old_time = datetime.fromisoformat(old_as_of.replace('Z', '+00:00'))
+                        new_time = datetime.fromisoformat(new_as_of.replace('Z', '+00:00'))
+                    except ValueError as error:
+                        raise ValueError('OATH source timestamps are invalid') from error
+                    if old_time.tzinfo is None or new_time.tzinfo is None:
+                        raise ValueError('OATH source timestamps must be timezone-aware')
+                    if new_time < old_time:
+                        raise ValueError('older OATH evidence cannot replace newer deadline state')
             if previous and previous[1] == deadline['due_on']:
                 event_id, emitted = previous[0], previous[2]
             elif previous:
@@ -277,6 +296,26 @@ class DurableLedger:
                        (event_id, deadline['user_id'], deadline['key_hash'], deadline['kind'], deadline['due_on'], json.dumps(stored), emitted))
             db.commit()
         return deepcopy(stored)
+
+    def retire_deadline(self, user_id, key_hash, kind):
+        """Remove an obsolete deadline and its not-yet-delivered due event."""
+        import re
+        if not user_id or not isinstance(key_hash, str) or not re.fullmatch(r'hmac-sha256:[0-9a-f]{64}', key_hash):
+            raise ValueError('authenticated user and keyed summons hash required')
+        if kind not in {'oath_hearing', 'oath_reopen_request'}:
+            raise ValueError('unsupported deadline kind')
+        with closing(sqlite3.connect(self.path, timeout=30)) as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT deadline_id FROM deadlines WHERE user_id=? AND key_hash=? AND kind=?',
+                             (user_id, key_hash, kind)).fetchone()
+            if row is None:
+                db.commit()
+                return False
+            db.execute('DELETE FROM ledger_outbox WHERE event_id=? AND delivered=0', ('deadline:' + row[0],))
+            db.execute('DELETE FROM deadlines WHERE user_id=? AND key_hash=? AND kind=?',
+                       (user_id, key_hash, kind))
+            db.commit()
+        return True
 
     def deadlines_for(self, user_id, *, keys=None, horizon_days=90, now=None):
         from datetime import date, datetime, timedelta
