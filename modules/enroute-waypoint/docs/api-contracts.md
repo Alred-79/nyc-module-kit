@@ -16,6 +16,9 @@ Source of truth: `backend/schemas.py`. Change it there and here together.
 
 - Points are `{lat, lng}`. `route.polyline` is a Google encoded polyline (precision 5).
 - `photo` is a base64 image data URL, at most 5 MB. It is used once and never stored.
+- `/see` returns `{status, observed, explanation, description, direction_icon, fallback, step_index}`. `description`
+  ("This looks like the Brooklyn Bridge.") says what the photo seems to show, or is null. It never confirms a step:
+  only a matching street sign makes `status` "supported".
 - `preferences` replaces the saved ones, so send all of them: `max_detour_seconds`, `exclude_chains`,
   `min_inspection_grade`, `discover_opt_in`, `likes[]`, `cuisine`, `category`.
 - The route changes only through `/confirm` and `/remove-stop`. `pending` means "show a confirm card".

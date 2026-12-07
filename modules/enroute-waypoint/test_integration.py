@@ -10,6 +10,7 @@ from backend.schemas import LatLng, Preferences
 from backend.state import TripStore
 from backend.trip_tools import SEARCH_UNAVAILABLE, TripTools, discover_categories, verified_instruction
 from intelligence.demo_walk import SAMPLE_PNG
+from navigation import search
 from navigation.routing import RoutingError
 
 START, END = LatLng(40.742, -73.9877), LatLng(40.7359, -73.9911)  # Madison Sq Park to Union Sq
@@ -164,10 +165,22 @@ class See(Offline):
         with self.assertRaises(IndexError):
             self.tools.check_photo(SAMPLE_PNG, 2)
 
-    def test_step_without_a_street_skips_the_model(self):
+    def test_step_without_a_street_is_described_but_never_confirmed(self):
         self.trip.route.steps = ["Continue straight"]
-        self.assertTrue(self.tools.check_photo(SAMPLE_PNG, 0)["fallback"])
-        self.model.assert_not_called()
+        self.model.return_value = json.dumps({**json.loads(vision_reply("Broadway")), "scene": "the Brooklyn Bridge"})
+        result = self.tools.check_photo(SAMPLE_PNG, 0)
+        self.model.assert_called_once()
+        self.assertEqual((result["status"], result["fallback"], result["direction_icon"]), ("unsupported", True, None))
+        self.assertEqual(result["description"], "This looks like the Brooklyn Bridge.")
+
+    def test_demo_walk_can_be_confirmed_by_a_broadway_sign(self):
+        self.tools.plan(LatLng(*search.DEMO_START), LatLng(*search.DEMO_END))
+        self.model.return_value = vision_reply("Broadway")
+        self.assertEqual(self.tools.check_photo(SAMPLE_PNG, 0)["status"], "supported")
+        self.model.return_value = vision_reply("Park Ave")
+        self.assertEqual(self.tools.check_photo(SAMPLE_PNG, 0)["status"], "unsupported")
+        self.model.return_value = vision_reply("Broadway")
+        self.assertEqual(self.tools.check_photo(SAMPLE_PNG, 1)["status"], "unsupported")  # arriving names no street
 
     def test_agent_tool_needs_an_attached_photo(self):
         self.trip.route.steps = ["Turn right onto E 23rd St"]
