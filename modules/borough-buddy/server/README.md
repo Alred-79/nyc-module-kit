@@ -1,0 +1,131 @@
+# Borough Buddy Server
+
+REST API backend for the Borough Buddy Expo app in [`../mobile`](../mobile). It implements the
+same endpoints the mobile app already calls in `EXPO_PUBLIC_API_MODE=remote`, backed by a Prisma
+database instead of the on-device mock.
+
+Authentication is **mocked** for now: no email is sent, any one-time code verifies, and sessions
+are opaque bearer tokens stored in the database. This is intentionally not production auth.
+
+## Stack
+
+- **Express 5** + TypeScript (run with `tsx`)
+- **Prisma 6** ORM with **SQLite** (zero-config local file DB)
+- **Zod** request/response validation, sharing the mobile app's contract shapes
+- `cors`, `dotenv`, `date-fns` / `date-fns-tz` (New York time math)
+
+> Prisma is pinned to `6.x` because Prisma 7 moved datasource URLs out of `schema.prisma` into a
+> driver-adapter setup. Upgrade deliberately if you want 7+.
+
+## Quick start
+
+```bash
+pnpm install
+pnpm db:push      # create prisma/dev.db from the schema
+pnpm db:seed      # insert demo residents, venues, groups, meetups
+pnpm dev          # http://localhost:8000 (watch mode)
+```
+
+`pnpm start` runs once without watch. Health check: `GET /health` → `{"status":"ok"}`.
+
+## Scripts
+
+| Script            | What it does                                             |
+| ----------------- | -------------------------------------------------------- |
+| `pnpm dev`        | Run with hot reload on `PORT` (default `8000`).          |
+| `pnpm start`      | Run the server once.                                     |
+| `pnpm build`      | Compile to `dist/` with `tsc`.                           |
+| `pnpm typecheck`  | `tsc --noEmit`.                                          |
+| `pnpm db:push`    | Sync the SQLite schema (no migration history).           |
+| `pnpm db:seed`    | Reset demo data and re-seed.                             |
+| `pnpm db:reset`   | Force-reset the database, then seed.                     |
+| `pnpm db:studio`  | Open Prisma Studio.                                      |
+
+## Environment
+
+`.env` (already provided; see `.env.example`):
+
+```
+DATABASE_URL="file:./dev.db"
+PORT=8000
+```
+
+`DATABASE_URL` is resolved relative to `prisma/`, so the database lives at `prisma/dev.db`.
+
+To use Postgres instead: change `provider` in `prisma/schema.prisma` to `postgresql`, point
+`DATABASE_URL` at your server, and run `pnpm db:push` again. Some JSON columns are stored as
+strings (SQLite has no array type); they work unchanged on Postgres.
+
+## Authentication (mock)
+
+The mobile app's remote auth adapter talks to `/api/auth/*` when Supabase is not configured. This
+server implements those Better Auth-shaped endpoints:
+
+| Method & path                                    | Behavior                                          |
+| ------------------------------------------------ | ------------------------------------------------- |
+| `POST /api/auth/email-otp/send-verification-otp` | Validates the email; sends nothing.               |
+| `POST /api/auth/sign-in/email-otp`               | Accepts any non-empty `otp`; creates the user if new, returns `{ token, user }`. |
+| `GET  /api/auth/get-session`                     | `Authorization: Bearer <token>` → `{ user }`, or `401`. |
+| `POST /api/auth/sign-out`                        | Deletes the session token.                        |
+
+All data endpoints require `Authorization: Bearer <token>`.
+
+## Data API
+
+Mirrors `BoroughBuddyApi` / `src/api/remoteClient.ts` in the mobile app.
+
+| Method & path                     | Purpose                                             |
+| --------------------------------- | --------------------------------------------------- |
+| `GET  /me`                        | Current user's profile.                             |
+| `PUT  /me/profile`                | Partial profile update (onboarding rules enforced). |
+| `GET  /me/home`                   | Home feed: invitations, upcoming meetups, follow-ups. |
+| `GET  /me/groups`                 | Viewer's groups with public member summaries.       |
+| `POST /me/safety-actions`         | Block / report / account-deletion requests.         |
+| `GET  /meetups/:id`               | Meetup detail (members only).                       |
+| `POST /meetups/:id/rsvp`          | `{ "decision": "accepted" \| "declined" }`; confirms at 3 accepts. |
+| `GET  /venues/:id`                | Public venue summary.                               |
+
+Errors are RFC 7807-style `{ title, detail }` with status `400/401/404/409/422/500`, matching the
+mobile client's status → error-code mapping.
+
+## Point the mobile app at this server
+
+In `../mobile/.env`:
+
+```
+EXPO_PUBLIC_API_MODE=remote
+EXPO_PUBLIC_API_URL=http://localhost:8000
+```
+
+Leave `EXPO_PUBLIC_SUPABASE_*` unset so the app uses the mock-auth endpoints above. Then start the
+app and sign in with any email; the demo residents are seeded under
+`<name>@demo.boroughbuddy.test` (e.g. `maya@demo.boroughbuddy.test`).
+
+On a physical device, `localhost` points at the phone — use your machine's LAN IP
+(e.g. `http://192.168.1.20:8000`) or a tunnel instead.
+
+## Layout
+
+```
+server/
+  prisma/
+    schema.prisma        # models: User, Session, Venue, Group, GroupMember, Meetup, Rsvp, SafetyAction
+    seed.ts              # demo data (mirrors mobile/src/api/mockData.ts)
+  src/
+    index.ts             # bootstrap + listen
+    app.ts               # express app + route wiring + CORS/JSON
+    auth.ts              # bearer token → session → user middleware
+    contracts.ts         # Zod schemas shared with the mobile app
+    projections.ts       # DB records → public API shapes
+    dates.ts             # America/New_York helpers
+    db.ts                # PrismaClient singleton
+    errors.ts            # HttpError + error middleware
+    json.ts, ids.ts, constants.ts
+    routes/              # auth.ts, me.ts, meetups.ts, venues.ts
+```
+
+## Notes / next steps
+
+- Real auth (Supabase or Better Auth) replaces the `/api/auth/*` handlers and the session table.
+- Passwords/refresh tokens, rate limiting, and email delivery are intentionally out of scope.
+- Add migrations (`prisma migrate dev`) before treating this beyond a local prototype.

@@ -1,0 +1,128 @@
+// Borough Buddy server schema. SQLite for zero-config local dev; switch `provider`
+// to "postgresql" (and set DATABASE_URL) for a real deployment.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String  @id
+  email    String  @unique
+  tagline  String  @default("")
+  isDemo   Boolean @default(false)
+
+  // Profile fields (mirrors UserProfile in the mobile contracts).
+  firstName            String  @default("")
+  ageEligible22To35    Boolean @default(false)
+  area                 String?
+  interests            String  @default("[]") // JSON string[]
+  availability         String  @default("[]") // JSON {day,block}[]
+  preferredGroupSize   Int     @default(5)
+  maxWalkMinutes       Int     @default(10)
+  indoorOutdoor        String  @default("either")
+  meetupInviteConsent  Boolean @default(false)
+  notificationsEnabled Boolean @default(true)
+  onboardingCompleted  Boolean @default(false)
+  blockedUserIds       String  @default("[]") // JSON string[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions      Session[]
+  memberships   GroupMember[]
+  rsvps         Rsvp[]
+  safetyActions SafetyAction[]
+}
+
+model Session {
+  token     String   @id
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Venue {
+  id                String  @id
+  name              String
+  type              String
+  neighborhoodLabel String
+  approxWalkMinutes Int
+  isIndoor          Boolean
+  accessibilityNote String?
+
+  meetups Meetup[]
+}
+
+model Group {
+  id                String  @id
+  name              String
+  hasUnreadMessages Boolean @default(false)
+
+  members GroupMember[]
+  meetups Meetup[]
+}
+
+model GroupMember {
+  groupId String
+  userId  String
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+model Meetup {
+  id              String   @id
+  groupId         String
+  title           String
+  activitySummary String
+  icebreakers     String   @default("[]") // JSON string[]
+  venueId         String
+  startsAtIso     DateTime
+  endsAtIso       DateTime
+  status          String   @default("proposed")
+  isFollowUpOffer Boolean  @default(false)
+
+  group Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  venue Venue  @relation(fields: [venueId], references: [id])
+  rsvps Rsvp[]
+
+  @@index([groupId])
+  @@index([venueId])
+}
+
+model Rsvp {
+  meetupId String
+  userId   String
+  status   String @default("pending")
+
+  meetup Meetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meetupId, userId])
+  @@index([userId])
+}
+
+model SafetyAction {
+  referenceId  String   @id
+  userId       String
+  type         String
+  category     String?
+  details      String?
+  meetupId     String?
+  targetUserId String?
+  atIso        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
