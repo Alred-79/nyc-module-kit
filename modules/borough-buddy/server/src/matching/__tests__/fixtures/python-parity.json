@@ -1,0 +1,1360 @@
+{
+ "residents": [
+  {
+   "id": "u000",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72659,
+    "lon": -73.98989
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "books_reading",
+    "running_walking"
+   ],
+   "availability": [
+    "sat-morning",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": [
+    "u001"
+   ]
+  },
+  {
+   "id": "u001",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72747,
+    "lon": -73.99102
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "art_museums",
+    "coffee_walks",
+    "food_cooking",
+    "photography"
+   ],
+   "availability": [
+    "fri-morning",
+    "sun-morning",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u002",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72845,
+    "lon": -73.99014
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "books_reading",
+    "photography"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-evening",
+    "sat-afternoon",
+    "sun-evening"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u003",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.7255,
+    "lon": -73.99064
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "board_games",
+    "books_reading",
+    "coffee_walks",
+    "photography"
+   ],
+   "availability": [
+    "fri-evening",
+    "sat-morning",
+    "sat-afternoon",
+    "sat-evening",
+    "sun-afternoon"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u004",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73036,
+    "lon": -73.98221
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "food_cooking",
+    "photography"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-evening",
+    "sat-afternoon",
+    "sat-evening",
+    "sun-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u005",
+   "age": 17,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72734,
+    "lon": -73.9814
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "art_museums",
+    "coffee_walks",
+    "live_music"
+   ],
+   "availability": [
+    "sat-evening",
+    "sun-evening"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u006",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.7268,
+    "lon": -73.98505
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "books_reading",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "fri-evening",
+    "sat-evening",
+    "sun-morning"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u007",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73194,
+    "lon": -73.98049
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "art_museums",
+    "coffee_walks",
+    "live_music",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-evening",
+    "sat-morning",
+    "sat-afternoon",
+    "sat-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u008",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73015,
+    "lon": -73.99019
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "art_museums",
+    "board_games",
+    "food_cooking"
+   ],
+   "availability": [
+    "fri-evening",
+    "sun-afternoon"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u009",
+   "age": 18,
+   "opted_in": false,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72622,
+    "lon": -73.99008
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "board_games",
+    "live_music",
+    "photography",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "fri-evening",
+    "sat-morning",
+    "sat-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u010",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72587,
+    "lon": -73.98521
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "books_reading",
+    "coffee_walks",
+    "photography"
+   ],
+   "availability": [
+    "fri-evening",
+    "sat-afternoon",
+    "sat-evening",
+    "sun-morning",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u011",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73087,
+    "lon": -73.9787
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "art_museums",
+    "board_games",
+    "food_cooking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "sat-morning",
+    "sat-evening",
+    "sun-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": [
+    "u012"
+   ]
+  },
+  {
+   "id": "u012",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73188,
+    "lon": -73.98583
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "art_museums",
+    "coffee_walks",
+    "food_cooking"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "fri-evening",
+    "sun-evening"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u013",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72456,
+    "lon": -73.98909
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "photography",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "sat-morning",
+    "sun-afternoon"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u014",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72787,
+    "lon": -73.9908
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "board_games",
+    "food_cooking",
+    "live_music",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "sun-evening"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u015",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72517,
+    "lon": -73.9844
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "coffee_walks",
+    "live_music",
+    "photography",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "fri-evening",
+    "sat-evening",
+    "sun-morning"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u016",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73023,
+    "lon": -73.98738
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "art_museums",
+    "board_games",
+    "books_reading",
+    "food_cooking"
+   ],
+   "availability": [
+    "fri-evening",
+    "sat-morning",
+    "sun-afternoon"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u017",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73192,
+    "lon": -73.98094
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "board_games",
+    "live_music",
+    "photography"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-evening",
+    "sat-evening",
+    "sun-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u018",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72581,
+    "lon": -73.98925
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "board_games",
+    "coffee_walks",
+    "live_music"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "sat-morning",
+    "sat-evening",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u019",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73111,
+    "lon": -73.98593
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "art_museums",
+    "board_games"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "fri-evening",
+    "sun-morning",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u020",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73124,
+    "lon": -73.98071
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "books_reading",
+    "food_cooking",
+    "live_music",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "sun-morning",
+    "sun-evening"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u021",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72482,
+    "lon": -73.98151
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "art_museums",
+    "board_games",
+    "books_reading"
+   ],
+   "availability": [
+    "sat-morning",
+    "sat-afternoon"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u022",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72592,
+    "lon": -73.98379
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "art_museums",
+    "books_reading",
+    "coffee_walks",
+    "food_cooking"
+   ],
+   "availability": [
+    "sat-afternoon",
+    "sun-morning",
+    "sun-afternoon",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": [
+    "u023"
+   ]
+  },
+  {
+   "id": "u023",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72521,
+    "lon": -73.98485
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "art_museums",
+    "coffee_walks"
+   ],
+   "availability": [
+    "fri-evening",
+    "sat-morning",
+    "sun-evening"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u024",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72496,
+    "lon": -73.99114
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "books_reading",
+    "coffee_walks"
+   ],
+   "availability": [
+    "fri-morning",
+    "sat-afternoon",
+    "sun-morning"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u025",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72762,
+    "lon": -73.99161
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "art_museums",
+    "live_music",
+    "photography"
+   ],
+   "availability": [
+    "sat-afternoon",
+    "sun-afternoon",
+    "sun-evening"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u026",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72806,
+    "lon": -73.98853
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "art_museums",
+    "board_games",
+    "books_reading",
+    "food_cooking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "fri-evening",
+    "sat-morning",
+    "sun-morning"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u027",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72743,
+    "lon": -73.98902
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "live_music",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "fri-evening",
+    "sat-morning",
+    "sat-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u028",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73162,
+    "lon": -73.98642
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "board_games",
+    "books_reading"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "fri-evening",
+    "sat-morning",
+    "sun-morning",
+    "sun-evening"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u029",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72474,
+    "lon": -73.98688
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "board_games",
+    "coffee_walks",
+    "food_cooking",
+    "live_music"
+   ],
+   "availability": [
+    "fri-morning",
+    "sat-afternoon",
+    "sat-evening",
+    "sun-afternoon",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u030",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72467,
+    "lon": -73.98819
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "art_museums",
+    "board_games",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-evening",
+    "sat-afternoon",
+    "sun-morning",
+    "sun-evening"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u031",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.7296,
+    "lon": -73.99075
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "board_games",
+    "coffee_walks",
+    "food_cooking",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "sat-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 6,
+   "blocked": []
+  },
+  {
+   "id": "u032",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.73085,
+    "lon": -73.99107
+   },
+   "max_travel_km": 0.4,
+   "interests": [
+    "coffee_walks",
+    "photography",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-afternoon",
+    "fri-evening",
+    "sat-afternoon",
+    "sun-evening"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u033",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.7261,
+    "lon": -73.98946
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "books_reading",
+    "food_cooking",
+    "photography",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-evening",
+    "sun-morning",
+    "sun-afternoon",
+    "sun-evening"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": [
+    "u034"
+   ]
+  },
+  {
+   "id": "u034",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72412,
+    "lon": -73.98174
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "board_games",
+    "books_reading",
+    "coffee_walks",
+    "food_cooking"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "fri-evening",
+    "sat-afternoon",
+    "sun-morning",
+    "sun-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u035",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72559,
+    "lon": -73.97965
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "books_reading",
+    "coffee_walks",
+    "live_music"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "sat-afternoon"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  },
+  {
+   "id": "u036",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72444,
+    "lon": -73.98269
+   },
+   "max_travel_km": 1.6,
+   "interests": [
+    "books_reading",
+    "food_cooking",
+    "photography",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-evening",
+    "sun-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u037",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72757,
+    "lon": -73.98831
+   },
+   "max_travel_km": 1.2,
+   "interests": [
+    "books_reading",
+    "coffee_walks",
+    "live_music",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-morning",
+    "fri-evening",
+    "sat-evening"
+   ],
+   "vibe": "outdoor",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u038",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72467,
+    "lon": -73.98809
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "coffee_walks",
+    "food_cooking"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "fri-evening",
+    "sat-morning",
+    "sat-afternoon"
+   ],
+   "vibe": "indoor",
+   "budget_max": 0,
+   "max_group_size": 5,
+   "blocked": []
+  },
+  {
+   "id": "u039",
+   "age": 18,
+   "opted_in": true,
+   "suspended": false,
+   "building_id": null,
+   "home": {
+    "lat": 40.72418,
+    "lon": -73.98774
+   },
+   "max_travel_km": 0.8,
+   "interests": [
+    "live_music",
+    "running_walking"
+   ],
+   "availability": [
+    "fri-afternoon",
+    "fri-evening",
+    "sat-afternoon",
+    "sat-evening",
+    "sun-afternoon"
+   ],
+   "vibe": "any",
+   "budget_max": 0,
+   "max_group_size": 4,
+   "blocked": []
+  }
+ ],
+ "groups": [
+  {
+   "candidate_id": "cg_cf438cc8d62e",
+   "member_ids": [
+    "u008",
+    "u016",
+    "u019",
+    "u028"
+   ],
+   "activity_tags": [
+    "board_games",
+    "art_museums",
+    "books_reading"
+   ],
+   "time_slots": [
+    "fri-evening"
+   ],
+   "scores": {
+    "proximity": 86.0,
+    "interests": 50.0,
+    "availability": 63.3,
+    "social": 54.2,
+    "budget": 100.0,
+    "total": 68.8
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.73,
+    "lon": -73.985
+   }
+  },
+  {
+   "candidate_id": "cg_c5f2cd46553f",
+   "member_ids": [
+    "u010",
+    "u024",
+    "u029",
+    "u030"
+   ],
+   "activity_tags": [
+    "coffee_walks",
+    "board_games",
+    "books_reading"
+   ],
+   "time_slots": [
+    "sat-afternoon"
+   ],
+   "scores": {
+    "proximity": 83.5,
+    "interests": 20.0,
+    "availability": 68.3,
+    "social": 87.5,
+    "budget": 100.0,
+    "total": 65.1
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.725,
+    "lon": -73.99
+   }
+  },
+  {
+   "candidate_id": "cg_ee1273f16c12",
+   "member_ids": [
+    "u001",
+    "u014",
+    "u026",
+    "u033"
+   ],
+   "activity_tags": [
+    "food_cooking",
+    "art_museums",
+    "board_games"
+   ],
+   "time_slots": [
+    "fri-morning"
+   ],
+   "scores": {
+    "proximity": 79.9,
+    "interests": 30.2,
+    "availability": 71.1,
+    "social": 66.7,
+    "budget": 100.0,
+    "total": 64.9
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.725,
+    "lon": -73.99
+   }
+  },
+  {
+   "candidate_id": "cg_15269d846d18",
+   "member_ids": [
+    "u006",
+    "u007",
+    "u020",
+    "u037"
+   ],
+   "activity_tags": [
+    "running_walking",
+    "books_reading",
+    "live_music"
+   ],
+   "time_slots": [
+    "fri-morning"
+   ],
+   "scores": {
+    "proximity": 72.4,
+    "interests": 45.6,
+    "availability": 65.6,
+    "social": 66.7,
+    "budget": 100.0,
+    "total": 64.8
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.73,
+    "lon": -73.985
+   }
+  },
+  {
+   "candidate_id": "cg_fc8fc17c1672",
+   "member_ids": [
+    "u000",
+    "u018",
+    "u027",
+    "u038"
+   ],
+   "activity_tags": [
+    "coffee_walks",
+    "live_music",
+    "running_walking"
+   ],
+   "time_slots": [
+    "sat-morning"
+   ],
+   "scores": {
+    "proximity": 83.1,
+    "interests": 13.9,
+    "availability": 66.7,
+    "social": 100.0,
+    "budget": 100.0,
+    "total": 64.2
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.725,
+    "lon": -73.99
+   }
+  },
+  {
+   "candidate_id": "cg_7735d359f5dd",
+   "member_ids": [
+    "u021",
+    "u022",
+    "u034",
+    "u035"
+   ],
+   "activity_tags": [
+    "books_reading",
+    "coffee_walks",
+    "art_museums"
+   ],
+   "time_slots": [
+    "sat-afternoon"
+   ],
+   "scores": {
+    "proximity": 86.0,
+    "interests": 40.0,
+    "availability": 62.5,
+    "social": 33.3,
+    "budget": 100.0,
+    "total": 64.1
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.725,
+    "lon": -73.98
+   }
+  },
+  {
+   "candidate_id": "cg_c67dc2181589",
+   "member_ids": [
+    "u004",
+    "u011",
+    "u017",
+    "u036"
+   ],
+   "activity_tags": [
+    "food_cooking",
+    "photography",
+    "board_games"
+   ],
+   "time_slots": [
+    "sun-afternoon"
+   ],
+   "scores": {
+    "proximity": 59.2,
+    "interests": 25.6,
+    "availability": 80.8,
+    "social": 100.0,
+    "budget": 100.0,
+    "total": 62.3
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.73,
+    "lon": -73.98
+   }
+  },
+  {
+   "candidate_id": "cg_9120481516a7",
+   "member_ids": [
+    "u002",
+    "u025",
+    "u031",
+    "u032"
+   ],
+   "activity_tags": [
+    "photography",
+    "coffee_walks",
+    "running_walking"
+   ],
+   "time_slots": [
+    "sat-afternoon"
+   ],
+   "scores": {
+    "proximity": 72.8,
+    "interests": 18.3,
+    "availability": 72.2,
+    "social": 83.3,
+    "budget": 100.0,
+    "total": 61.5
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.73,
+    "lon": -73.99
+   }
+  },
+  {
+   "candidate_id": "cg_bfe049675913",
+   "member_ids": [
+    "u003",
+    "u015",
+    "u023",
+    "u039"
+   ],
+   "activity_tags": [
+    "coffee_walks",
+    "live_music",
+    "photography"
+   ],
+   "time_slots": [
+    "fri-evening"
+   ],
+   "scores": {
+    "proximity": 63.0,
+    "interests": 20.6,
+    "availability": 56.4,
+    "social": 87.5,
+    "budget": 100.0,
+    "total": 55.0
+   },
+   "budget_max": 0,
+   "meeting_area": {
+    "lat": 40.725,
+    "lon": -73.985
+   }
+  }
+ ]
+}
