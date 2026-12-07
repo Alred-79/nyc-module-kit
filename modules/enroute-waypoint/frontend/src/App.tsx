@@ -8,6 +8,7 @@ import { SeePanel } from "./components/SeePanel";
 import { DiscoverPanel } from "./components/DiscoverPanel";
 import { ConfirmStop } from "./components/ConfirmStop";
 import { SettingsSheet } from "./components/SettingsSheet";
+import { SubwayPanel } from "./subway/SubwayPanel";
 import { useLocation } from "./hooks/useLocation";
 import { useOnline } from "./hooks/useOnline";
 import { nextStepIndex } from "./lib/geo";
@@ -18,7 +19,7 @@ import { DEMO_SCRIPT, type DemoStep } from "./lib/demo";
 import { validateUi } from "./genui/schema";
 import { layoutFor } from "./genui/planner";
 
-type Tab = "ask" | "see" | "discover";
+type Tab = "ask" | "see" | "discover" | "subway";
 type Toast = { text: string; rec?: Recommendation; undoStopId?: string };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -49,6 +50,8 @@ export default function App() {
   const [genUi, setGenUi] = useState(() => typeof location !== "undefined" && location.hash === "#genui");
   const [highlightIds, setHighlightIds] = useState<string[]>([]);
   const discovering = useRef(false);
+  // Reports and saved subway trips are tied to the walk's trip_id; before a walk, to this visit only.
+  const visitId = useRef(`visit-${Math.random().toString(36).slice(2, 10)}`);
   const demoCancelled = useRef(false);
 
   const online = useOnline();
@@ -75,7 +78,7 @@ export default function App() {
     setRouteError(null);
     try {
       const origin = loc.mode === "gps" && loc.gpsStatus === "on" && loc.position ? loc.position : start || "Union Square";
-      const r = await api.route({ origin, destination });
+      const r = await api.route({ origin, destination, preferences: prefs, optedIn: gate.optedIn });
       setRoute(r);
       setTurns([]);
       setSuggestions([]);
@@ -176,10 +179,34 @@ export default function App() {
     }
   }
 
-  // Discover: Person 3's rules, run on the phone for every position change.
-  // The backend is called only when they say "check".
+  // Discover. With the real backend, every location update goes to /discover, which applies
+  // Person 3's rules itself and never calls a model (docs/api-contracts.md). In mock mode the
+  // same rules run here, and the mock is asked only when they say "check".
+  const lastSent = useRef(0);
+  const showSuggestion = (s: Recommendation) => {
+    setSuggestions((list) => (list.some((x) => x.place_id === s.place_id) ? list : [s, ...list]));
+    setToast({ text: `Nearby: ${s.name}, ${s.category.toLowerCase()}`, rec: s });
+  };
   useEffect(() => {
-    if (!gate.optedIn || !route || !loc.position || discovering.current) return;
+    if (!capabilities.discoverServerGated || !gate.optedIn || !route || !loc.position || discovering.current) return;
+    // GPS can fire several times a second; one update every 3 s is plenty at walking speed.
+    if (Date.now() - lastSent.current < 3000) return;
+    lastSent.current = Date.now();
+    discovering.current = true;
+    api
+      .discover({ route_id: route.route_id, location: loc.position, already_suggested: [], preferences: prefs, optedIn: true })
+      .then((res) => {
+        setGateStatus(res.reason);
+        if (res.suggestion) showSuggestion(res.suggestion);
+      })
+      .catch((e) => setGateStatus(e instanceof Error ? e.message : "Couldn't check for suggestions."))
+      .finally(() => {
+        discovering.current = false;
+      });
+  }, [loc.position, gate.optedIn, route?.route_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (capabilities.discoverServerGated || !gate.optedIn || !route || !loc.position || discovering.current) return;
     const position = loc.position;
     const decision = decideDiscover(gate, position, nowSeconds());
     setGateStatus(decision.reason);
@@ -192,10 +219,8 @@ export default function App() {
       .then((res) => {
         setGateStatus(res.reason);
         if (res.suggestion) {
-          const s = res.suggestion;
           setGate((g) => recordSuggestion(g, nowSeconds()));
-          setSuggestions((list) => [s, ...list]);
-          setToast({ text: `Nearby: ${s.name}, ${s.category.toLowerCase()}`, rec: s });
+          showSuggestion(res.suggestion);
         }
       })
       .catch(() => setGateStatus("Couldn't check for suggestions; will try after you walk a bit more."))
@@ -265,7 +290,7 @@ export default function App() {
       : null;
 
   return (
-    <div className="app">
+    <div className={`app${tab === "subway" ? " subway-mode" : ""}`}>
       <div className="map-wrap">
         <MapView
           route={route}
@@ -309,9 +334,9 @@ export default function App() {
 
       <section className="sheet">
         <nav className="tabs" role="tablist">
-          {(["ask", "see", "discover"] as Tab[]).map((t) => (
+          {(["ask", "see", "discover", "subway"] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
-              {t === "ask" ? "💬 Ask" : t === "see" ? "📷 See" : "✨ Discover"}
+              {t === "ask" ? "💬 Ask" : t === "see" ? "📷 See" : t === "discover" ? "✨ Discover" : "🚇 Subway"}
               {t === "discover" && gate.optedIn ? <span className="dot" aria-label="on" /> : null}
             </button>
           ))}
@@ -331,7 +356,7 @@ export default function App() {
               onHighlight={setHighlightIds}
               onOpenTab={setTab}
             />
-          ) : tab === "see" ? (
+          ) : tab === "subway" ? null : tab === "see" ? (
             <SeePanel route={route} stepIndex={stepIndex} position={loc.position} demoPhotoKey={demoPhotoKey} connected={capabilities.see} />
           ) : (
             <DiscoverPanel
@@ -350,6 +375,10 @@ export default function App() {
               connected={capabilities.discover}
             />
           )}
+          {/* Stays mounted so a half-written report or a saved trip survives switching tabs. */}
+          <div hidden={tab !== "subway"}>
+            <SubwayPanel sessionId={route?.route_id ?? visitId.current} active={tab === "subway"} />
+          </div>
         </div>
       </section>
 
