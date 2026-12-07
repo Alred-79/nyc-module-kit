@@ -31,6 +31,33 @@ def setup(n, circle=None):
 class Service15PersonRule(unittest.TestCase):
     def test_window_slot(self):
         self.assertEqual(window_slot(SAT), "sat-afternoon")
+        self.assertEqual(window_slot(["2026-12-13T00:30:00Z"]), "sat-evening")
+
+    def test_different_dates_do_not_combine_to_meet_the_opt_in_floor(self):
+        s, _ = setup(MIN_OPTED_IN)
+        intent = next(iter(s.intents.values()))
+        intent["window"] = ["2026-12-19T14:00:00", "2026-12-19T16:00:00"]
+        self.assertEqual(s.form_groups(), [])
+        self.assertTrue(any("14 of 15" in message for message in s.log))
+
+    def test_same_cohort_gets_a_new_plan_without_replacing_prior_approvals(self):
+        s, _ = setup(4, circle="builders")
+        first, = s.form_groups()
+        for actor in first["participants"]:
+            s.respond(first["plan_id"], actor, "accept", 1)
+        self.assertEqual(s.solve_group(first["plan_id"])["status"], "confirmed")
+
+        for original in list(s.intents.values()):
+            follow_up = dict(original, intent_id="next_" + original["intent_id"],
+                             window=["2026-12-19T14:00:00", "2026-12-19T16:00:00"])
+            follow_up.pop("plan_id")
+            self.assertEqual(s.post_intent(follow_up)["status"], "ok")
+        second, = s.form_groups()
+        self.assertNotEqual(first["plan_id"], second["plan_id"])
+        self.assertEqual(first["participants"], second["participants"])
+        self.assertEqual(s.solve_group(first["plan_id"])["status"], "confirmed")
+        self.assertEqual(s.solve_group(second["plan_id"])["status"], "waiting")
+        self.assertEqual(s.form_groups(), [])
 
     def test_fewer_than_15_means_no_group(self):
         s, _ = setup(MIN_OPTED_IN - 1)

@@ -21,8 +21,13 @@ MAX_COUNTER_ROUNDS = 3
 LOCAL_TIMEZONE = ZoneInfo("America/New_York")
 
 
-def window_slot(window):
+def _local_window_start(window):
     start = datetime.fromisoformat(window[0])
+    return start.astimezone(LOCAL_TIMEZONE) if start.tzinfo else start
+
+
+def window_slot(window):
+    start = _local_window_start(window)
     day = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[start.weekday()]
     part = PARTS[0] if start.hour < 12 else PARTS[1] if start.hour < 17 else PARTS[2]
     return f"{day}-{part}"
@@ -260,10 +265,17 @@ class Service:
         for intent in sorted(self.intents.values(), key=lambda i: i["intent_id"]):
             if intent.get("plan_id"):
                 continue
-            key = (intent["activity"], intent["area"], window_slot(intent["window"]), intent.get("circle_id"))
+            try:
+                window = intent["window"]
+                date = _local_window_start(window).date().isoformat()
+                slot = window_slot(window)
+            except (KeyError, IndexError, ValueError, TypeError):
+                self.log.append("Skipped an intent with an invalid time window.")
+                continue
+            key = (intent["activity"], intent["area"], date, slot, intent.get("circle_id"))
             buckets.setdefault(key, []).append(intent)
         new = []
-        for (activity, area, slot, circle), intents in sorted(buckets.items(), key=lambda kv: str(kv[0])):
+        for (activity, area, _date, slot, circle), intents in sorted(buckets.items(), key=lambda kv: str(kv[0])):
             users = sorted({i["user_id"] for i in intents})
             demo_circle = bool(circle and circle == self.demo_circle_id and len(users) == 4)
             if demo_circle:
@@ -293,7 +305,13 @@ class Service:
                 except (KeyError, ValueError, TypeError):
                     self.log.append(f"{group['candidate_id']}: invalid time window")
                     continue
-                plan_id = "plan_" + group["candidate_id"][3:]
+                # A recurring cohort must never replace the previous plan or
+                # make an older version's actions apply to a new gathering.
+                intent_ids = sorted(by_user[user]["intent_id"] for user in ids)
+                identity = json.dumps(intent_ids, separators=(",", ":"))
+                plan_id = "plan_" + hmac.new(
+                    self.pseudonym_key, ("meetup\0" + identity).encode(), hashlib.sha256,
+                ).hexdigest()[:32]
                 plan = {"plan_id": plan_id, "kind": "meetup", "version": 1,
                     "participants": ids, "venue_id": picks[0]["venue_id"],
                     "start": common_start.isoformat(), "end": common_end.isoformat(), "legs": None,
