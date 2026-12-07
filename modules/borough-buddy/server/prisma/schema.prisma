@@ -108,6 +108,17 @@ model Interest {
 
   users   User[]   @relation("UserInterests")
   meetups Meetup[] @relation("MeetupInterests")
+  places  Place[]  @relation("PlaceInterests")
+}
+
+// A candidate location the agent can plan an event around, tagged by Interest.
+model Place {
+  id          String @id
+  name        String
+  address     String
+  description String
+
+  interests Interest[] @relation("PlaceInterests")
 }
 
 model Rsvp {

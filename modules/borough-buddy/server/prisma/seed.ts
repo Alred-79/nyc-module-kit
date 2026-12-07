@@ -214,6 +214,156 @@ const INTERESTS: { id: InterestTag; name: string }[] = [
   { id: 'crafts_diy', name: 'Crafts & DIY' },
 ];
 
+// Candidate locations for the event-planning agent, tagged across every Interest.
+const PLACES: {
+  id: string;
+  name: string;
+  address: string;
+  description: string;
+  interests: InterestTag[];
+}[] = [
+  {
+    id: 'place_tompkins_square_park',
+    name: 'Tompkins Square Park',
+    address: '500 E 9th St, New York, NY 10009',
+    description: 'Leafy East Village park with open lawns, a dog run, and plenty of benches.',
+    interests: ['parks_gardens', 'running_walking', 'photography'],
+  },
+  {
+    id: 'place_east_river_esplanade',
+    name: 'East River Esplanade',
+    address: 'FDR Dr & E 6th St, New York, NY 10009',
+    description: 'Waterfront path for running, cycling, and skyline photos.',
+    interests: ['running_walking', 'photography', 'parks_gardens'],
+  },
+  {
+    id: 'place_moma',
+    name: 'Museum of Modern Art',
+    address: '11 W 53rd St, New York, NY 10019',
+    description: 'Modern art galleries, film screenings, and rotating exhibitions.',
+    interests: ['art_museums', 'film_cinema', 'photography'],
+  },
+  {
+    id: 'place_met_museum',
+    name: 'The Metropolitan Museum of Art',
+    address: '1000 5th Ave, New York, NY 10028',
+    description: 'Encyclopedic art museum spanning ancient to contemporary collections.',
+    interests: ['art_museums', 'books_reading'],
+  },
+  {
+    id: 'place_tenement_museum',
+    name: 'Tenement Museum',
+    address: '103 Orchard St, New York, NY 10002',
+    description: 'Immersive tours of immigrant life in a historic Lower East Side building.',
+    interests: ['art_museums', 'books_reading'],
+  },
+  {
+    id: 'place_nypl_tompkins',
+    name: 'NYPL Tompkins Square Library',
+    address: '331 E 10th St, New York, NY 10009',
+    description: 'Neighborhood library with reading rooms and free community programs.',
+    interests: ['books_reading', 'coffee_walks'],
+  },
+  {
+    id: 'place_word_bookstore',
+    name: 'Word Bookstore',
+    address: '123 E 7th St, New York, NY 10009',
+    description: 'Independent bookstore with author events and a cozy reading corner.',
+    interests: ['books_reading', 'coffee_walks'],
+  },
+  {
+    id: 'place_ninth_street_espresso',
+    name: 'Ninth Street Espresso',
+    address: '341 E 10th St, New York, NY 10009',
+    description: 'Minimalist coffee bar known for careful espresso and pour-overs.',
+    interests: ['coffee_walks', 'books_reading'],
+  },
+  {
+    id: 'place_variety_roasters',
+    name: 'Variety Coffee Roasters',
+    address: '121 E 7th St, New York, NY 10009',
+    description: 'Roastery cafe with single-origin beans and bright window seating.',
+    interests: ['coffee_walks', 'photography'],
+  },
+  {
+    id: 'place_junipers_table',
+    name: "Juniper's Table",
+    address: '88 Avenue A, New York, NY 10009',
+    description: 'Seasonal neighborhood restaurant with a long communal table.',
+    interests: ['food_cooking', 'coffee_walks'],
+  },
+  {
+    id: 'place_knife_and_board',
+    name: 'Knife & Board Cooking School',
+    address: '45 E 2nd St, New York, NY 10003',
+    description: 'Hands-on cooking classes designed for small groups.',
+    interests: ['food_cooking', 'crafts_diy'],
+  },
+  {
+    id: 'place_greenmarket',
+    name: 'Tompkins Square Greenmarket',
+    address: 'Avenue A & E 7th St, New York, NY 10009',
+    description: 'Weekly farmers market with local produce and prepared foods.',
+    interests: ['food_cooking', 'parks_gardens'],
+  },
+  {
+    id: 'place_hex_and_counter',
+    name: 'Hex & Co. Board Game Cafe',
+    address: '117 E 15th St, New York, NY 10003',
+    description: 'Board game library with big tables, snacks, and staff picks.',
+    interests: ['board_games', 'trivia_puzzles'],
+  },
+  {
+    id: 'place_quizmasters',
+    name: 'Quizmasters Trivia Bar',
+    address: '210 E 5th St, New York, NY 10003',
+    description: 'Low-key bar hosting team trivia and puzzle nights.',
+    interests: ['trivia_puzzles', 'live_music'],
+  },
+  {
+    id: 'place_bowery_ballroom',
+    name: 'Bowery Ballroom',
+    address: '6 Delancey St, New York, NY 10002',
+    description: 'Intimate live-music venue with a balcony and great sightlines.',
+    interests: ['live_music'],
+  },
+  {
+    id: 'place_blue_note_jazz',
+    name: 'Blue Note Jazz Club',
+    address: '131 W 3rd St, New York, NY 10012',
+    description: 'Legendary jazz club with nightly sets and dinner service.',
+    interests: ['live_music', 'food_cooking'],
+  },
+  {
+    id: 'place_village_cinema',
+    name: 'Village East Cinema',
+    address: '181-189 2nd Ave, New York, NY 10003',
+    description: 'Historic indie cinema showing new releases and repertory films.',
+    interests: ['film_cinema'],
+  },
+  {
+    id: 'place_rooftop_films',
+    name: 'Rooftop Films at Pier 35',
+    address: '353 FDR Dr, New York, NY 10002',
+    description: 'Outdoor summer screenings with skyline views.',
+    interests: ['film_cinema', 'parks_gardens'],
+  },
+  {
+    id: 'place_clayroom',
+    name: 'The Clayroom',
+    address: '75 E 4th St, New York, NY 10003',
+    description: 'Pottery studio offering drop-in wheel throwing and hand-building.',
+    interests: ['crafts_diy', 'art_museums'],
+  },
+  {
+    id: 'place_sixth_street_garden',
+    name: '6BC Botanical Garden',
+    address: '624 E 6th St, New York, NY 10009',
+    description: 'Volunteer-run community garden with shaded paths and art installations.',
+    interests: ['parks_gardens', 'crafts_diy', 'photography'],
+  },
+];
+
 const userIdFor = (key: string) => `usr_${key}`;
 
 const GROUP_IDS = {
@@ -254,6 +404,7 @@ async function main(): Promise<void> {
     prisma.session.deleteMany(),
     prisma.venue.deleteMany(),
     prisma.user.deleteMany(),
+    prisma.place.deleteMany(),
     prisma.interest.deleteMany(),
   ]);
 
@@ -263,6 +414,16 @@ async function main(): Promise<void> {
 
   for (const interest of INTERESTS) {
     await prisma.interest.create({ data: interest });
+  }
+
+  for (const place of PLACES) {
+    const { interests, ...rest } = place;
+    await prisma.place.create({
+      data: {
+        ...rest,
+        interests: { connect: interests.map((id) => ({ id })) },
+      },
+    });
   }
 
   for (const persona of PERSONAS) {
@@ -410,7 +571,8 @@ async function main(): Promise<void> {
   }
 
   console.info(
-    `Seeded ${PERSONAS.length} residents, ${VENUES.length} venues, ${INTERESTS.length} interests, 2 groups, ${meetups.length} meetups.`,
+    `Seeded ${PERSONAS.length} residents, ${VENUES.length} venues, ${PLACES.length} places, ` +
+      `${INTERESTS.length} interests, 2 groups, ${meetups.length} meetups.`,
   );
 }
 
