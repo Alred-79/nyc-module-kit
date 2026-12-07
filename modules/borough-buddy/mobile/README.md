@@ -1,7 +1,7 @@
 # Borough Buddy — mobile app
 
 Expo (managed) + Expo Router app for the East Village pilot: sign-up, one-question-per-screen
-onboarding, Home with meetup invitations, Groups/Messages shells, and Profile with preferences,
+onboarding, Home with meetup invitations, meetup and venue details, Groups/Messages shells, and Profile with preferences,
 privacy and safety controls. It runs standalone against a typed mock backend, and switches to a
 real API with one env flag.
 
@@ -72,7 +72,8 @@ app/                     Expo Router routes only (file = URL)
   (auth)/sign-in.tsx     Email sign-in/up + demo residents
   (onboarding)/*.tsx     8 single-question steps: /identity … /consent
   (tabs)/                Home (/), Groups, Messages, Profile
-  events/ venues/ messages/ feedback/ notifications.tsx   Teammate placeholders
+  events/ venues/        Meetup details, invitation responses, and venue information
+  messages/ feedback/ notifications.tsx   Teammate placeholders
 src/
   api/                   contracts.ts (TEMPORARY Zod contracts), client.ts (interfaces + mode switch),
                          mockClient/mockData/mockDb, remoteClient.ts, queries.ts (TanStack Query hooks)
@@ -117,8 +118,8 @@ Auth email OTP under `/api/auth/*`). They are unconfirmed until Member 2 signs o
 
 Navigate with the builders in `src/navigation/routes.ts`, never hand-written paths, so a route can
 be renamed in one place. Route params are opaque IDs from the contracts; never put PII in a URL.
-Each placeholder below is a `FeaturePlaceholder` with its contract in a file-level doc comment.
-Replace the placeholder and keep the route and params.
+Unfinished routes use `FeaturePlaceholder` and document their planned contracts in file-level comments.
+Keep the route and params when implementing those screens.
 
 | Owner                            | Route / file                                                        | Builder                                        | Params                                             | Data available                                                         | Rules                                                                                                                                                                                                                       |
 | -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

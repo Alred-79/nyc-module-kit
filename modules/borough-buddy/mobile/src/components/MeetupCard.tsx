@@ -10,7 +10,7 @@ import { formatMeetupRange } from '@/utils/dates';
 
 export interface MeetupCardProps {
   meetup: MeetupProposal;
-  onOpenDetails: () => void;
+  onOpenDetails?: () => void;
   onOpenVenue?: () => void;
   /** Accept/Decline render only while the viewer's RSVP is pending and both handlers are set. */
   onAccept?: () => void;
@@ -83,7 +83,13 @@ export function MeetupCard({
         <AppText variant="caption" tone="muted">
           {meetup.confirmedCount} of {meetup.groupSizeTarget} going
         </AppText>
-        {meetup.userRsvpStatus === 'accepted' ? (
+        {meetup.status === 'cancelled' ? (
+          <Badge label="Cancelled" />
+        ) : meetup.status === 'completed' ? (
+          <Badge label="Completed" />
+        ) : meetup.userRsvpStatus === 'declined' ? (
+          <Badge label="Declined" />
+        ) : meetup.userRsvpStatus === 'accepted' ? (
           <Badge label="You’re going" tone="primary" />
         ) : meetup.status === 'confirmed' ? (
           <Badge label="Confirmed" tone="success" />
@@ -120,15 +126,17 @@ export function MeetupCard({
         </AppText>
       ) : null}
 
-      <Button
-        label="View details"
-        variant="ghost"
-        size="sm"
-        onPress={onOpenDetails}
-        accessibilityHint={`Opens details for ${meetup.title}`}
-        style={styles.details}
-        testID={testID ? `${testID}-details` : undefined}
-      />
+      {onOpenDetails ? (
+        <Button
+          label="View details"
+          variant="ghost"
+          size="sm"
+          onPress={onOpenDetails}
+          accessibilityHint={`Opens details for ${meetup.title}`}
+          style={styles.details}
+          testID={testID ? `${testID}-details` : undefined}
+        />
+      ) : null}
     </Card>
   );
 }
