@@ -114,7 +114,8 @@ def build_cloud_service(*, publish, **service_options):
     return coordinator, supabase
 
 
-def install_cloud_service(bus, *, event_validator, route_departure_limit, **service_options):
+def install_cloud_service(bus, *, event_validator, route_departure_limit,
+                          register_discovery_job=None, **service_options):
     """Register Borough Buddy on the shared host bus at startup."""
     if not callable(event_validator) or not callable(route_departure_limit):
         raise TypeError("The host must supply route event authentication and route checks")
@@ -138,5 +139,7 @@ def install_cloud_service(bus, *, event_validator, route_departure_limit, **serv
 
     bus.subscribe("card.ready", on_card_ready)
     bus.subscribe("route.affected", coordinator.route_affected)
+    if register_discovery_job is not None:
+        register_discovery_job(coordinator.plan_neighbor_meetups)
     configure_runtime(coordinator)
     return coordinator, supabase

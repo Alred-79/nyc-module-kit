@@ -53,3 +53,13 @@ Budget is fixed at 0 because every meetup is free.
 ## Version rule (done)
 
 Each accept records the version it was given for (`approved_versions`). `solve_group` counts only participants whose approval is for the current version, so an approval can never carry over to a later version, even if some code path forgets to clear it. A response for any other version returns `stale` with the current version number.
+
+## New neighbor meetups
+
+The owner host schedules `plan_neighbor_meetups` after registering resident
+onboarding through the existing boundary. The coordinator proposes a new group
+and time. On quorum it stores the event alongside the plan and delivers updated
+cards. A resident can retrieve a confirmed event using `list_meetup_events` with
+their authenticated identity. The host can index these events by `event_id`,
+which stays stable during re-planning. Refresh on card updates and clear the
+confirmed display when the card returns to proposal review.

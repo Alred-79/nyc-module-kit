@@ -8,6 +8,8 @@ This implementation follows the approved [Borough Buddy spec](../../specs/boroug
 
 - Matching uses the agreed weights: proximity 35%, interests 25%, availability 25%, social preference 10%, and budget 5%. Hard exclusions include age under 18, no opt-in, suspension, blocks, missing shared time, and travel limits. Group size is 4–6; the minimum 15-person rule applies except for a logged four-person builder demo circle that the host must explicitly configure (an intent cannot grant itself this exemption).
 - `post_intent`, `list_matches`, `respond`, `solve_group`, and `building_group_consents` are exposed in `service.py`. A counter makes a new plan version; it does not approve it. `solve_group` confirms only after at least four members approve the same version. Three counter rounds are allowed; a missed response deadline cancels the plan.
+- The coordinator's `plan_neighbor_meetups` job uses opted-in residents’ onboarding interests and actual availability for the next week. It mixes residents from past groups, skips a candidate made up entirely of members of one previous group, and excludes overlapping commitments. It makes private invitations after checking the building, blocks, walking limits, accessibility, and a reviewed public venue. A resident can get at most one new invitation from a job run.
+- For discovery invitations, the response that reaches quorum creates one event in the same database transaction. The event appears on the accepted residents' updated cards and via the authenticated `list_meetup_events` function. A route change requiring a new version removes the confirmed event from that view until the new version reaches its quorum, then reuses the event ID.
 - `list_matches` and `solve_group` require host-supplied identity. Resident-facing plan records use per-plan pseudonyms, hide other members' declines, and return only aggregate acceptance counts; raw IDs remain in coordinator state and host-only lifecycle events.
 - Public wrappers require the host to inject the signed-in actor out-of-band; client-provided `user_id` is ignored and identity is not a manifest tool argument. The owner host must supply authenticated identity and group scope.
 - `route.affected` requires host authentication. A feasible replacement creates a new plan version, clears member responses, and requires each member to approve again. Report-triggered events require both report and verification references.
@@ -46,6 +48,8 @@ open /tmp/borough-buddy-route-replay.html
 ```
 
 The coordinator confirms version 2, processes a synthetic route report through the replay validator, clears member responses for version 3, then confirms only after all four members explicitly accept. The terminal prints the same stages. The replay uses fictional residents, venues and report references. The owner still needs to connect the durable event bus and render these cards in the shared app; a replay of an actual enRoute event also needs verification.
+
+Run `python3 modules/borough-buddy/replay.py --cross-group` from the repository root to see residents from two past groups receive a new proposal. The replay shows that three approvals create zero events and that a fourth approval creates the event.
 
 Generate the 50-item review sheet with:
 
@@ -123,6 +127,13 @@ To wire the coordinator into the shared host:
    A delivery can be repeated if the publisher succeeds and the acknowledgment
    fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
    and its event identifiers as appropriate.
+4. Pass `register_discovery_job` to `install_cloud_service` with a callback that registers
+   the provided coordinator job in the owner's scheduler. Enable the job only for the
+   reviewed pilot. Refresh older matching profiles from onboarding so they have
+   exact availability for discovery. Use the existing host identity for `list_matches`, `respond`,
+   and `list_meetup_events`. The cards carry the confirmed event for accepted
+   members. The existing Render static demo and the separate Expo resident service
+   use independent runtimes and do not currently call this coordinator.
 
 Profiles, intents, plans, versioned responses, and building consent are stored
 behind a private schema. Each mutation locks the coordinator state row and

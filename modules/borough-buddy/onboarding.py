@@ -145,6 +145,9 @@ def profile_from_onboarding(user_id, onboarding, building, *, blocked_ids=(), su
         "max_travel_km": round(walk * WALK_METRES_PER_MINUTE / 1000, 2),
         "interests": sorted({INTEREST_TAGS[i] for i in interests}),
         "availability": slots,
+        "availability_windows": [
+            (w["weekday"], w["startMinute"], w["endMinute"]) for w in windows
+        ],
         "vibe": style,
         "budget_max": 0,  # every Borough Buddy meetup is free
         "accessibility": sorted(set(needs)),

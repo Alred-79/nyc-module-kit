@@ -5,6 +5,7 @@ from html import escape
 from pathlib import Path
 
 from service import Service
+from onboarding import CONSENT_VERSION
 
 
 def replay_report_lookup(report_id, verification_id):
@@ -93,6 +94,61 @@ def replay():
     return stages
 
 
+def cross_group_fixture():
+    """Use synthetic onboarding, existing groups and the actual discovery job."""
+    now = datetime.fromisoformat("2026-12-06T12:00:00-05:00")
+    service = Service(
+        clock=lambda: now,
+        pseudonym_key=b"borough-buddy-synthetic-replay-key",
+        venues=[{
+            "venue_id": "demo-library", "name": "Demo library", "kind": "library",
+            "lat": 40.495, "lon": -74.446, "indoor": True, "free": True,
+            "verified": True, "opening_hours_verified": True, "step_free": True,
+            "open": {"afternoon": True}, "good_for": ["board games"],
+        }],
+    )
+    building = {"building_id": "synthetic-building", "lat": 40.495, "lon": -74.446}
+    for index in range(16):
+        member = f"demo-{index:02d}"
+        service.register_onboarding(member, {
+            "isAdult": True, "optedInToPlanning": True, "consentVersion": CONSENT_VERSION,
+            "interests": ["board-games", "books"], "socialStyle": "easygoing",
+            "availability": [{"weekday": 6, "startMinute": 840, "endMinute": 960}],
+            "maxGroupSize": 4,
+        }, building)
+        service.post_intent({
+            "intent_id": "intro-" + member, "user_id": member, "activity": "board games",
+            "area": "new-brunswick-demo", "window": [
+                "2026-12-12T14:00:00-05:00", "2026-12-12T16:00:00-05:00",
+            ],
+        })
+    older_groups = service.form_groups()
+    for plan in older_groups:
+        for member in plan["participants"]:
+            service.respond(plan["plan_id"], member, "accept", 1)
+        service.solve_group(plan["plan_id"])
+    now = datetime.fromisoformat("2026-12-13T12:00:00-05:00")
+    return service, older_groups
+
+
+def replay_cross_group():
+    service, older_groups = cross_group_fixture()
+    counts = service.plan_neighbor_meetups()
+    fresh_plans = [plan for plan in service.plans.values() if plan.get("_fresh_group")]
+    plan = fresh_plans[0]
+    members = plan["participants"]
+    old_group_count = sum(bool(set(group["participants"]) & set(members)) for group in older_groups)
+    print(f"Cross-group replay with synthetic residents. Prior groups: {len(older_groups)}.")
+    print(f"New proposals: {counts['proposals_created']}. This group includes residents from {old_group_count} prior groups.")
+    for member in members[:-1]:
+        service.respond(plan["plan_id"], member, "accept", 1)
+    print(f"After three approvals: {len(service.list_meetup_events(members[0]))} confirmed events.")
+    service.respond(plan["plan_id"], members[-1], "accept", 1)
+    event, = service.list_meetup_events(members[0])
+    print(f"After four approvals: {event['activity']} at {event['venue']['name']} on {event['start']}.")
+    return service, older_groups, plan
+
+
 def render_html(stages):
     cards = []
     for step in stages:
@@ -127,7 +183,11 @@ def render_html(stages):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--html", type=Path, help="Write the group card replay to an HTML file.")
+    parser.add_argument("--cross-group", action="store_true", help="Replay discovery across past groups.")
     args = parser.parse_args()
+    if args.cross_group:
+        replay_cross_group()
+        return
     stages = replay()
     if args.html:
         args.html.write_text(render_html(stages), encoding="utf-8")

@@ -211,7 +211,7 @@ def _build(members, cache):
     }
 
 
-def find_candidate_groups(residents, min_score=MIN_SCORE, max_size=MAX_SIZE):
+def find_candidate_groups(residents, min_score=MIN_SCORE, max_size=MAX_SIZE, *, eligible_group=None):
     """Suggest non-overlapping groups of 4-6 people, best first.
 
     Each resident appears in at most one group. People who cannot be placed are
@@ -248,8 +248,11 @@ def find_candidate_groups(residents, min_score=MIN_SCORE, max_size=MAX_SIZE):
                 if not _shared_slots(trial) or not _within_reach(trial):
                     continue
                 total = cache.group(trial)["total"]
-                if total > best_total:  # ties keep the smaller ID; friends are in ID order
-                    best, best_total = c, total
+                if total <= best_total:
+                    continue
+                if eligible_group and len(trial) >= MIN_SIZE and not eligible_group(_build(trial, cache), False):
+                    continue
+                best, best_total = c, total  # ties keep the smaller ID
             if best is None:
                 break
             if len(group) >= MIN_SIZE and best_total < min_score:
@@ -257,7 +260,8 @@ def find_candidate_groups(residents, min_score=MIN_SCORE, max_size=MAX_SIZE):
             group.append(best)
         if len(group) >= MIN_SIZE and group_violation([m.r for m in group]) is None:
             candidate = _build(group, cache)
-            if candidate["scores"]["total"] >= min_score:
+            if (candidate["scores"]["total"] >= min_score
+                    and (eligible_group is None or eligible_group(candidate, True))):
                 groups.append(candidate)
                 taken.update(candidate["member_ids"])
 

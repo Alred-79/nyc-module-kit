@@ -24,14 +24,17 @@ class CloudRuntimeTests(unittest.TestCase):
                     handlers[topic](payload)
 
         bus = Bus()
+        jobs = []
         with patch("cloud_runtime.build_cloud_service", return_value=(service, supabase)) as build, \
                 patch("cloud_runtime.configure_runtime") as configure:
             self.assertEqual(install_cloud_service(
                 bus, event_validator=service.event_validator,
                 route_departure_limit=service.route_departure_limit,
+                register_discovery_job=jobs.append,
             ), (service, supabase))
             self.assertEqual(build.call_args.kwargs["publish"], bus.publish)
             configure.assert_called_once_with(service)
+            self.assertEqual(jobs, [service.plan_neighbor_meetups])
 
         service.event_sink = bus.publish
         plan, = service.form_groups()
