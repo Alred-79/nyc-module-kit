@@ -1,0 +1,17 @@
+{
+  "module": "deadlines",
+  "version": "0.1.0",
+  "does": "Checks summons hearing dates against sanitized OATH snapshots and records simulated reminder approvals",
+  "sponsors": {
+    "e2b": "Host runs verification against recorded cases in an isolated sandbox during integration",
+    "aws": "Planned DynamoDB ledger and S3 packet storage; offline checkpoint uses memory only",
+    "deepagents": "Planned approval pause and wording; dates and decisions stay in plain code"
+  },
+  "report_types": ["summons"],
+  "checks": ["verify_summons"],
+  "card_layers": ["hearing"],
+  "safety": {
+    "personal_data": "Only consented keyed summons hashes in host-supplied input; no names or photos",
+    "acts_without_approval": false
+  }
+}
