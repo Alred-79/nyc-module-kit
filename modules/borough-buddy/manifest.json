@@ -23,6 +23,7 @@
   "exposes": [
     {"function": "post_intent", "input": {"intent": "Intent (SHARED.md); caller identity supplied by host"}, "output": ["answer", "status", "reason"]},
     {"function": "list_matches", "input": {}, "output": ["caller’s Plan records with public venue fields"]},
+    {"function": "draft_member_counter", "input": {"plan_id": "string", "version": "integer", "request": "supported time phrase"}, "output": ["private counter preview; caller identity supplied by host; never submitted automatically"]},
     {"function": "respond", "input": {"plan_id": "string", "version": "integer", "choice": "accept|counter|decline"}, "output": ["response status and current version; caller identity supplied by host"]},
     {"function": "solve_group", "input": {"plan_id": "string"}, "output": ["waiting|confirmed|cancelled for the current version"]},
     {"function": "building_group_consent", "input": {"group_id": "string", "bin_name": "string", "change": "joined|withdrawn"}, "output": ["consent status; caller identity supplied by host"]},

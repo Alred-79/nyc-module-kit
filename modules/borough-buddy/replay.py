@@ -55,7 +55,8 @@ def replay():
         for member in members:
             service.respond(pid, member, "accept", plan["version"])
 
-    service.respond(pid, "demo-1", "counter", 1, {"start": "2026-12-12T14:30:00-05:00"})
+    draft = service.draft_member_counter(pid, "demo-1", 1, "busy until 2:30 pm")
+    service.respond(pid, "demo-1", "counter", draft["version"], draft["counter"])
     accept(names)
     service.solve_group(pid)
     capture("Original meetup confirmed")

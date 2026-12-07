@@ -6,6 +6,7 @@ adapters are kept separate and can only draft text; they cannot change plans.
 from datetime import datetime, timezone, timedelta
 import hashlib
 import hmac
+import re
 import secrets
 from zoneinfo import ZoneInfo
 
@@ -26,7 +27,7 @@ def window_slot(window):
 
 class Service:
     def __init__(self, venues=None, demo_circle_id=None, event_validator=None, event_sink=None,
-                 clock=None, pseudonym_key=None, route_departure_limit=None):
+                 clock=None, pseudonym_key=None, route_departure_limit=None, counter_writer=None):
         self.profiles = {}
         self.intents = {}
         self.plans = {}
@@ -37,6 +38,7 @@ class Service:
         self.event_validator = event_validator
         self.event_sink = event_sink
         self.route_departure_limit = route_departure_limit
+        self.counter_writer = counter_writer
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.pseudonym_key = pseudonym_key or secrets.token_bytes(32)
         self.building_groups = {}
@@ -153,9 +155,12 @@ class Service:
         if choice == "counter" and plan["_counter_rounds"] >= MAX_COUNTER_ROUNDS:
             return {"status": "closed", "reason": "counter limit reached"}
         if choice == "counter":
-            valid = self._apply_counter(plan, counter)
-            if not valid:
+            checked = self._validate_counter(plan, counter)
+            if checked is None:
                 return {"status": "invalid", "reason": "counter falls outside the group's shared time or venue constraints"}
+            start, end, venue = checked
+            plan["start"], plan["end"] = start.isoformat(), end.isoformat()
+            plan["venue_id"], plan["venue"] = venue["venue_id"], venue
             plan["round"] += 1
             plan["_counter_rounds"] += 1
             plan["version"] += 1
@@ -203,42 +208,64 @@ class Service:
             return {"status": "cancelled", "version": plan["version"], "approvals": approvals}
         return {"status": "waiting", "version": plan["version"], "approvals": approvals}
 
-    def _apply_counter(self, plan, counter):
+    def draft_member_counter(self, plan_id, user_id, version, request):
+        """Return a private preview. Only an explicit, separate response changes the plan."""
+        plan = self.plans.get(plan_id)
+        if not plan or user_id not in plan["participants"] or plan["status"] == "cancelled":
+            return {"status": "unknown", "reason": "plan unavailable"}
+        if plan["status"] == "confirmed" or self._past_cutoff(plan) or plan["_counter_rounds"] >= MAX_COUNTER_ROUNDS:
+            return {"status": "closed", "reason": "counter proposals are closed"}
+        if version != plan["version"]:
+            return {"status": "stale", "version": plan["version"], "reason": "review the latest plan"}
+        start, end = datetime.fromisoformat(plan["start"]), datetime.fromisoformat(plan["end"])
+        proposed = _requested_start(request, start, end)
+        if proposed is None or self._validate_counter(plan, {"start": proposed.isoformat()}) is None:
+            return {"status": "invalid", "reason": "enter a later start within the meetup window, such as busy until 3 pm"}
+        counter = {"start": proposed.isoformat()}
+        reply = {"status": "draft", "plan_id": plan_id, "version": version, "counter": counter}
+        if self.counter_writer:
+            # The model sees only the proposed group time and public venue. The
+            # original request, actor and private reason never leave this method.
+            reply["message"] = self.counter_writer({
+                "shared_time": [counter["start"], plan["end"]],
+                "public_venue": plan["venue"]["name"],
+            })
+        return reply
+
+    def _validate_counter(self, plan, counter):
         counter = _safe_counter(counter)
         try:
             start = datetime.fromisoformat(counter["start"]) if "start" in counter else datetime.fromisoformat(plan["start"])
             end = datetime.fromisoformat(counter["end"]) if "end" in counter else datetime.fromisoformat(plan["end"])
         except (KeyError, ValueError):
-            return False
+            return None
         # A counter may narrow the originally offered interval but cannot extend it.
         intent_windows = [i["window"] for i in self.intents.values() if i.get("plan_id") == plan["plan_id"]]
         if not intent_windows:
-            return False
+            return None
         lower = max(datetime.fromisoformat(w[0]) for w in intent_windows)
         upper = min(datetime.fromisoformat(w[1]) for w in intent_windows)
         try:
             invalid_time = start < lower or end > upper or end <= start
         except TypeError:
-            return False
+            return None
         if invalid_time:
-            return False
+            return None
         if window_slot([start.isoformat(), end.isoformat()]) != plan.get("_slot"):
-            return False
+            return None
         venue_id = counter.get("venue_id", plan["venue_id"])
+        previous_start = datetime.fromisoformat(plan["start"])
+        previous_end = datetime.fromisoformat(plan["end"])
+        if (venue_id, start, end) == (plan["venue_id"], previous_start, previous_end):
+            return None
         if plan.get("_route_replanned"):
             # Preserve the route check. Narrowing the current time is allowed.
-            previous_start = datetime.fromisoformat(plan["start"])
-            previous_end = datetime.fromisoformat(plan["end"])
             if venue_id != plan["venue_id"] or start < previous_start or end > previous_end:
-                return False
+                return None
         allowed = find_suitable_venues(plan.get("_candidate"), self.venues, slot=plan.get("_slot"),
             need_indoor=plan.get("_need_indoor", False), need_step_free=plan.get("_need_step_free", False), limit=25)
         venue = next((v for v in allowed if v["venue_id"] == venue_id), None)
-        if not venue:
-            return False
-        plan["start"], plan["end"] = start.isoformat(), end.isoformat()
-        plan["venue_id"], plan["venue"] = venue_id, venue
-        return True
+        return (start, end, venue) if venue else None
 
     def route_affected(self, payload):
         """Apply an enRoute disruption as a new proposal version; require fresh approvals."""
@@ -390,6 +417,12 @@ def respond(plan_id, choice, version, counter=None, *, actor_id=None):
     return _default_service.respond(plan_id, actor_id, choice, version, counter)
 
 
+def draft_member_counter(plan_id, version, request, *, actor_id=None):
+    if not actor_id:
+        return {"status": "unauthorized", "reason": "signed-in resident required"}
+    return _default_service.draft_member_counter(plan_id, actor_id, version, request)
+
+
 def solve_group(plan_id):
     return _default_service.solve_group(plan_id)
 
@@ -411,6 +444,25 @@ def _route_affected_handler(payload):
 
 
 handlers = {"route.affected": _route_affected_handler}
+
+
+def _requested_start(request, start, end):
+    if not isinstance(request, str) or len(request) > 48:
+        return None
+    match = re.fullmatch(r"(?:busy until|start at) (1[0-2]|[1-9])(?::([0-5][0-9]))?\s*(am|pm)?",
+                         request.strip(), flags=re.IGNORECASE)
+    if match is None:
+        return None
+    hour, minute, meridiem = match.groups()
+    offsets = {"am": (0,), "pm": (12,)}.get((meridiem or "").lower(), (0, 12))
+    local_start = start.astimezone(LOCAL_TIMEZONE) if start.tzinfo else start
+    choices = [local_start.replace(hour=int(hour) % 12 + offset, minute=int(minute or 0),
+                                   second=0, microsecond=0)
+               for offset in offsets]
+    within = [choice for choice in choices if start < choice < end]
+    if len(within) != 1:
+        return None
+    return within[0].astimezone(start.tzinfo) if start.tzinfo else within[0]
 
 
 def _safe_counter(counter):
