@@ -500,25 +500,31 @@ def deadlines_for(
     selected = None if keys is None else {key.lower() for key in keys}
     with closing(_open_deadlines()) as connection:
         rows = _authorized_deadlines(connection, watches or (), clock, user_id=user_id)
-    deadlines = [
-        deadline for deadline, _, _ in rows
+    earliest = (clock - MAX_SNAPSHOT_AGE).isoformat(timespec="microseconds")
+    selected_rows = [
+        (deadline, observed) for deadline, observed, _ in rows
         if (today.isoformat() <= deadline["due_on"] <= through.isoformat()
             or (deadline["playbook_id"] == NEVER_DEFAULT and deadline["due_on"] < today.isoformat()
                 and today.isoformat() <= deadline["source_fact"]["value"]["hearing_on"] <= through.isoformat()))
         and (selected is None or deadline["key_hash"] in selected)
     ]
+    deadlines = [deadline for deadline, observed in selected_rows if observed >= earliest]
+    stale = len(deadlines) != len(selected_rows)
     deadlines.sort(key=lambda deadline: (deadline["due_on"], deadline["key_hash"]))
     for deadline in deadlines:
         deadline["status"] = _deadline_status(date.fromisoformat(deadline["due_on"]), today)
     evidence = [deadline["source_fact"] for deadline in deadlines]
     # An empty query result comes from the local index, rather than missing OATH evidence.
     reply = facts.reply(deadlines, "Stored deadlines in the requested date range.", evidence, as_of=now or clock.isoformat())
+    if stale:
+        return {**reply, "answer": deadlines, "status": "stale",
+                "reason": "Some OATH deadlines were withheld because the snapshot is older than 48 hours."}
     return {**reply, "answer": deadlines}
 
 
 def _consented_bbls(watches, clock, *, withdrawals=None):
     matched = {}
-    revoked = set()
+    revoked = {}
     for watch in watches:
         if not isinstance(watch, dict) or watch.get("key_type") != "bbl":
             continue
@@ -529,7 +535,11 @@ def _consented_bbls(watches, clock, *, withdrawals=None):
         ):
             continue
         if watch.get("active", True) is not True:
-            revoked.add((bbl, owner))
+            # An inactive record closes its grant. Missing or invalid timing
+            # cannot prove it predates a replacement grant, so fail closed.
+            inactive_at = _parse_instant(watch.get("withdrawn_at", watch.get("consent_at")))
+            fence = inactive_at.isoformat(timespec="microseconds") if inactive_at and inactive_at <= clock else "~"
+            revoked[bbl, owner] = max(revoked.get((bbl, owner), ""), fence)
             continue
         consent = _parse_instant(watch.get("consent_at"))
         expiry = _parse_instant(watch.get("expires_at"))
@@ -541,17 +551,17 @@ def _consented_bbls(watches, clock, *, withdrawals=None):
             continue
         owners = matched.setdefault(bbl, {})
         owners[owner] = max(owners.get(owner, ""), consent.isoformat(timespec="microseconds"))
-    for bbl, owner in revoked:
-        if bbl in matched:
+    for (bbl, owner), fence in revoked.items():
+        if bbl in matched and matched[bbl].get(owner, "") <= fence:
             matched[bbl].pop(owner, None)
-    return matched
+    return {bbl: owners for bbl, owners in matched.items() if owners}
 
 
 def _active_watches(connection, watches, clock):
     withdrawals = {(user, bbl): stamp for user, bbl, stamp in connection.execute("SELECT * FROM watch_withdrawals")}
     active = _consented_bbls(watches, clock, withdrawals=withdrawals)
     # An older watch list cannot overwrite evidence recorded under a newer grant.
-    for table in ("watch_deadlines", "withheld_watch_deadlines"):
+    for table in ("watch_deadlines", "withheld_watch_deadlines", "watch_default_notice_alerts"):
         rows = connection.execute(f"SELECT user_id, bbl, MAX(consent_at) FROM {table} GROUP BY user_id, bbl")
         for user, bbl, granted in rows:
             owners = active.get(bbl, {})
@@ -560,35 +570,29 @@ def _active_watches(connection, watches, clock):
     return {bbl: owners for bbl, owners in active.items() if owners}
 
 
-def _authorized_deadlines(connection, watches, clock, *, user_id=None, watch_only=False):
-    """Return the newest currently visible row per summons, preferring direct evidence on ties."""
+def _authorized_deadlines(connection, watches, clock, *, user_id=None):
+    """Read consent-bound rows only. Legacy direct writes stay quarantined on disk."""
     current = clock.isoformat(timespec="microseconds")
     active = _active_watches(connection, watches, clock)
     candidates = {}
-    for watched in (False, True):
-        if (watched and not active) or (watch_only and not watched):
+    user_filter = "AND d.user_id = ?" if user_id is not None else ""
+    arguments = (current, current) if user_id is None else (current, current, user_id)
+    rows = connection.execute(
+        f"""SELECT d.user_id, d.key_hash, d.observed_at, d.payload, d.bbl, d.consent_at
+            FROM watch_deadlines AS d WHERE d.observed_at <= ?
+            AND COALESCE(json_extract(d.payload, '$.source_fact.known_at'), '') <= ? {user_filter}
+            AND NOT EXISTS (SELECT 1 FROM withheld_watch_deadlines AS w
+                            WHERE w.user_id = d.user_id AND w.key_hash = d.key_hash AND w.bbl = d.bbl
+                            AND w.observed_at >= d.observed_at)""",
+        arguments,
+    )
+    for owner, key, observed, payload, bbl, consent_at in rows:
+        grant = active.get(bbl, {}).get(owner)
+        if grant is None or consent_at != grant:
             continue
-        table, withheld = _deadline_tables("" if watched else None)
-        provenance = "d.bbl, d.consent_at" if watched else "NULL, NULL"
-        same_lot = "AND w.bbl = d.bbl" if watched else ""
-        user_filter = "AND d.user_id = ?" if user_id is not None else ""
-        arguments = (current, current) if user_id is None else (current, current, user_id)
-        rows = connection.execute(
-            f"""SELECT d.user_id, d.key_hash, d.observed_at, d.payload, {provenance} FROM {table} AS d
-                WHERE d.observed_at <= ?
-                AND COALESCE(json_extract(d.payload, '$.source_fact.known_at'), '') <= ? {user_filter}
-                AND NOT EXISTS (SELECT 1 FROM {withheld} AS w
-                                WHERE w.user_id = d.user_id AND w.key_hash = d.key_hash {same_lot}
-                                AND w.observed_at >= d.observed_at)""",
-            arguments,
-        )
-        for owner, key, observed, payload, bbl, consent_at in rows:
-            grant = active.get(bbl, {}).get(owner)
-            if watched and (grant is None or consent_at != grant):
-                continue
-            previous = candidates.get((owner, key))
-            if previous is None or observed > previous[1]:
-                candidates[(owner, key)] = (json.loads(payload), observed, grant)
+        previous = candidates.get((owner, key))
+        if previous is None or observed > previous[1]:
+            candidates[(owner, key)] = (json.loads(payload), observed, grant)
     return list(candidates.values())
 
 
@@ -712,7 +716,7 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
     ):
         raise ValueError("Overnight checks require an OATH snapshot, replay clock and stable secret.")
     if observed > clock or clock - observed > MAX_SNAPSHOT_AGE:
-        return {"status": "unusable_snapshot", "changes": []}
+        return {"status": "unusable_snapshot", "changes": [], "reason": "OATH snapshot is stale or future-dated."}
     by_ticket = {}
     for row in rows:
         if isinstance(row, dict) and (ticket := _ticket_number(row.get("ticket_number"))):
@@ -873,6 +877,7 @@ def run_overnight_checks(snapshot, watches, *, now: str, key_secret: bytes, defa
 
 def _event_id(deadline, *, missed):
     if missed:
+        # The food-carts specification calls for one missed-hearing card per summons.
         identity = ["missed_hearing", deadline["user_id"], deadline["key_hash"]]
         return sha256(json.dumps(identity).encode()).hexdigest()
     return sha256(f"deadline.due:{deadline['deadline_id']}:{deadline['run_id']}".encode()).hexdigest()
@@ -897,7 +902,7 @@ def _delivery_candidates(connection, watches, clock, today, *, missed, horizon_d
     watches = tuple(watches)
     through = today + timedelta(days=min(horizon_days, (date.max - today).days))
     earliest = (clock - MAX_SNAPSHOT_AGE).isoformat(timespec="microseconds")
-    rows = _authorized_deadlines(connection, watches, clock, watch_only=not missed)
+    rows = _authorized_deadlines(connection, watches, clock)
     for deadline, observed, consent_at in sorted(rows, key=lambda row: (row[0]["due_on"], row[0]["deadline_id"])):
         due = date.fromisoformat(deadline["due_on"])
         if observed < earliest or deadline["playbook_id"] != (MISSED_HEARING if missed else NEVER_DEFAULT):

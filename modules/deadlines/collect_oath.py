@@ -20,6 +20,7 @@ from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import hmac
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
@@ -33,11 +34,11 @@ from urllib.request import Request, urlopen
 
 try:
     from .playbooks import _consented_bbls
-    from .verify_summons import (BOROUGH_CODES, MAX_OATH_SNAPSHOT_ROWS, OPERATIONAL_TICKET_SCHEME,
+    from .verify_summons import (BOROUGH_CODES, MAX_OATH_SNAPSHOT_ROWS, OPERATIONAL_TICKET_SCHEME, PUBLIC_TICKET_SCHEME,
                                  PRIVATE_OPERATIONAL, _parse_instant, derive_bbl, parse_sane_date)
 except ImportError:
     from playbooks import _consented_bbls
-    from verify_summons import (BOROUGH_CODES, MAX_OATH_SNAPSHOT_ROWS, OPERATIONAL_TICKET_SCHEME,
+    from verify_summons import (BOROUGH_CODES, MAX_OATH_SNAPSHOT_ROWS, OPERATIONAL_TICKET_SCHEME, PUBLIC_TICKET_SCHEME,
                                 PRIVATE_OPERATIONAL, _parse_instant, derive_bbl, parse_sane_date)
 
 DATASET = "jz4z-kudi"
@@ -51,7 +52,6 @@ LOCATION_FIELDS = (
 )
 OPERATIONAL_FIELDS = (*FIELDS, *LOCATION_FIELDS)
 PUBLIC_REPLAY = "public_replay"
-PUBLIC_TICKET_SCHEME = "oath-snapshot-alias-v1"
 MAX_WATCH_ROWS = 10_000
 MAX_WATCH_LOTS = 100
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
@@ -108,6 +108,10 @@ def _fetch_json(url):
             ):
                 raise ValueError(f"NYC Open Data returned HTTP {problem.code}.") from None
             sleep(int(retry_after) if retry_after is not None else 2)
+        except IncompleteRead:
+            if attempt:
+                raise ValueError("NYC Open Data returned an incomplete response.") from None
+            sleep(2)
         except OSError:
             if attempt:
                 raise ValueError("NYC Open Data was unreachable or timed out.") from None
@@ -153,6 +157,7 @@ def operational_ticket_alias(ticket: str, *, key_secret: bytes) -> str:
 
 def _sanitize(pages, as_of, secret, *, authorized_bbls=None):
     rows = {}
+    spellings = {}
     quality = Counter()
     for page in pages:
         for raw in page:
@@ -160,14 +165,17 @@ def _sanitize(pages, as_of, secret, *, authorized_bbls=None):
             if not _valid_ticket(ticket):
                 quality["invalid_ticket_rows_skipped"] += 1
                 continue
+            ticket = ticket.strip()
+            bbl = derive_bbl(raw) if authorized_bbls is not None else None
+            if authorized_bbls is not None and bbl not in authorized_bbls:
+                quality["unmatched_or_invalid_location_rows_skipped"] += 1
+                continue
+            if spellings.setdefault(ticket.upper(), ticket) != ticket:
+                raise ValueError("OATH summons normalization collision requires review.")
             if authorized_bbls is None:
-                alias = hmac.new(secret, ticket.strip().encode("ascii"), hashlib.sha256).hexdigest()
+                alias = hmac.new(secret, ticket.encode("ascii"), hashlib.sha256).hexdigest()
                 location = {}
             else:
-                bbl = derive_bbl(raw)
-                if bbl not in authorized_bbls:
-                    quality["unmatched_or_invalid_location_rows_skipped"] += 1
-                    continue
                 alias = operational_ticket_alias(ticket, key_secret=secret)
                 # Keep only the canonical tax-lot components the offline verifier and runner already read.
                 location = dict(zip(LOCATION_FIELDS, (raw[LOCATION_FIELDS[0]].strip().upper(), bbl[1:6], bbl[6:])))

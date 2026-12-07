@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import date, datetime, timezone
 from email.message import Message
 from hashlib import sha256
+from http.client import IncompleteRead
 from io import BytesIO
 import json
 import os
@@ -90,6 +91,22 @@ def evaluate_synthetic_replay(bundle):
 
 
 class VerifySummonsTests(unittest.TestCase):
+    def test_normalized_raw_lookup_and_source_collision(self):
+        report = {"claim": {"summons_number": "0000 000 01x", "hearing_date": "2027-01-19"}}
+        row = {"ticket_number": "000000001X", "hearing_date": "2027-01-19"}
+        inputs = {**self.inputs, "oath_rows": [row]}
+        self.assertEqual(verify_summons.verify_summons(report, inputs)["result"], "verified")
+        punctuated = {"claim": {**report["claim"], "summons_number": "0000-000-01X"}}
+        self.assertEqual(verify_summons.verify_summons(punctuated, inputs)["result"], "unverifiable")
+        inputs["oath_rows"].append({**row, "ticket_number": "000000001x"})
+        self.assertIn("collision", verify_summons.verify_summons(report, inputs)["explanation"])
+
+    def test_identifier_scheme_mismatch_is_explicit(self):
+        inputs = {**self.inputs, "identifier_scheme": collect_oath.PUBLIC_TICKET_SCHEME, "oath_rows": []}
+        result = verify_summons.verify_summons(self.report, inputs)
+        self.assertIn("identifier scheme", result["explanation"])
+        self.assertEqual(result["sources"], [])
+
     def setUp(self):
         self.fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
         self.inputs = {key: self.fixture[key] for key in ("oath_rows", "as_of", "now")}
@@ -388,6 +405,11 @@ class ReplayEvaluationTests(unittest.TestCase):
 
 
 class OathCollectionTests(unittest.TestCase):
+    def test_truncated_response_surfaces_a_sanitized_failure(self):
+        with patch.object(collect_oath, "urlopen", side_effect=IncompleteRead(b"private-partial-body")), patch.object(collect_oath, "sleep"):
+            with self.assertRaisesRegex(ValueError, "incomplete response"):
+                collect_oath._fetch_json(collect_oath.API)
+
     def test_collection_projects_fields_and_saves_only_sanitized_data(self):
         metadata = {"rowsUpdatedAt": 1733011200}
         page_index = 0
@@ -541,6 +563,20 @@ class OathCollectionTests(unittest.TestCase):
 
 
 class OperationalOathCollectionTests(unittest.TestCase):
+    def test_case_collision_is_rejected_before_protection_hides_it(self):
+        with self.assertRaisesRegex(ValueError, "normalization collision"):
+            self.collect("2027-01-01T12:00:00Z", self.row,
+                         {**self.row, "ticket_number": self.row["ticket_number"].lower()})
+
+    def test_newer_active_consent_wins_but_no_active_owner_means_no_requests(self):
+        instant = datetime.fromisoformat("2027-01-01T12:00:00Z")
+        revoked = {**self.watch, "active": False, "consent_at": "2026-11-30T00:00:00Z"}
+        self.assertIn(self.watch["owner"], playbooks._consented_bbls([revoked, self.watch], instant)[self.watch["key_value"]])
+        with patch.object(collect_oath, "_source_time", side_effect=AssertionError("Unexpected network path")):
+            with self.assertRaisesRegex(ValueError, "active consented"):
+                collect_oath.collect_operational([self.watch, {**revoked, "consent_at": instant.isoformat()}],
+                                                 key_secret=self.secret, fetch=lambda _: {}, clock=lambda: instant)
+
     secret = b"synthetic-collector-test-material"
     runner_secret = b"synthetic-runner-test-material-32"
     watch = {
@@ -684,7 +720,9 @@ class OperationalOathCollectionTests(unittest.TestCase):
         packet = packets.render_packet("hearing_checklist", [deadline], user_id=owner, ledger=local_ledger,
                                        resolve_hearing_evidence=resolve_hearing_evidence)
         local_ledger.decide(packet["action_id"], "approve", plan_hash=packet["plan_hash"], user_id=owner)
-        pdf = packets.approved_packet_pdf(packet["action_id"], user_id=owner, ledger=local_ledger)
+        pdf = packets.approved_packet_pdf(packet["action_id"], user_id=owner, ledger=local_ledger,
+                                          resolve_hearing_evidence=lambda uid, _: (resolve_hearing_evidence(uid, [deadline])),
+                                          now=now)
         self.assertIn(b"Prepare by: 2027-01-02", pdf)
         self.assertEqual(sha256(pdf).hexdigest(), packet["payload"]["pdf_sha256"])
 
@@ -759,13 +797,19 @@ class OfflinePlaybookTests(unittest.TestCase):
             playbook_id, {**self.trigger, **changes}, user_id=user_id, now=self.now, dry_run=dry_run
         )
 
-    def store_legacy_fixture(self, playbook_id, **changes):
+    def store_legacy_fixture(self, playbook_id, *, scope=None, **changes):
         answer = self.run_plan(playbook_id, **changes)["answer"]
         with closing(playbooks._open_deadlines()) as connection, connection:
             change, notified = playbooks._store_deadline(
                 connection, answer["deadlines"][0], datetime.fromisoformat(changes.get("as_of", self.trigger["as_of"])),
+                **(scope or {}),
             )
         return answer, change, notified
+
+    def test_legacy_direct_deadline_is_quarantined_from_reads_and_delivery(self):
+        self.store_legacy_fixture(playbooks.MISSED_HEARING)
+        self.assertEqual(playbooks.deadlines_for("test-user", now=self.now)["answer"], [])
+        self.assertEqual(playbooks.reserve_missed_hearing_notifications([], now=self.now), [])
 
     def test_calendar_day_arithmetic(self):
         for hearing, prep, estimate in (
@@ -925,21 +969,23 @@ class OfflinePlaybookTests(unittest.TestCase):
         self.assertIsNone(self.store_legacy_fixture(playbooks.NEVER_DEFAULT, **old)[1])
         conflict = {**new, "hearing_date": "2027-04-21"}
         self.assertIsNone(self.store_legacy_fixture(playbooks.NEVER_DEFAULT, **conflict)[1])
-        results = playbooks.deadlines_for("test-user", now=self.now)["answer"]
-        self.assertEqual([item["due_on"] for item in results], ["2027-04-13"])
-        later = playbooks.deadlines_for("test-user", now="2027-04-13T12:00:00-04:00", horizon_days=0)
-        self.assertEqual(later["answer"][0]["status"], "due")
+        with closing(playbooks._open_deadlines()) as connection:
+            self.assertEqual(connection.execute("SELECT due_on FROM deadlines").fetchall(), [("2027-04-13",)])
 
     def test_deadline_queries_filter_by_user_key_and_inclusive_horizon(self):
-        self.store_legacy_fixture(playbooks.MISSED_HEARING)
-        self.store_legacy_fixture(playbooks.MISSED_HEARING, key_hash="b" * 64, default_notice_delivered_on="2027-01-22")
-        self.store_legacy_fixture(playbooks.MISSED_HEARING, user_id="other-user", key_hash="c" * 64)
+        bbl, consent_at = "3012340001", "2026-12-01T00:00:00.000000+00:00"
+        scope = {"bbl": bbl, "consent_at": consent_at}
+        watches = [{"owner": owner, "key_type": "bbl", "key_value": bbl, "consent_at": consent_at}
+                   for owner in ("test-user", "other-user")]
+        self.store_legacy_fixture(playbooks.MISSED_HEARING, scope=scope)
+        self.store_legacy_fixture(playbooks.MISSED_HEARING, scope=scope, key_hash="b" * 64, default_notice_delivered_on="2027-01-22")
+        self.store_legacy_fixture(playbooks.MISSED_HEARING, scope=scope, user_id="other-user", key_hash="c" * 64)
         for keys, horizon, expected in (
             (None, 0, ["a"]), (None, 1, ["a", "b"]), (["B" * 64], 1, ["b"]),
             (["c" * 64], 90, []), ([], 90, []),
         ):
             with self.subTest(keys=keys, horizon=horizon):
-                reply = playbooks.deadlines_for("test-user", keys=keys, horizon_days=horizon, now=self.now)
+                reply = playbooks.deadlines_for("test-user", keys=keys, horizon_days=horizon, now=self.now, watches=watches)
                 self.assertEqual([item["key_hash"] for item in reply["answer"]], [key * 64 for key in expected])
         self.assertEqual(playbooks.deadlines_for("unrelated-user", now=self.now)["answer"], [])
         later = playbooks.deadlines_for("test-user", now="2027-04-08T12:00:00-04:00")
@@ -947,6 +993,12 @@ class OfflinePlaybookTests(unittest.TestCase):
 
 
 class OvernightNeverDefaultTests(unittest.TestCase):
+    def test_stale_watch_rows_are_not_listed_as_current(self):
+        self.run_checks(self.row)
+        result = playbooks.deadlines_for(self.watch["owner"], watches=[self.watch], now="2027-01-03T12:01:00Z")
+        self.assertEqual(result["answer"], [])
+        self.assertEqual(result["status"], "stale")
+
     """Labelled synthetic replay only. These cases contain no official OATH rows."""
 
     now = "2027-01-01T12:00:00Z"
@@ -1042,7 +1094,9 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         lease = next(event for event in self.reserve(watches=watches) if event["payload"]["user_id"] == owner)
         self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=self.now), 1)
         self.assertEqual(playbooks.withdraw_watch_consent(owner, bbl, now=self.now), 0)
-        self.assertEqual(playbooks.deadlines_for(owner, now=self.now, watches=watches)["answer"], [direct])
+        self.assertEqual(playbooks.deadlines_for(owner, now=self.now, watches=watches)["answer"], [])
+        with closing(playbooks._open_deadlines()) as connection:
+            self.assertEqual(connection.execute("SELECT due_on FROM deadlines").fetchall(), [(direct["due_on"],)])
         remaining, = playbooks.deadlines_for(other["owner"], now=self.now, watches=watches)["answer"]
         self.assertEqual(remaining["user_id"], other["owner"])
         self.assertFalse(playbooks.dispatch_deadline_event(lease, watches, now=self.now, accept=self.fail))
@@ -1476,12 +1530,28 @@ class OvernightNeverDefaultTests(unittest.TestCase):
 
 
 class OfflinePdfPacketTests(unittest.TestCase):
+    def test_approved_hearing_download_requires_revalidation(self):
+        fact = {"source": "jz4z-kudi", "fetched_at": self.fetched_at, "value": {"hearing_on": "2027-01-19"}}
+        action = self.propose("hearing_checklist", [fact])
+        self.decide(action)
+        with self.assertRaises(PermissionError):
+            packets.approved_packet_pdf(action["action_id"], user_id="u1", ledger=self.ledger)
+        for resolver, clock in (
+            (lambda *_: (None, None), self.fetched_at),
+            (lambda *_: ([{**fact, "value": {"hearing_on": "2027-01-20"}}], None), self.fetched_at),
+            (lambda *_: ([fact], None), "2026-12-09T12:00:01Z"),
+        ):
+            with self.subTest(clock=clock), self.assertRaises(PermissionError):
+                packets.approved_packet_pdf(action["action_id"], user_id="u1", ledger=self.ledger,
+                                            resolve_hearing_evidence=resolver, now=clock)
+
     fetched_at = "2026-12-07T12:00:00Z"
 
     def setUp(self):
         self.ledger = ledger.InMemoryLedger()
         self.addCleanup(self.ledger.close)
         self.heat_resolvers = {}
+        self.hearing_resolvers = {}
 
     def propose(self, kind, facts, **options):
         calendar = options.pop("holiday_calendar", None)
@@ -1491,6 +1561,7 @@ class OfflinePdfPacketTests(unittest.TestCase):
             options.setdefault("resolve_heat_evidence", lambda user_id, requested: facts)
         action = packets.render_packet(kind, facts, user_id="u1", ledger=self.ledger, **options)
         self.heat_resolvers[action["action_id"]] = options.get("resolve_heat_evidence")
+        self.hearing_resolvers[action["action_id"]] = options.get("resolve_hearing_evidence") or (lambda *_: ([], None))
         return action
 
     def decide(self, action, choice="approve", **options):
@@ -1500,7 +1571,9 @@ class OfflinePdfPacketTests(unittest.TestCase):
 
     def download(self, action, user_id="u1"):
         return packets.approved_packet_pdf(action["action_id"], user_id=user_id, ledger=self.ledger,
-                                           resolve_heat_evidence=self.heat_resolvers.get(action["action_id"]))
+                                           resolve_heat_evidence=self.heat_resolvers.get(action["action_id"]),
+                                           resolve_hearing_evidence=self.hearing_resolvers.get(action["action_id"]),
+                                           now=self.fetched_at)
 
     def assert_pdf_structure(self, content):
         self.assertTrue(content.startswith(b"%PDF-1.4\n"))

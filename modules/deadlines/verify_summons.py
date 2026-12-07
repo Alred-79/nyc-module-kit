@@ -32,6 +32,8 @@ PROTECTED_TICKET_PATTERN = re.compile(r"[0-9a-f]{64}")
 MAX_OATH_SNAPSHOT_ROWS = 50_000
 PRIVATE_OPERATIONAL = "private_operational"
 OPERATIONAL_TICKET_SCHEME = "oath-operational-hmac-sha256-v1"
+PUBLIC_TICKET_SCHEME = "oath-snapshot-alias-v1"
+PROTECTED_SCHEMES = (OPERATIONAL_TICKET_SCHEME, PUBLIC_TICKET_SCHEME)
 
 
 def strip_names(row: dict[str, Any]) -> dict[str, Any]:
@@ -88,6 +90,15 @@ def _ticket_number(value: Any) -> str:
     return ticket if MASKABLE_TICKET_PATTERN.fullmatch(ticket) or PROTECTED_TICKET_PATTERN.fullmatch(ticket) else ""
 
 
+def _lookup_ticket(value: Any) -> str:
+    # The OATH form illustrates 4-3-3 ASCII space grouping. Do not strip
+    # arbitrary punctuation or change the protected identifier format.
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4} [0-9]{3} [0-9]{2}[0-9A-Za-z]", value.strip()):
+        value = value.strip().replace(" ", "")
+    ticket = _ticket_number(value)
+    return ticket.upper() if MASKABLE_TICKET_PATTERN.fullmatch(ticket) else ticket
+
+
 def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
     """Compare a report against one OATH snapshot (jz4z-kudi).
 
@@ -126,12 +137,12 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     claim = report.get("claim")
     claim = claim if isinstance(claim, dict) else {}
     raw_claim_number = claim.get("summons_number")
-    claim_number = _ticket_number(raw_claim_number)
+    claim_number = _lookup_ticket(raw_claim_number)
     if raw_claim_number is not None and not claim_number:
         return {**verification, "explanation": "The claimed summons number is invalid."}
 
     if subject.get("type") == "summons_number":
-        subject_number = _ticket_number(subject.get("value"))
+        subject_number = _lookup_ticket(subject.get("value"))
         if not subject_number or (claim_number and subject_number != claim_number):
             return {
                 **verification,
@@ -148,7 +159,26 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     if len(raw_rows) > MAX_OATH_SNAPSHOT_ROWS:
         return {**verification, "explanation": "The snapshot exceeds the offline verification limit."}
     rows = (strip_names(row) for row in raw_rows if isinstance(row, dict))
-    matches = [row for row in rows if _ticket_number(row.get("ticket_number")) == claim_number]
+    matches = []
+    source_spellings = set()
+    shapes = set()
+    protected = bool(PROTECTED_TICKET_PATTERN.fullmatch(claim_number))
+    for row in rows:
+        raw_ticket = row.get("ticket_number")
+        candidate = _lookup_ticket(raw_ticket)
+        if candidate:
+            shapes.add(bool(PROTECTED_TICKET_PATTERN.fullmatch(candidate)))
+        if candidate == claim_number:
+            matches.append(row)
+            source_spellings.add(raw_ticket.strip())
+    scheme = inputs.get("identifier_scheme")
+    declared = report.get("identifier_scheme")
+    if (scheme is not None and (scheme not in PROTECTED_SCHEMES or not protected or shapes - {True})
+        or declared is not None and (declared not in PROTECTED_SCHEMES or not protected or declared != scheme)
+        or shapes and shapes != {protected}):
+        return {**verification, "explanation": "The summons identifier scheme does not match the OATH snapshot."}
+    if len(source_spellings) > 1:
+        return {**verification, "explanation": "A summons normalization collision requires review."}
     if matches:
         verification["sources"] = [{
             "name": "OATH Hearings Division Case Status",

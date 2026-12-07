@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 from hashlib import sha256
 import math
 import re
@@ -14,13 +14,13 @@ try:
     from .ledger import DEFAULT_LEDGER, SQLiteLedger
     from .playbooks import (COMPUTATION_CITE, FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE,
                             OATH_RESCHEDULE, _first_request_due, _ny_day, hearing_plan)
-    from .verify_summons import _parse_instant, parse_sane_date
+    from .verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, parse_sane_date
 except ImportError:
     from cards_render import BANNED_PHRASES, UNOFFICIAL_NOTICE, mask_summons_number
     from ledger import DEFAULT_LEDGER, SQLiteLedger
     from playbooks import (COMPUTATION_CITE, FIRST_REQUEST_CITE, OATH_HEARINGS, OATH_MISSED_HEARING_CITE,
                            OATH_RESCHEDULE, _first_request_due, _ny_day, hearing_plan)
-    from verify_summons import _parse_instant, parse_sane_date
+    from verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, parse_sane_date
 
 UNKNOWN = "UNKNOWN"
 TITLES = {"hearing_checklist": "Hearing checklist", "heat_log": "Heat log"}
@@ -335,8 +335,8 @@ def _resolve_heat_evidence(resolver, user_id, requested):
 
 
 def approved_packet_pdf(action_id: str, *, user_id: str, ledger: SQLiteLedger | None = None,
-                        resolve_heat_evidence=None) -> bytes:
-    """Return an executed packet, rechecking authorization and provenance for heat logs.
+                        resolve_heat_evidence=None, resolve_hearing_evidence=None, now=None) -> bytes:
+    """Return an executed packet after rechecking authorization and evidence.
 
     The host resolves the stored projections as lookup hints. Never use the
     approval payload itself as authoritative evidence.
@@ -365,4 +365,21 @@ def approved_packet_pdf(action_id: str, *, user_id: str, ledger: SQLiteLedger | 
         resolved = _resolve_heat_evidence(resolve_heat_evidence, user_id, facts)
         if _project_facts(kind, resolved, user_id) != facts:
             raise PermissionError("The approved heat-log evidence is no longer authorized or does not match.")
+    else:
+        if not callable(resolve_hearing_evidence):
+            raise PermissionError("Hearing checklist delivery requires trusted evidence revalidation.")
+        resolved, calendar = resolve_hearing_evidence(user_id, facts)
+        if resolved is None:
+            raise PermissionError("The approved hearing evidence is no longer authorized.")
+        current = _project_facts(kind, resolved or [{"source": OATH_SOURCE}], user_id, holiday_calendar=calendar)
+        if current != facts:
+            raise PermissionError("The approved hearing evidence changed. Preview and approve a new packet.")
+        clock = _parse_instant(now) if now is not None else datetime.now(timezone.utc)
+        if clock is None:
+            raise PermissionError("Hearing checklist delivery requires a valid clock.")
+        for fact in current:
+            if fact["source"] == OATH_SOURCE and any(value != UNKNOWN for value in fact["value"].values()):
+                observed = _parse_instant(fact["fetched_at"])
+                if observed is None or observed > clock or clock - observed > MAX_SNAPSHOT_AGE:
+                    raise PermissionError("The approved OATH snapshot is stale or invalid.")
     return pdf
