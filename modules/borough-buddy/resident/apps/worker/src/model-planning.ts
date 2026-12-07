@@ -15,11 +15,6 @@ export async function planWithActivityRanking(
   context: ResidentContext,
   now: Date,
 ) {
-  const baseline = planEvent(context, now);
-  if (process.env.BOROUGH_BUDDY_MODEL_ENABLED !== "true") {
-    return { result: baseline, ranking: "disabled" };
-  }
-
   const options = eligiblePlanningInterests(context).flatMap((interest) => {
     const result = planEvent(context, now, interest);
     const proposal = result.proposal;
@@ -29,12 +24,16 @@ export async function planWithActivityRanking(
         result,
         category: proposal.category,
         interest,
-        supporterCount: context.interestCounts.get(interest),
+        supporterCount: proposal.expectedAttendance,
         recentCategoryCount:
           context.recentCategoryCounts.get(proposal.category) ?? 0,
       },
     ];
   });
+  const baseline = options[0]?.result ?? planEvent(context, now);
+  if (process.env.BOROUGH_BUDDY_MODEL_ENABLED !== "true") {
+    return { result: baseline, ranking: "disabled" };
+  }
   if (options.length === 0)
     return { result: baseline, ranking: "no_candidate" };
   const region = process.env.AWS_REGION ?? "us-east-2";

@@ -94,10 +94,32 @@ export default function EventDetailScreen() {
   });
   const invitation = useMutation({
     mutationFn: (response: "accepted" | "declined") =>
-      api.respondToInvitation(eventId, response),
+      api.respondToInvitation(eventId, response, event.data?.planVersion ?? 1),
     onSuccess: async (result) => {
       await refreshEventLists();
       if (result.status === "declined") router.replace("/(tabs)");
+    },
+  });
+  const counterPreview = useMutation({
+    mutationFn: (delayMinutes: 30 | 60 | 90) =>
+      api.counterMeetupTime(
+        eventId,
+        event.data?.planVersion ?? 1,
+        delayMinutes,
+        false,
+      ),
+  });
+  const counterSubmit = useMutation({
+    mutationFn: ({
+      version,
+      delayMinutes,
+    }: {
+      version: number;
+      delayMinutes: 30 | 60 | 90;
+    }) => api.counterMeetupTime(eventId, version, delayMinutes, true),
+    onSuccess: async () => {
+      counterPreview.reset();
+      await refreshEventLists();
     },
   });
   const withdrawInvitation = useMutation({
@@ -312,6 +334,66 @@ export default function EventDetailScreen() {
           before confirming the meetup.
         </InlineNotice>
       )}
+      {item.status === "draft" &&
+        (item.myInvitation === "pending" || item.myInvitation === "accepted") &&
+        item.planVersion < 4 && (
+          <>
+            <Eyebrow>Need a later time?</Eyebrow>
+            <Body>
+              Ask the coordinator to check a later start for this group.
+            </Body>
+            {([30, 60, 90] as const).map((delay) => (
+              <Button
+                key={delay}
+                secondary
+                onPress={() => counterPreview.mutate(delay)}
+                loading={
+                  counterPreview.isPending && counterPreview.variables === delay
+                }
+              >
+                {delay} minutes later
+              </Button>
+            ))}
+            {counterPreview.data &&
+              counterPreview.data.version === item.planVersion &&
+              counterPreview.variables !== undefined && (
+                <>
+                  <InlineNotice>
+                    {
+                      dateParts(
+                        counterPreview.data.startsAt,
+                        counterPreview.data.endsAt,
+                        item.timezone,
+                      ).time
+                    }
+                    {
+                      " works for enough invitees and is within venue hours. Sending it asks everyone to respond again."
+                    }
+                  </InlineNotice>
+                  <Button
+                    onPress={() => {
+                      if (
+                        counterPreview.data &&
+                        counterPreview.variables !== undefined
+                      )
+                        counterSubmit.mutate({
+                          version: counterPreview.data.version,
+                          delayMinutes: counterPreview.variables,
+                        });
+                    }}
+                    loading={counterSubmit.isPending}
+                  >
+                    Send counterproposal
+                  </Button>
+                </>
+              )}
+            {(counterPreview.error || counterSubmit.error) && (
+              <InlineNotice error>
+                {(counterPreview.error ?? counterSubmit.error)?.message}
+              </InlineNotice>
+            )}
+          </>
+        )}
       {canRespondToInvitation && (
         <>
           <InlineNotice>

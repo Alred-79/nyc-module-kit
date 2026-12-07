@@ -99,7 +99,11 @@ export const api = {
         body: JSON.stringify({}),
       },
     ),
-  respondToInvitation: (eventId: string, response: "accepted" | "declined") =>
+  respondToInvitation: (
+    eventId: string,
+    response: "accepted" | "declined",
+    version: number,
+  ) =>
     request<{
       status: "accepted" | "declined";
       eventStatus: "draft" | "published";
@@ -107,8 +111,21 @@ export const api = {
       rsvpStatus: "going" | "waitlisted" | null;
     }>("/events/" + eventId + "/invitation", {
       method: "POST",
-      body: JSON.stringify({ response }),
+      body: JSON.stringify({ response, version }),
     }),
+  counterMeetupTime: (
+    eventId: string,
+    version: number,
+    delayMinutes: 30 | 60 | 90,
+    submit: boolean,
+  ) =>
+    request<{ version: number; startsAt: string; endsAt: string }>(
+      `/events/${eventId}/counter`,
+      {
+        method: "POST",
+        body: JSON.stringify({ version, delayMinutes, submit }),
+      },
+    ),
   withdrawInvitation: (eventId: string) =>
     request<{ withdrawn: boolean }>(`/events/${eventId}/invitation/withdraw`, {
       method: "POST",

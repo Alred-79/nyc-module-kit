@@ -80,6 +80,7 @@ export const eventSummarySchema = z.object({
   title: z.string(),
   description: z.string(),
   category: z.string(),
+  planVersion: z.number().int().min(1).max(4).default(1),
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime(),
   timezone: z.string(),
@@ -162,6 +163,7 @@ export interface ResidentContext {
   eligibleResidentCount: number;
   interestCounts: ReadonlyMap<Interest, number>;
   availabilityCounts: ReadonlyMap<number, number>;
+  activitySlotCounts?: ReadonlyMap<string, number>;
   accessibilityNeeds: ReadonlyMap<string, number>;
   groupSizePreference: number;
   facilities: readonly CuratedPlace[];

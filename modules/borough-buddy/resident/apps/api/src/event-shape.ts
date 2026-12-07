@@ -4,6 +4,7 @@ export function shapeEvent(row: Record<string, unknown>) {
     title: row.title,
     description: row.description,
     category: row.category,
+    planVersion: row.plan_version ?? 1,
     startsAt: new Date(row.starts_at as string).toISOString(),
     endsAt: new Date(row.ends_at as string).toISOString(),
     timezone: row.timezone,

@@ -6,6 +6,31 @@ import {
 import { z } from "zod";
 
 const count = z.number().int().nonnegative();
+const activitySlots = z.array(
+  z.object({
+    interest: interestSchema,
+    weekday: count.max(6),
+    start_minute: count.min(540).max(1200).multipleOf(30),
+    duration_minutes: z.union([z.literal(60), z.literal(75), z.literal(90)]),
+    supporters: count.min(4),
+  }),
+);
+
+export function parseActivitySlots(rows: unknown): ReadonlyMap<string, number> {
+  return new Map(
+    activitySlots
+      .parse(rows)
+      .map((slot) => [
+        [
+          slot.interest,
+          slot.weekday,
+          slot.start_minute,
+          slot.duration_minutes,
+        ].join(":"),
+        slot.supporters,
+      ]),
+  );
+}
 const privateCount = count.min(3);
 const timezone = z.string().refine((value) => {
   try {

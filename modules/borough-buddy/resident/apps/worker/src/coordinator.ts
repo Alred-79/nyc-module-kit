@@ -2,7 +2,11 @@ import { agentPool, workerPool } from "@boroughbuddy/db";
 import { v7 } from "uuid";
 import { z } from "zod";
 import { planWithActivityRanking } from "./model-planning.js";
-import { parsePlanningContext, weekKey } from "./planning-context.js";
+import {
+  parseActivitySlots,
+  parsePlanningContext,
+  weekKey,
+} from "./planning-context.js";
 import { deliverPendingPushes } from "./push-delivery.js";
 
 const policyRejections = new Set([
@@ -81,7 +85,14 @@ export async function coordinateBuilding(
       return null;
     }
 
-    const { result, ranking } = await planWithActivityRanking(context, now);
+    const slots = await client.query(
+      "select * from public.get_agent_activity_slots($1)",
+      [buildingId],
+    );
+    const { result, ranking } = await planWithActivityRanking(
+      { ...context, activitySlotCounts: parseActivitySlots(slots.rows) },
+      now,
+    );
     if (!result.proposal) {
       await recordPlanningSkip(client, buildingId, runId, result.inputHash, [
         ...result.reasonCodes,

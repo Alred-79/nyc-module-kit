@@ -210,8 +210,9 @@ export function eligiblePlanningInterests(
 function choosePlace(
   context: ResidentContext,
   now: Date,
+  interest: Interest,
   durationMinutes: number,
-): { place: CuratedPlace; startsAt: Date } | null {
+): { place: CuratedPlace; startsAt: Date; supporters: number } | null {
   const options = [...context.amenities, ...context.facilities]
     .filter((place) =>
       [...context.accessibilityNeeds.entries()]
@@ -241,18 +242,29 @@ function choosePlace(
       ) {
         continue;
       }
-      for (const [hour, minute] of [
-        [10, 0],
-        [16, 30],
-      ] as const) {
-        const startsAt = localDateTime(date, context.timezone, hour, minute);
+      const startMinutes = context.activitySlotCounts
+        ? Array.from({ length: 23 }, (_, i) => 540 + i * 30)
+        : [600, 990];
+      for (const minute of startMinutes) {
+        const supporters = context.activitySlotCounts
+          ? (context.activitySlotCounts.get(
+              `${interest}:${day}:${minute}:${durationMinutes}`,
+            ) ?? 0)
+          : context.eligibleResidentCount;
+        if (supporters < context.minimumGroupSize) continue;
+        const startsAt = localDateTime(
+          date,
+          context.timezone,
+          Math.floor(minute / 60),
+          minute % 60,
+        );
         const endsAt = new Date(startsAt.getTime() + durationMinutes * 60_000);
         const local = localParts(startsAt, context.timezone);
         const startMinute = Number(local.hour) * 60 + Number(local.minute);
         if (startMinute < 480 || startMinute >= 1320) continue;
         if (startsAt.getTime() <= now.getTime() + 5 * 86_400_000) continue;
         if (!slotIsOpen(place, startsAt, endsAt, context.timezone)) continue;
-        return { place, startsAt };
+        return { place, startsAt, supporters };
       }
     }
   }
@@ -339,6 +351,7 @@ export function planEvent(
     eligibleResidentCount: context.eligibleResidentCount,
     interestCounts: Array.from(context.interestCounts.entries()).sort(),
     availabilityCounts: Array.from(context.availabilityCounts.entries()).sort(),
+    activitySlotCounts: [...(context.activitySlotCounts ?? [])].sort(),
     recentCategoryCounts: Array.from(
       context.recentCategoryCounts.entries(),
     ).sort(),
@@ -375,7 +388,12 @@ export function planEvent(
     };
   }
   const activity = activityCatalog[interest];
-  const placement = choosePlace(context, now, activity.durationMinutes);
+  const placement = choosePlace(
+    context,
+    now,
+    interest,
+    activity.durationMinutes,
+  );
   if (!placement) {
     return {
       proposal: null,
@@ -402,7 +420,7 @@ export function planEvent(
     ),
     capacity,
     minParticipants: context.minimumGroupSize,
-    expectedAttendance: Math.min(context.eligibleResidentCount, capacity),
+    expectedAttendance: Math.min(placement.supporters, capacity),
     rationale:
       "This activity matches a shared neighborhood interest, a time several opted-in residents marked as available, and a curator-verified public venue.",
     place: placement.place,

@@ -67,6 +67,28 @@ function context(overrides: Partial<ResidentContext> = {}): ResidentContext {
 const now = new Date("2026-12-01T17:00:00.000Z");
 
 describe("deterministic event planning", () => {
+  it("uses the exact availability of residents who share the proposed interest", () => {
+    const input = context({
+      activitySlotCounts: new Map(
+        allWeekdays.map((_, day) => [`coffee:${day}:900:75`, 4]),
+      ),
+    });
+    const result = planEvent(input, now);
+    assert.ok(result.proposal);
+    assert.equal(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: input.timezone,
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(result.proposal.startsAt),
+      "15:00",
+    );
+    assert.equal(
+      planEvent({ ...input, activitySlotCounts: new Map() }, now).proposal,
+      null,
+    );
+  });
+
   it("forms a four-person proposal at the minimum quorum", () => {
     const result = planEvent(context(), now);
     assert.ok(result.proposal, result.reasonCodes.join(", "));

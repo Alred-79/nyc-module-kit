@@ -154,7 +154,7 @@ async function requireBuildingMatch(
 
 function eventRows(client: PoolClient, userId: string, buildingId: string) {
   return client.query(
-    "select e.id, e.title, e.description, e.category, e.starts_at, e.ends_at, e.timezone, e.status, e.capacity, e.min_participants, case when e.status = 'draft' then public.event_invitation_accept_count(e.id, e.building_id) else coalesce(c.going_count, 0)::int end as going_count, mine.status as my_rsvp, (select i.status from event_invites i where i.event_id = e.id and i.user_id = $1 limit 1) as my_invitation, exists (select 1 from event_attendance ea where ea.event_id = e.id and ea.user_id = $1) as feedback_submitted, coalesce(a.name, f.name, e.custom_place_label, 'Meeting place') as venue_name, coalesce(a.address, b.name) as venue_address, coalesce(a.neighborhood, pa.name) as neighborhood, case when a.id is not null then 'amenity' when f.id is not null then 'facility' else 'amenity' end as venue_kind, coalesce(a.accessibility, f.accessibility, '{}') as accessibility from events e join buildings b on b.id = e.building_id join pilot_areas pa on pa.id = b.pilot_area_id left join amenities a on a.id = e.amenity_id left join facilities f on f.id = e.facility_id left join lateral public.rsvp_counts(e.id, e.building_id) c on true left join event_rsvps mine on mine.event_id = e.id and mine.user_id = $1 where e.building_id = $2",
+    "select e.id, e.title, e.description, e.category, e.plan_version, e.starts_at, e.ends_at, e.timezone, e.status, e.capacity, e.min_participants, case when e.status = 'draft' then public.event_invitation_accept_count(e.id, e.building_id) else coalesce(c.going_count, 0)::int end as going_count, mine.status as my_rsvp, (select i.status from event_invites i where i.event_id = e.id and i.user_id = $1 limit 1) as my_invitation, exists (select 1 from event_attendance ea where ea.event_id = e.id and ea.user_id = $1) as feedback_submitted, coalesce(a.name, f.name, e.custom_place_label, 'Meeting place') as venue_name, coalesce(a.address, b.name) as venue_address, coalesce(a.neighborhood, pa.name) as neighborhood, case when a.id is not null then 'amenity' when f.id is not null then 'facility' else 'amenity' end as venue_kind, coalesce(a.accessibility, f.accessibility, '{}') as accessibility from events e join buildings b on b.id = e.building_id join pilot_areas pa on pa.id = b.pilot_area_id left join amenities a on a.id = e.amenity_id left join facilities f on f.id = e.facility_id left join lateral public.rsvp_counts(e.id, e.building_id) c on true left join event_rsvps mine on mine.event_id = e.id and mine.user_id = $1 where e.building_id = $2",
     [userId, buildingId],
   );
 }
@@ -505,7 +505,10 @@ export function registerRoutes(app: FastifyInstance): void {
     if (!userId) return;
     const params = eventParams.safeParse(request.params);
     const body = z
-      .object({ response: z.enum(["accepted", "declined"]) })
+      .object({
+        response: z.enum(["accepted", "declined"]),
+        version: z.number().int().min(1).max(4).default(1),
+      })
       .safeParse(request.body);
     if (!params.success)
       return problem(
@@ -524,8 +527,8 @@ export function registerRoutes(app: FastifyInstance): void {
     try {
       const result = await withMember(userId, async (client) => {
         const response = await client.query(
-          "select public.respond_to_event_invite($1, $2) as result",
-          [params.data.id, body.data.response],
+          "select public.respond_to_event_invite_versioned($1, $2, $3) as result",
+          [params.data.id, body.data.response, body.data.version],
         );
         return response.rows[0]?.result as {
           status: string;
@@ -552,12 +555,90 @@ export function registerRoutes(app: FastifyInstance): void {
             "NOT_FOUND",
             "This invitation could not be found.",
           );
+        if (
+          error.code === "P0001" &&
+          "message" in error &&
+          error.message === "PLAN_CHANGED"
+        )
+          return problem(
+            reply,
+            409,
+            "PLAN_CHANGED",
+            "The meetup time changed. Reload and review the latest proposal.",
+          );
         if (error.code === "P0001")
           return problem(
             reply,
             409,
             "INVITATION_CLOSED",
             "This invitation can no longer be changed.",
+          );
+      }
+      return handleRouteError(reply, error);
+    }
+  });
+
+  app.post("/api/events/:id/counter", async (request, reply) => {
+    const userId = await residentId(request as AuthenticatedRequest, reply);
+    if (!userId) return;
+    const params = eventParams.safeParse(request.params);
+    if (!params.success)
+      return problem(
+        reply,
+        404,
+        "NOT_FOUND",
+        "This invitation could not be found.",
+      );
+    const body = z
+      .object({
+        version: z.number().int().min(1).max(4),
+        delayMinutes: z.union([z.literal(30), z.literal(60), z.literal(90)]),
+        submit: z.boolean(),
+      })
+      .safeParse(request.body);
+    if (!body.success)
+      return problem(
+        reply,
+        400,
+        "INVALID_COUNTER",
+        "Choose a later meetup time.",
+      );
+    try {
+      const result = await withMember(userId, async (client) => {
+        const { rows } = await client.query(
+          "select public.counter_meetup_time($1, $2, $3, $4) as result",
+          [
+            params.data.id,
+            body.data.version,
+            body.data.delayMinutes,
+            body.data.submit,
+          ],
+        );
+        return rows[0]?.result;
+      });
+      return reply.send({ data: result });
+    } catch (error) {
+      if (error instanceof Error && "code" in error) {
+        if (error.code === "P0002")
+          return problem(
+            reply,
+            404,
+            "NOT_FOUND",
+            "This invitation could not be found.",
+          );
+        if (error.code === "P0001" && error.message === "PLAN_CHANGED")
+          return problem(
+            reply,
+            409,
+            "PLAN_CHANGED",
+            "The meetup time changed. Reload and review the latest proposal.",
+          );
+        if (error.code === "P0001")
+          return problem(
+            reply,
+            409,
+            "COUNTER_UNAVAILABLE",
+            "That change is unavailable. Review the current meetup or try a different time.",
           );
       }
       return handleRouteError(reply, error);

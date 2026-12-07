@@ -423,6 +423,7 @@ export const events = pgTable(
     }),
     customPlaceLabel: text("custom_place_label"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    planVersion: integer("plan_version").notNull().default(1),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancellationReason: text("cancellation_reason"),
     createdAt: createdAt(),
