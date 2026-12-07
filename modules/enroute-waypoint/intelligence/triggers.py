@@ -15,6 +15,12 @@ COOLDOWN_SECONDS = "cooldown_seconds"
 DEFAULT_MOVEMENT_METERS = 200
 DEFAULT_COOLDOWN_SECONDS = 120
 EARTH_RADIUS_METERS = 6_371_000
+NOT_OPTED_IN = "not_opted_in"
+NAVIGATION_INACTIVE = "navigation_inactive"
+INVALID_GPS = "invalid_gps"
+BASELINE_REQUIRED = "baseline_required"
+INSUFFICIENT_MOVEMENT = "insufficient_movement"
+COOLDOWN_ACTIVE = "cooldown_active"
 
 
 def haversine_meters(lat1, lon1, lat2, lon2):
@@ -40,20 +46,33 @@ def _coordinates(position):
 
 def should_check_for_suggestions(state, current_position, now, opted_in, settings=None):
     """Evaluate eligibility using the last recorded check and suggestion."""
-    if not opted_in or not state.get(NAVIGATION_ACTIVE):
-        return False
+    return suggestion_gate_reason(state, current_position, now, opted_in, settings) is None
+
+
+def suggestion_gate_reason(state, current_position, now, opted_in, settings=None, *, user_requested=False):
+    """Return the first blocking gate, or None when the check can run."""
+    if not opted_in:
+        return NOT_OPTED_IN
+    if not state.get(NAVIGATION_ACTIVE):
+        return NAVIGATION_INACTIVE
     current = _coordinates(current_position)
+    if current is None:
+        return INVALID_GPS
+    if user_requested:
+        return None
     previous = _coordinates(state.get(LAST_CHECK_POSITION))
-    if current is None or previous is None:
-        return False
+    if previous is None:
+        return BASELINE_REQUIRED
 
     settings = settings if settings is not None else {}
+    minimum_distance = settings.get(MOVEMENT_METERS, DEFAULT_MOVEMENT_METERS)
+    if haversine_meters(*previous, *current) < minimum_distance:
+        return INSUFFICIENT_MOVEMENT
     last_suggestion = state.get(LAST_SUGGESTION_TIME)
     cooldown = settings.get(COOLDOWN_SECONDS, DEFAULT_COOLDOWN_SECONDS)
     if last_suggestion is not None and now - last_suggestion < cooldown:
-        return False
-    minimum_distance = settings.get(MOVEMENT_METERS, DEFAULT_MOVEMENT_METERS)
-    return haversine_meters(*previous, *current) >= minimum_distance
+        return COOLDOWN_ACTIVE
+    return None
 
 
 def record_check(state, position):
