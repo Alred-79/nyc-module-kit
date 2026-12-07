@@ -16,6 +16,7 @@ from statistics import median
 import sys
 from typing import Any
 from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -47,11 +48,63 @@ FIRST_REQUEST_CITE = {
     "url": "https://www.nyc.gov/site/oath/hearings/subchapter-e-defaults.page",
     "checked_on": "2026-12-07",
 }
+COMPUTATION_CITE = {
+    "rule": "48 RCNY section 6-04(a) excludes the start day and extends weekends and legal holidays.",
+    "url": "https://www.nyc.gov/site/oath/hearings/subchapter-a-general-matters.page",
+    "checked_on": "2026-12-07",
+}
 PREP_CITE = {
     "rule": "Never Default recommends preparing seven calendar days before the OATH hearing.",
     "url": OATH_HEARINGS,
     "checked_on": "2026-12-07",
 }
+
+try:
+    NEW_YORK = ZoneInfo("America/New_York")
+except ZoneInfoNotFoundError:
+    NEW_YORK = None
+
+
+def _ny_day(clock: datetime) -> date | None:
+    if NEW_YORK is not None:
+        try:
+            return clock.astimezone(NEW_YORK).date()
+        except OverflowError:
+            return None
+    if clock.year < 2007:
+        return None
+    # Minimal fallback for hosts without IANA data. Under 15 USC 260a, NYC
+    # changes at 07:00 UTC on the second March Sunday and 06:00 UTC on the
+    # first November Sunday. These rules took effect in 2007.
+    march = datetime(clock.year, 3, 8, 7, tzinfo=timezone.utc)
+    november = datetime(clock.year, 11, 1, 6, tzinfo=timezone.utc)
+    spring = march + timedelta(days=(6 - march.weekday()) % 7)
+    autumn = november + timedelta(days=(6 - november.weekday()) % 7)
+    return (clock - timedelta(hours=4 if spring <= clock < autumn else 5)).date()
+
+
+def _first_request_due(notice_on: date, calendar: Any) -> date | None:
+    """Require a trusted complete legal-holiday calendar for the days consulted."""
+    if not isinstance(calendar, Mapping) or not isinstance(calendar.get("holidays"), (list, tuple)):
+        return None
+    try:
+        start = date.fromisoformat(calendar["valid_from"])
+        end = date.fromisoformat(calendar["valid_through"])
+        holidays = {date.fromisoformat(day) for day in calendar["holidays"]}
+    except (KeyError, TypeError, ValueError):
+        return None
+    # Section 6-21(b) already measures from mailing or hand delivery.
+    # Section 6-04(a) extends the last day only.
+    if (date.max - notice_on).days < 75:
+        return None
+    due = notice_on + timedelta(days=75)
+    while start <= due <= end:
+        if due.weekday() < 5 and due not in holidays:
+            return due
+        if due == date.max:
+            break
+        due += timedelta(days=1)
+    return None
 
 def _open_deadlines() -> sqlite3.Connection:
     path = Path(os.environ.get("NYC_DEADLINES_DB") or Path.home() / ".nyc-module-kit" / "deadlines.sqlite3")
@@ -91,7 +144,8 @@ def hearing_plan(
     hearing_date_str: str | None, *, prep_days_before: int = 7, today: date | None = None
 ) -> dict[str, Any]:
     """Compute planning dates independently of hearing status or eligibility."""
-    hearing_on = parse_sane_date(hearing_date_str, today=today)
+    today = today or _ny_day(datetime.now(timezone.utc))
+    hearing_on = parse_sane_date(hearing_date_str, today=today) if today is not None else None
     if hearing_on is None:
         return {
             "hearing_on": facts.UNKNOWN,
@@ -139,9 +193,21 @@ def _store_deadline(
         "SELECT observed_at, payload FROM deadlines WHERE user_id = ? AND key_hash = ?", key
     ).fetchone()
     prior = json.loads(existing[1]) if existing else None
-    if existing and existing[0] >= observed_at:
-        if existing[0] > observed_at:
+    if existing and existing[0] > observed_at:
+        return None, False
+    deadline_revised = False
+    if prior and deadline["playbook_id"] == MISSED_HEARING and prior["run_id"] == deadline["run_id"]:
+        prior_fact, current_fact = prior["source_fact"], deadline["source_fact"]
+        previous_version = prior_fact.get("known_at", "")
+        version = current_fact.get("known_at", "")
+        notice_updated = version > previous_version
+        prior_values = {"first_request_eligibility": facts.UNKNOWN, **prior_fact["value"]}
+        if version < previous_version or (not notice_updated and prior_values != current_fact["value"]):
             return None, False
+        # The reviewed calendar can also correct a deadline for unchanged
+        # notice evidence, including deadlines saved before §6-04 support.
+        deadline_revised = notice_updated or prior["due_on"] != deadline["due_on"]
+    if existing and existing[0] == observed_at and not deadline_revised:
         prior_place = prior["source_fact"]["place"]
         place = deadline["source_fact"]["place"]
         if any(prior[field] != deadline[field] for field in ("run_id", "due_on")) or (
@@ -170,7 +236,7 @@ def _store_deadline(
     ):
         change = "rescheduled"
     else:
-        change = "unchanged" if prior["run_id"] == deadline["run_id"] else "updated"
+        change = "unchanged" if prior["run_id"] == deadline["run_id"] and not deadline_revised else "updated"
     if deadline["playbook_id"] == MISSED_HEARING and deadline["status"] != "passed":
         inserted = connection.execute("INSERT OR IGNORE INTO missed_notifications VALUES (?, ?)", key)
         return change, inserted.rowcount == 1
@@ -198,16 +264,18 @@ def run_playbook(
     The caller supplies source, as_of, hearing_date, hearing_status, optional
     hearing_result, and the consented summons key_hash (a SHA-256 hex digest).
     It flags conflicting observations with ambiguous=True. For defaults it
-    supplies default_notice_delivered_on from the mailed or hand-delivered notice.
-    The caller owns evidence provenance and notification delivery.
+    supplies the notice date, default_notice_recorded_at when available, and
+    holiday_calendar with complete reviewed coverage (valid_from,
+    valid_through, holidays). The caller owns provenance and delivery.
     """
     clock = _parse_instant(now) if now is not None else datetime.now(timezone.utc)
     if clock is None:
         return facts.reply(None, "Invalid playbook clock.", [], as_of=now)
 
-    # Preserve the calendar day of an explicitly offset replay clock.
-    today = date.fromisoformat(now[:10]) if now is not None else clock.date()
+    today = _ny_day(clock)
     run_at = now or clock.isoformat()
+    if today is None:
+        return facts.reply(None, "New York calendar date is UNKNOWN.", [], as_of=run_at)
 
     if playbook_id not in (NEVER_DEFAULT, MISSED_HEARING):
         return facts.reply(None, "Unknown OATH playbook.", [], as_of=run_at)
@@ -259,7 +327,20 @@ def run_playbook(
         delivered_on = parse_sane_date(trigger.get("default_notice_delivered_on"), today=today)
         if delivered_on is None or not hearing_on <= delivered_on <= today:
             return facts.reply(None, "The default notice mailing or hand-delivery date is UNKNOWN.", [], as_of=run_at)
-        due_on = delivered_on + timedelta(days=75)
+        history = trigger.get("reopening_history")
+        if history == "previously_granted":
+            return facts.reply(None, "A prior reopening was granted. Contact OATH about options for a later default.", [], as_of=run_at)
+        eligibility = "first_request_confirmed" if history == "first_request_confirmed" else facts.UNKNOWN
+        raw_recorded_at = trigger.get("default_notice_recorded_at")
+        recorded_at = _parse_instant(raw_recorded_at)
+        if raw_recorded_at is not None and (
+            recorded_at is None or recorded_at > clock
+            or (recorded_on := _ny_day(recorded_at)) is None or recorded_on < delivered_on
+        ):
+            return facts.reply(None, "Default notice evidence has an invalid recording time.", [], as_of=run_at)
+        due_on = _first_request_due(delivered_on, trigger.get("holiday_calendar"))
+        if due_on is None:
+            return facts.reply(None, "The first-request deadline is UNKNOWN without verified legal-holiday coverage.", [], as_of=run_at)
         cite = FIRST_REQUEST_CITE
         kind = "missed_hearing_first_request"
         urls = [OATH_REOPEN]
@@ -267,6 +348,8 @@ def run_playbook(
             "missed_hearing_on": hearing_on.isoformat(),
             "default_notice_delivered_on": delivered_on.isoformat(),
             "days_remaining": max(0, (due_on - today).days),
+            "first_request_eligibility": eligibility,
+            "time_computation_cite": COMPUTATION_CITE,
             "planning_estimate": {
                 "due_on": (hearing_on + timedelta(days=75)).isoformat(),
                 "cite": OATH_MISSED_HEARING_CITE,
@@ -275,10 +358,12 @@ def run_playbook(
         source_fact = {
             "kind": "oath_default_notice",
             "place": {},
-            "value": {"default_notice_delivered_on": delivered_on.isoformat()},
+            "value": {"default_notice_delivered_on": delivered_on.isoformat(), "first_request_eligibility": eligibility},
             "source": f"user:{user_id}",
-            "fetched_at": run_at,
+            "fetched_at": recorded_at.isoformat() if recorded_at is not None else run_at,
         }
+        if recorded_at is not None:
+            source_fact["known_at"] = recorded_at.isoformat(timespec="microseconds")
         evidence.append(source_fact)
 
     deadline = {
@@ -299,6 +384,9 @@ def run_playbook(
         accepted, notification_due = _save_deadline(deadline, snapshot_at)
         if not accepted:
             return facts.reply(None, "The OATH observation is older than or conflicts with stored evidence.", [], as_of=run_at)
+    reason = "Unofficial summary of public records. OATH decides. Use the official links for your options."
+    if playbook_id == MISSED_HEARING and dates["first_request_eligibility"] == facts.UNKNOWN:
+        reason += " The date applies only if this is your first request. Reopening history is UNKNOWN."
     return facts.reply(
         {
             "run_id": run_id,
@@ -309,7 +397,7 @@ def run_playbook(
             "handoff_urls": urls,
             "notification_due": notification_due,
         },
-        "Unofficial summary of public records. OATH decides. Use the official links for your options.",
+        reason,
         evidence,
         as_of=run_at,
     )
@@ -332,20 +420,22 @@ def deadlines_for(
         )))
     ):
         return facts.reply(None, "Invalid deadline query.", [], as_of=now)
-    today = date.fromisoformat(now[:10]) if now is not None else clock.date()
+    today = _ny_day(clock)
+    if today is None:
+        return facts.reply(None, "New York calendar date is UNKNOWN.", [], as_of=now or clock.isoformat())
     through = today + timedelta(days=min(horizon_days, (date.max - today).days))
     selected = None if keys is None else {key.lower() for key in keys}
+    as_of = clock.isoformat(timespec="microseconds")
     with closing(_open_deadlines()) as connection:
         rows = connection.execute(
             """SELECT key_hash, payload FROM deadlines AS d
                WHERE user_id = ? AND due_on BETWEEN ? AND ? AND observed_at <= ?
+               AND COALESCE(json_extract(payload, '$.source_fact.known_at'), '') <= ?
                AND NOT EXISTS (SELECT 1 FROM withheld_deadlines AS w
                                WHERE w.user_id = d.user_id AND w.key_hash = d.key_hash
-                               AND (w.observed_at > d.observed_at OR
-                                    (w.observed_at = d.observed_at AND
-                                     json_extract(d.payload, '$.playbook_id') = 'oath-never-default')))
+                               AND w.observed_at >= d.observed_at)
                ORDER BY due_on, key_hash""",
-            (user_id, today.isoformat(), through.isoformat(), clock.isoformat(timespec="microseconds")),
+            (user_id, today.isoformat(), through.isoformat(), as_of, as_of),
         ).fetchall()
     deadlines = [json.loads(payload) for key, payload in rows if selected is None or key in selected]
     for deadline in deadlines:
@@ -393,7 +483,7 @@ def _withhold_deadline(connection, user_id, key_hash, observed):
     return cursor.rowcount == 1
 
 
-def _overnight(connection, snapshot, watches, now, key_secret, default_notices=None):
+def _overnight(connection, snapshot, watches, now, key_secret, default_notices=None, holiday_calendar=None):
     clock = _parse_instant(now)
     as_of = snapshot.get("as_of")
     observed = _parse_instant(as_of)
@@ -414,7 +504,9 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
 
     changes = []
     unknown_defaults = []
-    today = date.fromisoformat(now[:10])
+    today = _ny_day(clock)
+    if today is None:
+        return {"status": "unusable_clock", "changes": []}
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         for ticket, matches in sorted(by_ticket.items()):
@@ -450,6 +542,9 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                         and parse_sane_date(notice.get("missed_hearing_on"), today=today) == hearing_on
                     ):
                         trigger["default_notice_delivered_on"] = notice.get("default_notice_delivered_on")
+                        trigger["default_notice_recorded_at"] = notice.get("recorded_at")
+                        trigger["reopening_history"] = notice.get("reopening_history")
+                    trigger["holiday_calendar"] = holiday_calendar
                 reply = run_playbook(playbook_id, trigger, user_id=user_id, now=now, dry_run=True)
                 if reply["answer"] == facts.UNKNOWN:
                     withheld = _withhold_deadline(connection, user_id, key_hash, observed)
@@ -468,6 +563,8 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
                     if missed:
                         item["notification_due"] = notification_due
                         item["handoff_urls"] = answer["handoff_urls"]
+                        item["first_request_eligibility"] = answer["dates"]["first_request_eligibility"]
+                        item["reason"] = reply["reason"]
                     changes.append(item)
     result = {"status": "ok", "changes": changes}
     if unknown_defaults:
@@ -475,7 +572,7 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
     return result
 
 
-def run_overnight_checks(snapshot, watches, *, now: str, key_secret: bytes, default_notices=None):
+def run_overnight_checks(snapshot, watches, *, now: str, key_secret: bytes, default_notices=None, holiday_calendar=None):
     """Match saved rows to active, consented BBL subscriptions and store deadlines.
 
     Watches must be resolved to individual user owners by the caller. Snapshot
@@ -484,13 +581,16 @@ def run_overnight_checks(snapshot, watches, *, now: str, key_secret: bytes, defa
     Only pass default_notices from a trusted notice source, keyed by
     (user_id, summons key_hash). Each entry identifies the source as
     "user:<user_id>", the missed_hearing_on and default_notice_delivered_on.
+    Notice corrections require a newer recorded_at independent of the OATH
+    publication time. Pass reopening_history only when known, and a trusted
+    holiday_calendar covering the filing date.
     OATH snapshot rows cannot supply a notice date. Notification flags reserve
     a notice in SQLite. The caller owns delivery and any ledger proposal.
     """
     if default_notices is not None and not isinstance(default_notices, Mapping):
         raise ValueError("Trusted default notices must be supplied as a keyed mapping.")
     with closing(_open_deadlines()) as connection:
-        return _overnight(connection, snapshot, watches, now, key_secret, default_notices)
+        return _overnight(connection, snapshot, watches, now, key_secret, default_notices, holiday_calendar)
 
 
 def reserve_deadline_events(watches, *, now: str, horizon_days: int = 1, limit: int = 100):
@@ -498,7 +598,9 @@ def reserve_deadline_events(watches, *, now: str, horizon_days: int = 1, limit: 
     clock = _parse_instant(now)
     if clock is None or type(horizon_days) is not int or not 0 <= horizon_days <= 90 or type(limit) is not int or limit < 1:
         raise ValueError("Invalid deadline event reservation.")
-    today = date.fromisoformat(now[:10])
+    today = _ny_day(clock)
+    if today is None:
+        raise ValueError("New York calendar date is UNKNOWN.")
     through = today + timedelta(days=min(horizon_days, (date.max - today).days))
     active = _consented_bbls(watches, clock)
     current = clock.isoformat(timespec="microseconds")
@@ -567,7 +669,7 @@ def backtest_lead_time(frames, watches, labels, *, key_secret: bytes):
                 if deadline["playbook_id"] != NEVER_DEFAULT:
                     continue
                 key = (deadline["user_id"], deadline["key_hash"], item["hearing_on"])
-                detected.setdefault(key, date.fromisoformat(now[:10]))
+                detected.setdefault(key, _ny_day(_parse_instant(now)))
     lead_days = []
     for label in labels:
         hearing = date.fromisoformat(label["hearing_on"])

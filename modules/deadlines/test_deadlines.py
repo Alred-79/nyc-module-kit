@@ -23,6 +23,9 @@ import service
 import verify_summons
 
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "oath_sample.json"
+SYNTHETIC_SPRING_FILING_CALENDAR = {
+    "valid_from": "2027-03-15", "valid_through": "2027-04-09", "holidays": [],
+}
 REPLAY_STATES = ("verified", "contradicted", "unverifiable")
 VERIFIED_PRECISION_THRESHOLD = 0.90
 
@@ -554,6 +557,7 @@ class OfflinePlaybookTests(unittest.TestCase):
             "hearing_status": "DEFAULTED",
             "hearing_result": "Default/ No Appearance",
             "default_notice_delivered_on": "2027-01-21",
+            "holiday_calendar": SYNTHETIC_SPRING_FILING_CALENDAR,
         }
 
     def run_plan(self, playbook_id, *, user_id="test-user", dry_run=False, **changes):
@@ -619,6 +623,61 @@ class OfflinePlaybookTests(unittest.TestCase):
                 self.assertEqual(answer["dates"]["days_remaining"], days)
                 self.assertEqual(answer["dates"]["planning_estimate"]["due_on"], "2027-04-04")
                 self.assertEqual(answer["handoff_urls"], [playbooks.OATH_REOPEN])
+
+    def test_missed_hearing_rolls_weekend_and_confirmed_holiday_forward(self):
+        for notice, holidays, expected in (
+            ("2027-01-04", [], "2027-03-22"),
+            # July 4, 2027 is a Sunday, so July 5 is the statutory public holiday.
+            ("2027-04-21", ["2027-07-05"], "2027-07-06"),
+        ):
+            trigger = {
+                **self.trigger, "hearing_date": notice, "default_notice_delivered_on": notice,
+                "as_of": "2027-07-05T12:00:00Z",
+                "holiday_calendar": {"valid_from": "2027-01-01", "valid_through": "2027-12-31", "holidays": holidays},
+            }
+            with self.subTest(notice=notice):
+                report = playbooks.run_playbook(
+                    playbooks.MISSED_HEARING, trigger, user_id="test-user", dry_run=True, now="2027-07-05T13:00:00Z"
+                )
+                self.assertEqual(report["answer"]["deadlines"][0]["due_on"], expected)
+
+    def test_missing_holiday_coverage_returns_unknown(self):
+        for calendar in (None, {"valid_from": "2027-01-01", "valid_through": "2027-03-20", "holidays": []}):
+            reply = self.run_plan(
+                playbooks.MISSED_HEARING, default_notice_delivered_on="2027-01-21", holiday_calendar=calendar
+            )
+            self.assertEqual(reply["answer"], "UNKNOWN")
+
+    def test_legal_date_is_new_york_day_under_utc_scheduler(self):
+        trigger = {
+            **self.trigger, "as_of": "2027-04-06T20:00:00Z",
+            "holiday_calendar": {"valid_from": "2027-04-01", "valid_through": "2027-04-30", "holidays": []},
+        }
+        report = playbooks.run_playbook(
+            playbooks.MISSED_HEARING, trigger, user_id="test-user", dry_run=True, now="2027-04-07T01:00:00Z"
+        )
+        self.assertEqual(report["answer"]["deadlines"][0]["status"], "due")
+
+    def test_new_york_clock_fallback_observes_standard_and_daylight_time(self):
+        for instant, expected in (
+            ("2027-01-02T04:30:00Z", date(2027, 1, 1)),
+            ("2027-07-02T04:30:00Z", date(2027, 7, 2)),
+            ("2027-03-15T04:15:00Z", date(2027, 3, 15)),
+            ("2027-11-08T04:15:00Z", date(2027, 11, 7)),
+        ):
+            with self.subTest(instant=instant), patch.object(playbooks, "NEW_YORK", None):
+                self.assertEqual(playbooks._ny_day(datetime.fromisoformat(instant)), expected)
+
+    def test_first_request_guidance_is_conditional_without_reopening_history(self):
+        report = self.run_plan(
+            playbooks.MISSED_HEARING, dry_run=True,
+            holiday_calendar={"valid_from": "2027-04-01", "valid_through": "2027-04-30", "holidays": []},
+        )
+        self.assertEqual(report["answer"]["dates"]["first_request_eligibility"], "UNKNOWN")
+        self.assertIn("if this is your first request", report["reason"])
+        prior_grant = self.run_plan(playbooks.MISSED_HEARING, reopening_history="previously_granted")
+        self.assertEqual(prior_grant["answer"], "UNKNOWN")
+        self.assertIn("prior reopening was granted", prior_grant["reason"])
 
     def test_missed_notification_is_once_per_user_and_summons(self):
         def notify(**kwargs):
@@ -771,6 +830,7 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         return playbooks.run_overnight_checks(
             self.snapshot(row, now=now), [self.watch] if watches is None else watches,
             now=now, key_secret=self.secret, default_notices=notices,
+            holiday_calendar=SYNTHETIC_SPRING_FILING_CALENDAR,
         )
 
     def test_confirmed_default_with_trusted_notice_persists_cited_deadline_and_deduplicates(self):
@@ -812,6 +872,31 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"], [])
         item, = self.run_default(row, notices)["changes"]
         self.assertTrue(item["notification_due"])
+
+    def test_newer_notice_corrects_date_without_new_oath_snapshot_or_duplicate_notification(self):
+        row, notices = self.default_inputs()
+        key, notice = next(iter(notices.items()))
+        original = {key: {**notice, "recorded_at": "2027-01-01T09:00:00Z"}}
+        corrected = {key: {**notice, "recorded_at": "2027-01-01T11:00:00Z", "default_notice_delivered_on": "2026-12-31"}}
+        first, = self.run_default(row, original)["changes"]
+        revised, = self.run_default(row, corrected)["changes"]
+        self.assertTrue(first["notification_due"])
+        self.assertFalse(revised["notification_due"])
+        self.assertEqual(revised["change"], "updated")
+        self.assertEqual(revised["deadline"]["due_on"], "2027-03-16")
+        self.assertEqual(first["deadline"]["deadline_id"], revised["deadline"]["deadline_id"])
+        self.assertEqual(self.run_default(row, original)["changes"], [])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"][0]["due_on"], "2027-03-16")
+
+    def test_known_prior_reopening_withholds_the_existing_first_request_deadline(self):
+        row, notices = self.default_inputs()
+        self.assertTrue(self.run_default(row, notices)["changes"][0]["notification_due"])
+        key, notice = next(iter(notices.items()))
+        result = self.run_default(row, {key: {**notice, "reopening_history": "previously_granted"}})
+        unknown, = result["unknown_defaults"]
+        self.assertEqual(unknown["deadline"], "UNKNOWN")
+        self.assertFalse(unknown["notification_due"])
+        self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"], [])
 
     def test_reschedule_replaces_missed_deadline_and_old_notice_cannot_trigger_second_notice(self):
         row, notices = self.default_inputs()
