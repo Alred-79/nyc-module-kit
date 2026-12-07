@@ -1,0 +1,450 @@
+{
+  "region": "New Brunswick, NJ (test region)",
+  "as_of": "2026-12-06",
+  "venues": [
+    {
+      "venue_id": "nb-buccleuch-park",
+      "name": "Buccleuch Park",
+      "kind": "park",
+      "lat": 40.5048,
+      "lon": -74.4596,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "running",
+        "dogs",
+        "hiking",
+        "photography",
+        "basketball",
+        "yoga"
+      ],
+      "note": "Big park by the river with fields and trails",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "USGS place name via topozone.com",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-boyd-park",
+      "name": "Elmer B. Boyd Park",
+      "kind": "park",
+      "lat": 40.4905,
+      "lon": -74.4363,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "running",
+        "photography",
+        "live music",
+        "yoga",
+        "dogs"
+      ],
+      "note": "Riverfront park with an amphitheater and the Raritan path",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "Wikipedia",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-feaster-park",
+      "name": "Feaster Park",
+      "kind": "park",
+      "lat": 40.4846,
+      "lon": -74.4428,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "basketball",
+        "running",
+        "gardening",
+        "dogs"
+      ],
+      "note": "Neighbourhood park with courts and a community garden",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": false,
+      "coords_note": "near 50 Handy St, US Census geocoder; park lies between Commercial and Throop Aves (about 150 m)",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-pittman-park",
+      "name": "Pittman Park",
+      "kind": "park",
+      "lat": 40.4834,
+      "lon": -74.4415,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "basketball",
+        "running",
+        "dogs"
+      ],
+      "note": "Small park next to Feaster Park, across Handy St",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": false,
+      "coords_note": "near 50 Handy St, US Census geocoder; across Handy St from Feaster Park (about 150 m)",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-kossuth-park",
+      "name": "Kossuth Park",
+      "kind": "park",
+      "lat": 40.4957,
+      "lon": -74.4535,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "dogs",
+        "coffee",
+        "books",
+        "chess"
+      ],
+      "note": "Small Fifth Ward park with benches",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "USGS place name via topozone.com",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-free-public-library",
+      "name": "New Brunswick Free Public Library",
+      "kind": "library",
+      "lat": 40.4916,
+      "lon": -74.4457,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": true,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": true
+      },
+      "good_for": [
+        "books",
+        "chess",
+        "board games",
+        "volunteering",
+        "film"
+      ],
+      "note": "Free public library on Livingston Ave; check evening hours",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "US Census geocoder (street address): 60 Livingston Ave",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-monument-square",
+      "name": "Monument Square",
+      "kind": "plaza",
+      "lat": 40.4938,
+      "lon": -74.4437,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": true
+      },
+      "good_for": [
+        "coffee",
+        "art",
+        "photography"
+      ],
+      "note": "Plaza at George St and Livingston Ave, near cafes",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "US Census geocoder (street address): 1 Livingston Ave, at George St",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-kilmer-square",
+      "name": "Kilmer Square",
+      "kind": "plaza",
+      "lat": 40.4966,
+      "lon": -74.444,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": true
+      },
+      "good_for": [
+        "coffee",
+        "live music",
+        "trivia",
+        "comedy"
+      ],
+      "note": "Downtown plaza on Albany St by restaurants and theatres",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "US Census geocoder (street address): 100 Albany St, at George St",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-voorhees-mall",
+      "name": "Voorhees Mall",
+      "kind": "campus",
+      "lat": 40.5002,
+      "lon": -74.4495,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "books",
+        "yoga",
+        "photography",
+        "board games"
+      ],
+      "note": "Open lawn on Rutgers College Ave campus, open to the public",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": false,
+      "coords_note": "middle of the lawn between Hamilton St, George St, College Ave and Seminary Pl (about 150 m)",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-alexander-library",
+      "name": "Alexander Library (Rutgers)",
+      "kind": "library",
+      "lat": 40.5032,
+      "lon": -74.4518,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": true,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": true
+      },
+      "good_for": [
+        "books",
+        "chess",
+        "film"
+      ],
+      "note": "University library; visitors allowed, may need ID after dark",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "US Census geocoder (street address): 169 College Ave",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-zimmerli",
+      "name": "Zimmerli Art Museum",
+      "kind": "museum",
+      "lat": 40.4988,
+      "lon": -74.4485,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": true,
+      "step_free": null,
+      "open": {
+        "morning": false,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "art",
+        "photography"
+      ],
+      "note": "Free admission art museum on Voorhees Mall; check hours",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "US Census geocoder (street address): 71 Hamilton St",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-geology-museum",
+      "name": "Rutgers Geology Museum",
+      "kind": "museum",
+      "lat": 40.4978,
+      "lon": -74.4466,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": true,
+      "step_free": null,
+      "open": {
+        "morning": false,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "hiking",
+        "photography",
+        "volunteering"
+      ],
+      "note": "Free museum in Geology Hall; short hours",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "US Census geocoder (street address): Geology Hall, 85 Somerset St",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-student-center",
+      "name": "Rutgers Student Center lobby",
+      "kind": "community",
+      "lat": 40.5025,
+      "lon": -74.4513,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": true,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": true
+      },
+      "good_for": [
+        "board games",
+        "trivia",
+        "coffee",
+        "chess"
+      ],
+      "note": "Public lobby and lounges on College Ave",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "US Census geocoder (street address): 126 College Ave",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-old-queens",
+      "name": "Old Queens lawn",
+      "kind": "campus",
+      "lat": 40.4988,
+      "lon": -74.4463,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "books",
+        "photography",
+        "coffee"
+      ],
+      "note": "Historic quad by Somerset St, open to the public",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "Wikipedia",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-raritan-riverwalk",
+      "name": "Raritan riverfront path (Albany St Bridge)",
+      "kind": "park",
+      "lat": 40.4955,
+      "lon": -74.4385,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "running",
+        "photography",
+        "hiking",
+        "dogs"
+      ],
+      "note": "Walking path along the river below Route 18",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": false,
+      "coords_note": "riverfront path below Route 18 near the Albany St Bridge (about 200 m)",
+      "verified": false,
+      "opening_hours_verified": false
+    },
+    {
+      "venue_id": "nb-station-plaza",
+      "name": "Plaza by New Brunswick train station",
+      "kind": "plaza",
+      "lat": 40.4964,
+      "lon": -74.4464,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": true
+      },
+      "good_for": [
+        "coffee",
+        "art"
+      ],
+      "note": "Public plaza by the train station",
+      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "coords_checked": true,
+      "coords_note": "Wikipedia: New Brunswick station, 1 Railroad Plaza",
+      "verified": false,
+      "opening_hours_verified": false
+    }
+  ],
+  "catalog_status": "candidate_only_not_verified_for_matching"
+}

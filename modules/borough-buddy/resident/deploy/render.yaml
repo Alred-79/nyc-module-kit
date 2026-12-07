@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: borough-buddy-resident
+    runtime: node
+    plan: free
+    branch: borough-buddy
+    rootDir: modules/borough-buddy/resident
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @boroughbuddy/mobile build:web
+    startCommand: pnpm --filter @boroughbuddy/api start
+    healthCheckPath: /health
+    envVars:
+      - key: BOROUGH_BUDDY_SERVE_WEB
+        value: "true"
+      - key: BOROUGH_BUDDY_AUTH_MODE
+        value: password
+      - key: EXPO_PUBLIC_BOROUGH_BUDDY_AUTH_MODE
+        value: password
+      - key: EXPO_PUBLIC_BOROUGH_BUDDY_SAME_ORIGIN
+        value: "true"
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_DATABASE_URL
+        sync: false
