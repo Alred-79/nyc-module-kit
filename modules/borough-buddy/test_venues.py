@@ -59,8 +59,24 @@ class Ranking(unittest.TestCase):
     def test_indoor_and_step_free_requests(self):
         for p in find_suitable_venues(group(), self.venues, need_indoor=True, limit=20):
             self.assertTrue(p["indoor"])
-        # No venue's step-free access is checked yet, so none is promised.
-        self.assertEqual(find_suitable_venues(group(), self.venues, need_step_free=True), [])
+        # Only venues whose step-free access was reviewed are promised.
+        picks = find_suitable_venues(group(), self.venues, need_step_free=True, limit=20)
+        self.assertTrue(picks)
+        venues = {v["venue_id"]: v for v in self.venues}
+        for p in picks:
+            self.assertIs(venues[p["venue_id"]]["step_free"], True)
+        unreviewed = [dict(v, step_free=None) for v in self.venues]
+        self.assertEqual(find_suitable_venues(group(), unreviewed, need_step_free=True), [])
+
+    def test_every_accessibility_claim_has_a_source(self):
+        for v in load_venues():
+            claims = v.get("step_free") is True or bool(v.get("accessibility"))
+            if claims:
+                self.assertTrue(v.get("accessibility_source_url", "").startswith("https://"), v["venue_id"])
+                self.assertRegex(v.get("accessibility_reviewed_at", ""), r"^\d{4}-\d{2}-\d{2}$", v["venue_id"])
+                self.assertIs(v.get("verified"), True, v["venue_id"])
+            self.assertTrue(set(v.get("accessibility", [])) <= {"low-sensory", "hearing-support", "nearby-restroom"},
+                            v["venue_id"])
 
     def test_deterministic_and_public_only(self):
         self.assertEqual(find_suitable_venues(group(), self.venues), find_suitable_venues(group(), self.venues))

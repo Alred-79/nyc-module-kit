@@ -61,7 +61,7 @@ Each synthetic case records its expected and observed result. For each row, huma
 
 ## Still required before the hackathon demo is complete
 
-1. Reach 15–25 verified New Brunswick venues. Eight are verified; the held nine and further city parks need review. Step-free access is unknown for every venue, so groups that need step-free access get no recommendation yet.
+1. Reach 15–25 verified New Brunswick venues. Eight are verified; the held nine and further city parks need review. Step-free access is confirmed for two (the library and the Zimmerli, from their own accessibility pages). No venue is yet confirmed for `low-sensory`, `hearing-support` or `nearby-restroom`, so residents who need those get no proposal until a curator adds them with a source.
 2. Demonstrate the emitted group cards through the shared app. The host
    registration is ready for the owner's durable bus, web app, and MCP server.
 

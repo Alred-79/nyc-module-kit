@@ -1,6 +1,6 @@
 -- Curator review of the New Brunswick candidates, 2026-12-07 (reviewer: Arnav2006-git).
 -- Evidence for each venue: modules/borough-buddy/venue-review.md.
--- Run after seed.sql and migration 202612070004 with a curator/service role. It adds Liberty Square
+-- Run after seed.sql and migrations 202612070004 and 202612070005 with a curator/service role. It adds Liberty Square
 -- Park, verifies these eight rows and keeps the other nine candidates unverified. The public venue policy hides a venue
 -- 30 days after verified_at, so re-review and re-run with a new date by 2027-01-06.
 begin;
@@ -36,6 +36,17 @@ where v.venue_id = r.venue_id;
 update public.borough_buddy_venues set closed_days = '{mon,tue}' where venue_id = 'nb-zimmerli';
 update public.borough_buddy_venues set closed_days = '{sun}', closed_slots = '{fri-evening,sat-evening}'
   where venue_id = 'nb-free-public-library';
+
+-- Step-free access confirmed on the venues' own accessibility pages
+-- (needs migration 202612070005_venue_accessibility.sql).
+update public.borough_buddy_venues
+set step_free = true, accessibility_source_url = 'https://nbfpl.org/services/accessibility',
+    accessibility_reviewed_at = date '2026-12-07'
+where venue_id = 'nb-free-public-library';
+update public.borough_buddy_venues
+set step_free = true, accessibility_source_url = 'https://zimmerli.rutgers.edu/node/102',
+    accessibility_reviewed_at = date '2026-12-07'
+where venue_id = 'nb-zimmerli';
 
 -- Expect exactly eight reviewed rows; abort otherwise.
 do $$

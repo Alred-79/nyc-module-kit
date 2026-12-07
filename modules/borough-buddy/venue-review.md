@@ -12,7 +12,7 @@ This sheet records the curator review of the 16 candidate venues in `venues.json
 
 | Venue | Free | Hours (source) | Flags m/a/e | Notes |
 |---|---|---|---|---|
-| New Brunswick Free Public Library, 60 Livingston Ave | Yes (public library) | Mon–Thu 10 a.m.–9 p.m.; Fri–Sat 10 a.m.–5 p.m.; Sunday not listed ([nbfpl.org](https://nbfpl.org/)) | ✓ ✓ ✓ | Evening is Mon–Thu only. Indoors. Step-free access is unconfirmed. |
+| New Brunswick Free Public Library, 60 Livingston Ave | Yes (public library) | Mon–Thu 10 a.m.–9 p.m.; Fri–Sat 10 a.m.–5 p.m.; Sunday not listed ([nbfpl.org](https://nbfpl.org/)) | ✓ ✓ ✓ | Evening is Mon–Thu only. Indoors. Step-free (see Accessibility below). |
 | Zimmerli Art Museum, 71 Hamilton St | Yes, "FREE admission to all" | Wed and Fri 11 a.m.–6 p.m.; Thu 11 a.m.–8 p.m.; Sat–Sun noon–5 p.m.; closed Mon–Tue and Dec 25–Jan 1 ([zimmerli.rutgers.edu/visit](https://zimmerli.rutgers.edu/visit)) | ✗ ✓ ✗ | No food, drinks or large bags in the galleries. The access coordinator asks for 2 weeks' notice for access requests. |
 | Buccleuch Park | Yes (city park) | Sunrise to 1 hour after sunset, NB Municipal Code § 12.28.010; Buccleuch Park is named in § 12.28.350 ([summary](https://cityrulelookup.com/curfew/park-curfew/new-brunswick-nj), [code](https://library.municode.com/nj/new_brunswick)) | ✓ ✓ ✗ | 78 acres, fields, fitness trail, gazebo and pavilion ([newbrunswick.com](https://newbrunswick.com/pub/listing/profile/335/outdoor_parks_amp_nature/Buccleuch+Park)) |
 | Elmer B. Boyd Park | Yes | 7 a.m. to sundown ([newbrunswick.com](https://newbrunswick.com/pub/listing/profile/255/outdoor_parks_amp_nature/Boyd+Park)); also named in § 12.28.350 | ✓ ✓ ✗ | Riverfront park with a lit 3/4-mile tow path. Middlesex County park system. |
@@ -34,6 +34,16 @@ This sheet records the curator review of the 16 candidate venues in `venues.json
 | Raritan riverfront path | Part of Boyd Park's tow path, so it duplicates Boyd Park. Its coordinates were never checked. | Merge into Boyd Park or check its coordinates |
 | Plaza by New Brunswick station | No source for public use. It is a transit plaza and a poor meeting spot. | Recommend removing it |
 
+## Accessibility (reviewed 2026-12-07, reviewer Arnav2006-git)
+
+Onboarding lets residents require `step-free`, `low-sensory`, `hearing-support` or `nearby-restroom`. A requirement is a hard rule: a venue is proposed only when the need is confirmed for it. Only a venue's own official page counts as a source.
+
+| Venue | Confirmed | Source | Not marked, and why |
+|---|---|---|---|
+| New Brunswick Free Public Library | **step-free**: accessible entrance with door switches, ramps with handrails, elevator to all levels | [nbfpl.org/services/accessibility](https://nbfpl.org/services/accessibility) | Restrooms and hearing support are not mentioned (its ASL books and captioned DVDs are not meetup support) |
+| Zimmerli Art Museum | **step-free**: ramp entrance left of the main stairs, one elevator to all levels, ramps between galleries | [zimmerli.rutgers.edu/node/102](https://zimmerli.rutgers.edu/node/102) | `nearby-restroom` (accessible bathrooms on site) and `low-sensory` (KultureCity certified, sensory bags) were found but not approved at this review. Sign language and captioning are for events with advance notice only, so not `hearing-support`. |
+| Six verified parks | nothing | — | Only auto-generated listings mention paths or restrooms (for example a "paved, wheelchair accessible" Boyd Park tow path); not used |
+
 ## Follow-ups
 
 1. **Per-weekday hours.** `closed_days` and `closed_slots` now handle weekday closures. The Zimmerli's late Thursday (to 8 p.m.) is left out to stay conservative: its evening flag is off.
@@ -43,5 +53,5 @@ This sheet records the curator review of the 16 candidate venues in `venues.json
    - Recreation Park: amenities unknown. OpenStreetMap: 40.4786, -74.4424.
    - Memorial Stadium: a stadium and pool that may charge or restrict use.
    - Murphy Park: not located.
-4. **Step-free access** is unknown for every venue. Groups that need step-free access get no recommendations until this is confirmed.
+4. **Accessibility for the parks** is unknown. The City of New Brunswick parks department (732-745-5007) is the best source for paths and restrooms. See the Accessibility section above.
 5. **Winter.** Parks close around 5:30 p.m. in December (sunset plus 1 hour). The matcher does not consider weather.

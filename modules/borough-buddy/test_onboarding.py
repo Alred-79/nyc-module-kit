@@ -155,8 +155,16 @@ class OnboardingThroughCoordinator(unittest.TestCase):
         self.assertIn(f"{MIN_OPTED_IN - 1} of {MIN_OPTED_IN} opted in", s.log[-1])
 
     def test_step_free_onboarding_need_forces_a_step_free_venue(self):
-        # No candidate venue has been reviewed as step-free yet, so no plan.
-        s0 = _service(self.venues)
+        # The catalog's reviewed step-free venues are the only ones proposed.
+        step_free_ids = {v["venue_id"] for v in self.venues if v.get("step_free") is True}
+        s_real = _service(self.venues)
+        self._onboard(s_real, MIN_OPTED_IN, accessibilityNeeds=["step-free"])
+        plans = s_real.form_groups()
+        self.assertTrue(plans)
+        for plan in plans:
+            self.assertIn(plan["venue_id"], step_free_ids)
+        # With no venue reviewed as step-free, there is no plan at all.
+        s0 = _service([dict(v, step_free=None) for v in self.venues])
         self._onboard(s0, MIN_OPTED_IN, accessibilityNeeds=["step-free"])
         self.assertEqual(s0.form_groups(), [])
         reviewed = [dict(v, step_free=v["venue_id"] == "nb-kilmer-square") for v in self.venues]

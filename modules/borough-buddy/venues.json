@@ -203,7 +203,10 @@
       "area": "new-brunswick-nj",
       "free": true,
       "indoor": true,
-      "step_free": null,
+      "step_free": true,
+      "accessibility_source_url": "https://nbfpl.org/services/accessibility",
+      "accessibility_note": "Accessible entrance with door switches, ramps with handrails, elevator to all levels.",
+      "accessibility_reviewed_at": "2026-12-07",
       "open": {
         "morning": true,
         "afternoon": true,
@@ -357,7 +360,10 @@
       "area": "new-brunswick-nj",
       "free": true,
       "indoor": true,
-      "step_free": null,
+      "step_free": true,
+      "accessibility_source_url": "https://zimmerli.rutgers.edu/node/102",
+      "accessibility_note": "Ramp entrance left of the main stairs, one elevator to all levels, ramps between galleries.",
+      "accessibility_reviewed_at": "2026-12-07",
       "open": {
         "morning": false,
         "afternoon": true,
