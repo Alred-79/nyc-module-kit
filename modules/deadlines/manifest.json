@@ -20,7 +20,8 @@
     {"function": "resume_autonomy", "access": "web_only"},
     {"function": "undo", "access": "token"},
     {"function": "run_playbook", "access": "token"},
-    {"function": "deadlines_for", "access": "token"}
+    {"function": "deadlines_for", "access": "token"},
+    {"function": "render_packet", "access": "token"}
   ],
   "card_layers": ["hearing"],
   "safety": {

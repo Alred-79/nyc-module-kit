@@ -106,3 +106,10 @@ def due_events(*, now=None, lead_days=7):
 def ack_due(deadline_id):
     """Internal bus hook; acknowledge only after publication succeeds."""
     return _book().ack_due(deadline_id)
+
+
+def render_packet(kind, facts, *, user_id, lang="en", goal_id=None):
+    # A source URL and consent marker supplied by the caller are not proof.
+    # The owner must install a trusted fact resolver, an E2B job and S3 storage
+    # before this token entry point can return a packet to any caller.
+    raise RuntimeError("packet rendering requires trusted facts and E2B integration")

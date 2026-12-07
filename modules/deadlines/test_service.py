@@ -36,6 +36,12 @@ class ServiceContractTests(unittest.TestCase):
         self.assertEqual(len(result["deadlines"]), 1)
         self.assertEqual(result["deadlines"][0]["source_fact"], {"unverified": True})
 
+    def test_token_packet_fails_closed_without_trusted_fact_store(self):
+        with self.assertRaises(RuntimeError):
+            service.render_packet("heat_log", [{"kind": "temperature_f", "value": 62,
+                              "source_url": "user:consented-reading", "as_of": "2026-12-07T10:00:00+00:00"}],
+                                  user_id="person-1")
+
 
 if __name__ == "__main__":
     unittest.main()

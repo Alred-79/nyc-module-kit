@@ -12,6 +12,7 @@ Branch: `food-carts` · module: `deadlines` · checkpoint: 2026-12-07
 - `oath_adapter.py`: a trusted-host boundary that keeps only consented OATH rows, hashes the ticket number, and drops all other columns before verification. It must run outside E2B because it needs the HMAC secret. It expects the official dataset fields `ticket_number` and `hearing_date` ([dataset schema](https://data.cityofnewyork.us/d/jz4z-kudi), checked 2026-12-07).
 - `fixtures/synthetic_summons_cases.json` and `evaluation.py`: ten persisted synthetic cases with expected states. These are a smoke test, not a real-history replay score.
 - `backtest.py`: computes observed hearing lead time from sanitized first-seen snapshots, with New York dates, duplicate suppression, and explicit unknowns. No historical snapshots are included yet, so no performance claim is available.
+- `packets.py`: validates a small allowlist of fact fields and renders text-only `hearing_checklist` and `heat_log` PDFs with ReportLab for offline visual previews. Caller-supplied URLs and consent markers are **not proof**; the token-facing `service.render_packet` fails closed until the owner provides a trusted fact resolver, E2B rendering, and S3 storage. Install `modules/deadlines/requirements.txt` for local previews. Synthetic hearing and heat PDFs were rendered and visually inspected on 2026-12-07.
 - `test_verification.py` and `test_ledger.py`: offline tests, including ten synthetic labelled summons cases. Recorded OATH replay fixtures are still needed.
 
 Run from the repository root:
@@ -35,6 +36,6 @@ The token-facing `service.propose_action` forces `proposed_by=outside_ai`, so it
 2. Add real-history replay scoring (precision/recall), poisoned report cases, and a larger labelled fixture set. The current score fields are explicitly unknown; synthetic fixtures must not be reported as replay performance.
 3. Extend the initial `oath-never-default` date engine with persistent deadline tracking, overnight rechecks, bus publication of `deadline.due`, a historical lead-time dataset for the backtest, and the hearing card. Recheck OATH's rule text before any live release.
 4. Replace the ledger stub with durable, idempotent storage and a real app-calendar executor; add events, authenticated card decisions, and host-enforced grant creation and resume. The current grants and Undo only change simulated in-memory state.
-5. Add cited `hearing_checklist` and `heat_log` PDF packets. Integrate with the owner and other teams; require consent for any real summons data.
+5. Integrate PDF rendering with E2B and S3, add full packet layouts and source mapping for Home & Housing's heat facts, and require host-checked consent for any real summons or temperature data.
 
 The approved scope is in [`specs/food-carts.md`](../../specs/food-carts.md); fixed shapes and tool signatures are in [`plan/SHARED.md`](../../plan/SHARED.md). Keep code changes inside `modules/deadlines/` on this branch.
