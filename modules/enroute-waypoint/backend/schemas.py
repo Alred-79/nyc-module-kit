@@ -24,6 +24,7 @@ class Preferences:
     exclude_chains: bool = True
     min_inspection_grade: Optional[str] = None  # "A", "B" or "C"
     discover_opt_in: bool = False
+    likes: List[str] = field(default_factory=list)  # e.g. ["coffee", "books"]; used by Discover
 
 
 @dataclass
@@ -38,7 +39,14 @@ class Candidate:
     inspection_date: Optional[str] = None   # ISO date; shown, never treated as a guarantee
     is_known_chain: bool = False
     municipal_data_available: bool = False
-    source: str = "simulated"               # "nyc-dohmh+google-places", "google-places", "simulated"
+    source: str = "simulated"   # "nyc-dohmh+google-places", "nyc-dohmh", "google-places", "simulated"
+    # Extra fields from navigation/ (docs/navigation.md); None when unknown.
+    category: Optional[str] = None
+    address: Optional[str] = None
+    user_rating_count: Optional[int] = None
+    open_now: Optional[bool] = None
+    inspection_status: Optional[str] = None
+    municipal_source: Optional[str] = None
 
 
 @dataclass
@@ -48,8 +56,9 @@ class Route:
     stops: List[Candidate] = field(default_factory=list)
     duration_seconds: Optional[int] = None
     distance_meters: Optional[int] = None
-    polyline: Optional[str] = None
+    polyline: Optional[str] = None          # Google encoded polyline, precision 5
     steps: List[str] = field(default_factory=list)
+    step_details: List[dict] = field(default_factory=list)  # {instruction, distance_meters, start, end}
     source: str = "simulated"
 
 
@@ -60,6 +69,42 @@ class ChatRequest:
     origin: Optional[LatLng] = None
     destination: Optional[LatLng] = None
     preferences: Optional[Preferences] = None
+    location: Optional[LatLng] = None       # current GPS position, if shared
+    photo: Optional[str] = None             # image data URL; used for this message only, never stored
+    step_index: int = 0                     # the route step the photo is about
+
+
+@dataclass
+class TripRequest:
+    origin: LatLng
+    destination: LatLng
+    preferences: Optional[Preferences] = None
+
+
+@dataclass
+class SeeRequest:
+    trip_id: str
+    photo: str                              # image data URL, face-blurred and EXIF-free
+    step_index: int = 0
+    location: Optional[LatLng] = None
+
+
+@dataclass
+class DiscoverRequest:
+    trip_id: str
+    location: LatLng
+    preferences: Optional[Preferences] = None
+
+
+@dataclass
+class DiscoverResponse:
+    suggestions: List[Candidate] = field(default_factory=list)  # at most one per check
+    reason: Optional[str] = None            # why there is no suggestion; see docs/api-contracts.md
+
+
+@dataclass
+class RemoveStopRequest:
+    place_id: str
 
 
 @dataclass
@@ -90,6 +135,12 @@ def preference_errors(p: Preferences) -> List[str]:
     if p.min_inspection_grade not in (None, "A", "B", "C"):
         errors.append("min_inspection_grade must be A, B or C")
     return errors
+
+
+def location_errors(*points) -> List[str]:
+    """Return problems with coordinates; None entries are skipped."""
+    return ["lat must be -90 to 90 and lng -180 to 180" for p in points
+            if p is not None and not (-90 <= p.lat <= 90 and -180 <= p.lng <= 180)]
 
 
 def to_dict(obj):

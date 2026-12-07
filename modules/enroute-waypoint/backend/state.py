@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from .schemas import Candidate, Preferences, Proposal, Route
+from .schemas import Candidate, LatLng, Preferences, Proposal, Route
 
 MAX_HISTORY = 12  # messages kept per trip, to bound tokens sent to the model
 
@@ -19,6 +19,8 @@ class Trip:
     route: Optional[Route] = None
     history: List[dict] = field(default_factory=list)
     pending: Dict[str, Proposal] = field(default_factory=dict)
+    position: Optional[LatLng] = None       # last GPS fix only, no history
+    known_places: Dict[str, Candidate] = field(default_factory=dict)  # places shown on this trip
 
 
 class TripStore:
@@ -47,13 +49,13 @@ class TripStore:
         trip.pending[proposal.proposal_id] = proposal
         return proposal
 
-    def confirm(self, trip: Trip, proposal_id: str, accept: bool) -> Route:
+    def confirm(self, trip: Trip, proposal_id: str, accept: bool, reroute=None) -> Route:
         """Deterministic confirmation step: only here can the route change.
 
         Raises KeyError for an unknown proposal and ValueError if the stop cannot be applied.
         A refused proposal stays pending, so the user can fix the cause (e.g. raise the detour
-        limit) and retry, or decline it. The original destination is always preserved; the stop
-        is inserted before it.
+        limit) and retry, or decline it. The original destination is always preserved.
+        reroute(stops) returns the new Route through all stops; if it raises, nothing changes.
         """
         proposal = trip.pending.get(proposal_id)
         if proposal is None:
@@ -64,6 +66,22 @@ class TripStore:
             if proposal.candidate.detour_seconds is not None and \
                     proposal.candidate.detour_seconds > trip.preferences.max_detour_seconds:
                 raise ValueError("stop exceeds the trip's maximum detour")
-            trip.route.stops.append(proposal.candidate)
+            if all(s.place_id != proposal.candidate.place_id for s in trip.route.stops):
+                self._set_stops(trip, [*trip.route.stops, proposal.candidate], reroute)
         del trip.pending[proposal_id]
         return trip.route
+
+    def remove_stop(self, trip: Trip, place_id: str, reroute=None) -> Route:
+        """Take a confirmed stop off the route. Raises KeyError if it isn't on it."""
+        stops = [s for s in (trip.route.stops if trip.route else []) if s.place_id != place_id]
+        if trip.route is None or len(stops) == len(trip.route.stops):
+            raise KeyError(place_id)
+        self._set_stops(trip, stops, reroute)
+        return trip.route
+
+    @staticmethod
+    def _set_stops(trip, stops, reroute):
+        if reroute is None:
+            trip.route.stops = stops
+        else:
+            trip.route = reroute(stops)

@@ -1,8 +1,6 @@
-"""Mock agent tools with the final names and signatures, so the agent and frontend work
-before Person 2 (navigation/) and Person 3 (intelligence/) land the real ones.
-
-Every result is labelled source="simulated". Swap each function for the real import when ready;
-keep the name, arguments and return shape (docs/api-contracts.md).
+"""Day 1 mock tools. The app no longer uses them: backend/trip_tools.py connects the real
+navigation/ and intelligence/ code. Kept for frontend/dev/stand_in_backend.py and older tests.
+Every result is labelled source="simulated".
 """
 from typing import List, Optional
 

@@ -3,21 +3,32 @@
 Run from modules/enroute-waypoint:  uvicorn backend.main:app --reload --port 8000
 Endpoints are described in docs/api-contracts.md.
 """
+import base64
+import logging
+import os
 import threading
 from dataclasses import asdict
 
-from . import agent as waypoint_agent
-from .schemas import Candidate, ChatRequest, ChatResponse, ConfirmRequest, LatLng, Preferences, Route, preference_errors
-from .state import TripStore
+from navigation.http import HttpError
+from navigation.routing import RoutingError
 
+from . import agent as waypoint_agent
+from .schemas import (ChatRequest, ChatResponse, ConfirmRequest, DiscoverRequest, DiscoverResponse, Preferences,
+                      RemoveStopRequest, SeeRequest, TripRequest, location_errors, preference_errors)
+from .state import TripStore
+from .trip_tools import TripTools, candidate_from_place
+
+log = logging.getLogger(__name__)
 store = TripStore()
+MAX_PHOTO_BYTES = 5_000_000
+DISCOVER_WAIT_SECONDS = 1  # a GPS update never queues behind a long chat turn
 
 _locks_guard = threading.Lock()
 _trip_locks = {}
 
 
 def trip_lock(trip_id):
-    """One lock per trip: chat turns and confirmations for the same trip run one at a time."""
+    """One lock per trip: chat turns, GPS updates and route changes for a trip run one at a time."""
     with _locks_guard:
         return _trip_locks.setdefault(trip_id, threading.Lock())
 
@@ -30,102 +41,179 @@ def route_context(trip):
     return {"route": {
         "origin": asdict(r.origin),
         "destination": asdict(r.destination),
+        "duration_seconds": r.duration_seconds,
         "confirmed_stops": [{"place_id": s.place_id, "name": s.name, "detour_seconds": s.detour_seconds}
                             for s in r.stops],
     }}
 
 
-def candidate_from_place(place):
-    """Turn one find_places result (docs/api-contracts.md) into a Candidate."""
-    return Candidate(
-        place_id=place["place_id"], name=place["name"], location=LatLng(place["lat"], place["lng"]),
-        cuisine=place.get("cuisine"), rating=place.get("rating"), detour_seconds=place.get("detour_seconds"),
-        inspection_grade=place.get("inspection_grade"), inspection_date=place.get("inspection_date"),
-        is_known_chain=place.get("is_known_chain", False),
-        municipal_data_available=place.get("municipal_data_available", False),
-        source=place.get("source", "simulated"),
-    )
-
-
 def unique_candidates(found):
-    """Distinct businesses from the find_places results of one turn, in the order found."""
-    seen_ids = set()
-    out = []
-    for place in found:
-        if place["place_id"] not in seen_ids:
-            seen_ids.add(place["place_id"])
-            out.append(candidate_from_place(place))
-    return out
+    """Distinct businesses from the searches of one turn, in the order found."""
+    return list({p["place_id"]: candidate_from_place(p) for p in reversed(found)}.values())[::-1]
+
+
+def decode_photo(data_url):
+    """Image bytes from a data URL (or plain base64). Raises ValueError."""
+    encoded = data_url.split(",", 1)[1] if data_url.startswith("data:") and "," in data_url else data_url
+    if len(encoded) > MAX_PHOTO_BYTES * 4 // 3 + 4:
+        raise ValueError("photo is too large; shrink it to 1024 px first")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        data = b""
+    if not data:
+        raise ValueError("photo must be a base64 image data URL")
+    return data
 
 
 def create_app():
     from fastapi import FastAPI, HTTPException
 
-    app = FastAPI(title="NYC Waypoint", version="0.1.0")
-    agents = {}  # trip_id -> (agent, places found during the current turn)
+    # intelligence/vision.py reads this too; its own default (400) is too small for models that think first.
+    os.environ.setdefault("BEDROCK_MAX_TOKENS", str(waypoint_agent.DEFAULT_MAX_TOKENS))
+    app = FastAPI(title="NYC Waypoint", version="0.2.0")
+    trip_tools, agents = {}, {}  # by trip_id
 
-    def get_agent(trip):
-        if trip.trip_id not in agents:
-            found = []
+    def tools_for(trip):
+        return trip_tools.setdefault(trip.trip_id, TripTools(trip, store))
 
-            def propose_stop(place_id: str, name: str, lat: float, lng: float, detour_seconds: int) -> str:
-                """Ask the user to confirm adding this business as a stop. Does not change the route."""
-                cand = Candidate(place_id=place_id, name=name, location=LatLng(lat, lng), detour_seconds=detour_seconds)
-                p = store.propose_stop(trip, cand)
-                return f"proposal {p.proposal_id} sent to the user for confirmation"
+    def get_trip_or_404(trip_id):
+        trip = store.get(trip_id)
+        if trip is None:
+            raise HTTPException(404, "unknown trip")
+        return trip
 
-            agent = waypoint_agent.build_agent(extra_tools=[propose_stop], on_places=found.extend)
-            agents[trip.trip_id] = (agent, found)
-        return agents[trip.trip_id]
+    def check(errors):
+        if errors:
+            raise HTTPException(422, errors)
+
+    def set_preferences(trip, prefs):
+        if prefs:
+            prefs = Preferences(**prefs) if isinstance(prefs, dict) else prefs
+            check(preference_errors(prefs))
+            trip.preferences = prefs
+
+    def require_bedrock():
+        if waypoint_agent.missing_env():
+            raise HTTPException(503, "Bedrock is not configured; set " + ", ".join(waypoint_agent.missing_env()))
+
+    def routed(action):
+        """Run a step that calls the routing service; report an outage instead of crashing."""
+        try:
+            return action()
+        except (HttpError, RoutingError) as problem:
+            log.warning("routing failed: %s", problem)
+            raise HTTPException(502, "walking route unavailable; try again")
+
+    def read_photo(data_url):
+        try:
+            return decode_photo(data_url)
+        except ValueError as problem:
+            raise HTTPException(422, str(problem))
 
     @app.get("/health")
     def health():
         return {"ok": True, "bedrock_configured": not waypoint_agent.missing_env()}
 
+    @app.post("/trips")
+    def create_trip(req: TripRequest):
+        check(location_errors(req.origin, req.destination))
+        trip = store.get_or_create()
+        set_preferences(trip, req.preferences)
+        routed(lambda: tools_for(trip).plan(req.origin, req.destination))
+        return {"trip_id": trip.trip_id, "route": asdict(trip.route)}
+
     @app.post("/chat")
     def chat(req: ChatRequest) -> ChatResponse:
+        check(location_errors(req.origin, req.destination, req.location))
+        photo = read_photo(req.photo) if req.photo else None
         trip = store.get_or_create(req.trip_id)
         with trip_lock(trip.trip_id):
-            if req.preferences:
-                prefs = Preferences(**req.preferences) if isinstance(req.preferences, dict) else req.preferences
-                errors = preference_errors(prefs)
-                if errors:
-                    raise HTTPException(422, errors)
-                trip.preferences = prefs
+            set_preferences(trip, req.preferences)
+            require_bedrock()
+            tools = tools_for(trip)
             if req.origin and req.destination and trip.route is None:
-                trip.route = Route(origin=req.origin, destination=req.destination)
-            if waypoint_agent.missing_env():
-                raise HTTPException(503, "Bedrock is not configured; set " + ", ".join(waypoint_agent.missing_env()))
-            agent, found = get_agent(trip)
-            found.clear()
+                routed(lambda: tools.plan(req.origin, req.destination))
+            if req.location:
+                trip.position = req.location
+            if trip.trip_id not in agents:
+                agents[trip.trip_id] = waypoint_agent.build_agent(extra_tools=tools.agent_tools())
+            tools.found.clear()
+            tools.photo = (photo, req.step_index) if photo else None
             context = (f"[trip preferences: {asdict(trip.preferences)}]\n"
-                       f"[current trip: {route_context(trip)}]\n{req.message}")
+                       f"[current trip: {route_context(trip)}]\n"
+                       + ("[a photo is attached to this message]\n" if photo else "") + req.message)
             store.add_message(trip, "user", context)
             before = set(trip.pending)
-            reply = waypoint_agent.run_turn(agent, trip.history)
+            try:
+                reply = waypoint_agent.run_turn(agents[trip.trip_id], trip.history)
+            except Exception:
+                trip.history.pop()  # an unanswered message would confuse the next turn
+                raise
+            finally:
+                tools.photo = None
             store.add_message(trip, "assistant", reply)
             new = [trip.pending[k] for k in trip.pending if k not in before]
-            return ChatResponse(trip_id=trip.trip_id, reply=reply, candidates=unique_candidates(found),
+            return ChatResponse(trip_id=trip.trip_id, reply=reply, candidates=unique_candidates(tools.found),
                                 pending=new[-1] if new else None)
+
+    @app.post("/see")
+    def see(req: SeeRequest):
+        trip = get_trip_or_404(req.trip_id)
+        check(location_errors(req.location))
+        photo = read_photo(req.photo)
+        require_bedrock()
+        if req.location:
+            trip.position = req.location
+        try:
+            result = tools_for(trip).check_photo(photo, req.step_index)
+        except IndexError:
+            raise HTTPException(422, "the route has no such step")
+        except Exception as problem:  # boto3 errors; boto3 is not imported here
+            log.warning("photo check failed: %s", type(problem).__name__)
+            raise HTTPException(502, "photo check unavailable; follow the map")
+        return {**result, "step_index": req.step_index}
+
+    @app.post("/discover")
+    def discover(req: DiscoverRequest) -> DiscoverResponse:
+        """The GPS handler: send every location update here. It never calls a model."""
+        trip = get_trip_or_404(req.trip_id)
+        check(location_errors(req.location))
+        lock = trip_lock(trip.trip_id)
+        if not lock.acquire(timeout=DISCOVER_WAIT_SECONDS):
+            return DiscoverResponse(reason="busy")
+        try:
+            set_preferences(trip, req.preferences)
+            suggestions, reason = tools_for(trip).gps_update(req.location)
+            return DiscoverResponse(suggestions=suggestions, reason=reason)
+        finally:
+            lock.release()
 
     @app.post("/trips/{trip_id}/confirm")
     def confirm(trip_id: str, req: ConfirmRequest):
-        trip = store.get(trip_id)
-        if trip is None:
-            raise HTTPException(404, "unknown trip")
+        trip = get_trip_or_404(trip_id)
         with trip_lock(trip_id):
             try:
-                return asdict(store.confirm(trip, req.proposal_id, req.accept))
+                return asdict(routed(lambda: store.confirm(trip, req.proposal_id, req.accept,
+                                                           reroute=tools_for(trip).route_through)))
             except KeyError:
                 raise HTTPException(404, "unknown or already answered proposal")
             except ValueError as problem:
                 raise HTTPException(409, str(problem))
 
+    @app.post("/trips/{trip_id}/remove-stop")
+    def remove_stop(trip_id: str, req: RemoveStopRequest):
+        trip = get_trip_or_404(trip_id)
+        with trip_lock(trip_id):
+            try:
+                return asdict(routed(lambda: store.remove_stop(trip, req.place_id,
+                                                               reroute=tools_for(trip).route_through)))
+            except KeyError:
+                raise HTTPException(404, "that stop is not on the route")
+
     @app.get("/trips/{trip_id}")
     def get_trip(trip_id: str):
-        trip = store.get(trip_id)
-        if trip is None:
-            raise HTTPException(404, "unknown trip")
+        trip = get_trip_or_404(trip_id)
         return {"trip_id": trip.trip_id, "preferences": asdict(trip.preferences),
                 "route": asdict(trip.route) if trip.route else None,
                 "pending": [asdict(p) for p in trip.pending.values()]}

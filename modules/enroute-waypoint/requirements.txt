@@ -3,3 +3,8 @@ langchain-google-genai==4.5.3
 e2b-code-interpreter==2.11.14
 # for AWS (S3 storage, deployment)
 boto3
+# backend server (backend/) and photo checks (intelligence/vision.py)
+fastapi==0.165.2
+uvicorn==0.55.0
+langchain-aws==1.10.0
+pillow==12.1.0
