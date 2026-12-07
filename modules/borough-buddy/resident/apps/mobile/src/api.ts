@@ -28,6 +28,7 @@ export interface Building {
   name: string;
   timezone: string;
   neighborhood: string;
+  address: string | null;
 }
 
 export interface MeResponse {

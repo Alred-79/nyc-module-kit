@@ -302,6 +302,38 @@ async function createBuilding(): Promise<void> {
   }
 }
 
+async function setBuildingAddress(): Promise<void> {
+  const buildingId = z.uuid().parse(required(0, "building UUID"));
+  const address = z
+    .string()
+    .trim()
+    .min(1)
+    .max(180)
+    .parse(required(1, "building street address"));
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(
+      "insert into building_addresses (building_id, street_address) values ($1, $2) on conflict (building_id) do update set street_address = excluded.street_address",
+      [buildingId, address],
+    );
+    await audit(
+      client,
+      buildingId,
+      "operator.building_address_updated",
+      "building",
+      buildingId,
+    );
+    await client.query("commit");
+    console.info("Building address updated: " + buildingId);
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function updateAreaBoundary(): Promise<void> {
   const ntaCode = required(0, "NTA code");
   const geoJsonText = required(1, "GeoJSON geometry");
@@ -627,6 +659,9 @@ try {
     case "building:create":
       await createBuilding();
       break;
+    case "building:set-address":
+      await setBuildingAddress();
+      break;
     case "area:boundary":
       await updateAreaBoundary();
       break;
@@ -656,7 +691,7 @@ try {
       break;
     default:
       throw new Error(
-        "Commands: area:boundary | building:create | amenity:candidate | amenity:verify | facility:add | pilot:status | agent:enable | agent:pause | event:cancel | reports:list",
+        "Commands: area:boundary | building:create | building:set-address | amenity:candidate | amenity:verify | facility:add | pilot:status | agent:enable | agent:pause | event:cancel | reports:list",
       );
   }
 } finally {

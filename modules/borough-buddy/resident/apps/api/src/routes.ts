@@ -170,7 +170,7 @@ export function registerRoutes(app: FastifyInstance): void {
         async (client, buildingId) => {
           const [building, profile] = await Promise.all([
             client.query(
-              "select b.id, b.name, b.timezone, p.name as neighborhood from buildings b join pilot_areas p on p.id = b.pilot_area_id where b.id = $1",
+              "select b.id, b.name, b.timezone, p.name as neighborhood, a.street_address as address from buildings b join pilot_areas p on p.id = b.pilot_area_id left join building_addresses a on a.building_id = b.id where b.id = $1",
               [buildingId],
             ),
             client.query(
@@ -241,7 +241,7 @@ export function registerRoutes(app: FastifyInstance): void {
           buildingId,
         ]);
         const building = await client.query(
-          "select b.id, b.name, b.timezone, p.name as neighborhood from buildings b join pilot_areas p on p.id = b.pilot_area_id where b.id = $1 and b.active = true",
+          "select b.id, b.name, b.timezone, p.name as neighborhood, a.street_address as address from buildings b join pilot_areas p on p.id = b.pilot_area_id left join building_addresses a on a.building_id = b.id where b.id = $1 and b.active = true",
           [buildingId],
         );
         if (!building.rows[0]) {
@@ -293,7 +293,7 @@ export function registerRoutes(app: FastifyInstance): void {
       const result = await withMember(userId, async (client, buildingId) => {
         await requireBuildingMatch(client, buildingId, params.data.id);
         const building = await client.query(
-          "select b.id, b.name, b.timezone, p.name as neighborhood from buildings b join pilot_areas p on p.id = b.pilot_area_id where b.id = $1",
+          "select b.id, b.name, b.timezone, p.name as neighborhood, a.street_address as address from buildings b join pilot_areas p on p.id = b.pilot_area_id left join building_addresses a on a.building_id = b.id where b.id = $1",
           [buildingId],
         );
         return building.rows[0];

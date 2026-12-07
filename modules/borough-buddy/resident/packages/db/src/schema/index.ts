@@ -156,6 +156,13 @@ export const buildings = pgTable(
   ],
 );
 
+export const buildingAddresses = pgTable("building_addresses", {
+  buildingId: uuid("building_id")
+    .primaryKey()
+    .references(() => buildings.id, { onDelete: "cascade" }),
+  streetAddress: text("street_address").notNull(),
+});
+
 export const buildingSettings = pgTable("building_settings", {
   buildingId: uuid("building_id")
     .primaryKey()

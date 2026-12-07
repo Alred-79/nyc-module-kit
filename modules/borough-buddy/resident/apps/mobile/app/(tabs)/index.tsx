@@ -94,8 +94,11 @@ export default function GatheringsScreen() {
     <Screen>
       <View style={styles.topline}>
         <View>
-          <Eyebrow>{me.data.building.neighborhood} · your building</Eyebrow>
+          <Eyebrow>{me.data.building.name}</Eyebrow>
           <Title style={styles.greeting}>Hi {firstName}.</Title>
+          <Body>
+            {me.data.building.address ?? me.data.building.neighborhood}
+          </Body>
         </View>
         <View style={styles.actions}>
           <Pressable

@@ -70,7 +70,7 @@ The schema includes `pilot_areas`, `buildings`, `building_settings`, `facilities
 - Agent events require `source = 'agent'` and an `agent_run_id`. The worker injects the building scope; planner input cannot choose a building.
 - Capacity is checked transactionally. Waitlist order is `created_at` ascending.
 - Feedback is accepted after an event ends only from a resident with a `going` RSVP. Comments stay private and never enter planner context.
-- A resident can have one active membership, enforced by a partial unique index.
+- A resident can have one active membership, enforced by a partial unique index. Operators record the building street address for active members to see. It is omitted from planner context. Individual apartment numbers and a directory of who lives in each unit are outside scope.
 - Only verified, unexpired, public amenities inside the loaded pilot boundary can be planner-visible. Raw venue candidates remain unverified.
 
 ## 7. API and authorization

@@ -156,6 +156,7 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.buildingCopy}>
           <Text style={styles.buildingName}>{building.name}</Text>
+          {building.address ? <Body>{building.address}</Body> : null}
           <Text style={styles.buildingSub}>Your private community</Text>
         </View>
         <View style={styles.memberPill}>

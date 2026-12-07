@@ -74,6 +74,7 @@ The database starts with an East Village pilot-area record (`MN0303`) but no bou
 
    ```bash
    pnpm ops -- building:create MN0303 'Community building' 40.728 -73.986 America/New_York
+   pnpm ops -- building:set-address <building-uuid> '<verified building street address>'
    ```
 
    Copy the invite code printed once by the command and distribute it through the building’s existing trusted channel.
