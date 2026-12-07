@@ -17,6 +17,7 @@ export function TextField({
   errorText,
   onFocus,
   onBlur,
+  multiline,
   ref,
   ...inputProps
 }: TextFieldProps) {
@@ -41,7 +42,13 @@ export function TextField({
           setFocused(false);
           onBlur?.(event);
         }}
-        style={[styles.input, focused && styles.focused, errorText ? styles.errored : null]}
+        multiline={multiline}
+        style={[
+          styles.input,
+          multiline && styles.multiline,
+          focused && styles.focused,
+          errorText ? styles.errored : null,
+        ]}
         {...inputProps}
       />
       {message ? (
@@ -66,6 +73,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     color: colors.text,
     paddingHorizontal: spacing.lg,
+  },
+  multiline: {
+    minHeight: 120,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    textAlignVertical: 'top',
   },
   focused: {
     borderColor: colors.focus,

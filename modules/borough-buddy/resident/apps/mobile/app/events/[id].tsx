@@ -370,6 +370,11 @@ export default function EventDetailScreen() {
                       " works for enough invitees and is within venue hours. Sending it asks everyone to respond again."
                     }
                   </InlineNotice>
+                  {counterPreview.data.assistance && (
+                    <InlineNotice>
+                      {counterPreview.data.assistance.text}
+                    </InlineNotice>
+                  )}
                   <Button
                     onPress={() => {
                       if (

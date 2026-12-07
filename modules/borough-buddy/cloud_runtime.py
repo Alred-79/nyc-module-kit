@@ -58,7 +58,8 @@ class Supabase:
             return None
 
     def verified_venues(self):
-        fields = "venue_id,name,kind,lat,lon,free,indoor,step_free,open,good_for,verified,opening_hours_verified"
+        fields = ("venue_id,name,kind,lat,lon,free,indoor,step_free,accessibility,open,closed_days,"
+                  "closed_slots,good_for,verified,opening_hours_verified")
         rows = self._request("/rest/v1/borough_buddy_venues?" + urlencode({
             "select": fields, "order": "venue_id", "limit": 1000,
         }), self.publishable_key)
@@ -113,7 +114,8 @@ def build_cloud_service(*, publish, **service_options):
     return coordinator, supabase
 
 
-def install_cloud_service(bus, *, event_validator, route_departure_limit, **service_options):
+def install_cloud_service(bus, *, event_validator, route_departure_limit,
+                          register_discovery_job=None, **service_options):
     """Register Borough Buddy on the shared host bus at startup."""
     if not callable(event_validator) or not callable(route_departure_limit):
         raise TypeError("The host must supply route event authentication and route checks")
@@ -137,5 +139,7 @@ def install_cloud_service(bus, *, event_validator, route_departure_limit, **serv
 
     bus.subscribe("card.ready", on_card_ready)
     bus.subscribe("route.affected", coordinator.route_affected)
+    if register_discovery_job is not None:
+        register_discovery_job(coordinator.plan_neighbor_meetups)
     configure_runtime(coordinator)
     return coordinator, supabase

@@ -7,20 +7,19 @@ import type {
   RsvpDecision,
   SafetyActionRequest,
   SafetyActionResponse,
+  UpdatePersonalizationInput,
   UpdateProfileInput,
   UserProfile,
 } from '@/api/contracts';
 import type { MockDevSettings } from '@/api/mockData';
-import * as Linking from 'expo-linking';
-import { createMockApi, mockAuthAdapter, mockDevTools } from '@/api/mockClient';
 import { createRemoteApi, createRemoteAuthAdapter } from '@/api/remoteClient';
-import { createSupabaseAuthAdapter } from '@/api/supabaseAuth';
 import { env } from '@/config/env';
 
 /** The only data surface screens may use. Bound to the signed-in user's session. */
 export interface BoroughBuddyApi {
   getMe(): Promise<UserProfile>;
   updateProfile(input: UpdateProfileInput): Promise<UserProfile>;
+  updatePersonalization(input: UpdatePersonalizationInput): Promise<UserProfile>;
   getHomeFeed(): Promise<HomeFeedResponse>;
   /** Only ever called from an explicit user tap. Idempotent. */
   respondToMeetup(meetupId: string, decision: RsvpDecision): Promise<MeetupProposal>;
@@ -54,7 +53,7 @@ export interface AuthAdapter {
   signInAsDemo?(userId: string): Promise<AuthSession>;
 }
 
-/** Mock mode only: QA switches for demo rehearsal. */
+/** The removed on-device mock backend exposed QA switches; the REST API has no equivalent. */
 export interface MockDevTools {
   getSettings(): Promise<MockDevSettings>;
   setForceEmptyNearby(value: boolean): Promise<void>;
@@ -62,25 +61,14 @@ export interface MockDevTools {
   resetDemoData(): Promise<void>;
 }
 
-const isMock = env.EXPO_PUBLIC_API_MODE === 'mock';
+// The app is integrated against the Borough Buddy REST API (see ../server). All profile,
+// feed, group, meetup, venue, safety, and session data comes from it — nothing is persisted
+// to the device except the auth token itself (see auth/tokenStorage.ts).
+export const authAdapter = createRemoteAuthAdapter(env.EXPO_PUBLIC_API_URL);
 
-function selectAuthAdapter(): AuthAdapter {
-  if (isMock) return mockAuthAdapter;
-  if (env.EXPO_PUBLIC_SUPABASE_URL && env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
-    return createSupabaseAuthAdapter(
-      env.EXPO_PUBLIC_SUPABASE_URL,
-      env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-      Linking.createURL('auth/callback'),
-      'link',
-    );
-  }
-  return createRemoteAuthAdapter(env.EXPO_PUBLIC_API_URL ?? '');
-}
-
-export const authAdapter = selectAuthAdapter();
-
-export const devTools: MockDevTools | null = isMock ? mockDevTools : null;
+/** Mock-only QA switches are gone from the runtime; keep the slot for the test harness. */
+export const devTools: MockDevTools | null = null;
 
 export function createApi(session: AuthSession): BoroughBuddyApi {
-  return isMock ? createMockApi(session) : createRemoteApi(session, env.EXPO_PUBLIC_API_URL ?? '');
+  return createRemoteApi(session, env.EXPO_PUBLIC_API_URL);
 }

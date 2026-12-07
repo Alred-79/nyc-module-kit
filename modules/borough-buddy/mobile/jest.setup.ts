@@ -37,3 +37,14 @@ jest.mock('expo-secure-store', () => {
     }),
   };
 });
+
+// The app now always talks to the REST API. Screen tests keep the deterministic in-memory
+// backend as a test double, so they never need a live server.
+jest.mock('@/api/client', () => {
+  const mockClient = jest.requireActual('@/api/mockClient');
+  return {
+    authAdapter: mockClient.mockAuthAdapter,
+    createApi: mockClient.createMockApi,
+    devTools: mockClient.mockDevTools,
+  };
+});

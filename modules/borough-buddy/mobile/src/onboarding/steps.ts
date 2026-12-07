@@ -7,6 +7,7 @@ import {
   InterestTagSchema,
   MIN_INTERESTS,
   NeighborhoodAreaSchema,
+  PersonalizationFieldsSchema,
   UpdateProfileInputSchema,
   WalkMinutesSchema,
   type UserProfile,
@@ -16,6 +17,7 @@ export const ONBOARDING_STEPS = [
   'identity',
   'neighborhood',
   'interests',
+  'about-you',
   'availability',
   'group-size',
   'walking-distance',
@@ -28,6 +30,7 @@ export const stepHrefs = {
   identity: '/identity',
   neighborhood: '/neighborhood',
   interests: '/interests',
+  'about-you': '/about-you',
   availability: '/availability',
   'group-size': '/group-size',
   'walking-distance': '/walking-distance',
@@ -71,6 +74,22 @@ export const interestsStepSchema = z.object({
     .max(InterestTagSchema.options.length),
 });
 
+export const aboutYouStepSchema = z.object({
+  currentHobbies: PersonalizationFieldsSchema.shape.currentHobbies.min(
+    1,
+    'Share at least one hobby you enjoy right now.',
+  ),
+  dreamActivity: PersonalizationFieldsSchema.shape.dreamActivity.min(
+    1,
+    'Tell us about one activity you’d love to try.',
+  ),
+  idealCompanions: PersonalizationFieldsSchema.shape.idealCompanions.min(
+    1,
+    'Tell us what kind of person you’d blend with.',
+  ),
+  additionalContext: PersonalizationFieldsSchema.shape.additionalContext,
+});
+
 export const availabilityStepSchema = z.object({
   availability: z
     .array(AvailabilitySlotSchema)
@@ -93,6 +112,8 @@ const requiredStepIsComplete: Partial<Record<OnboardingStep, (p: UserProfile) =>
   identity: (p) => p.firstName.length > 0 && p.ageEligible22To35,
   neighborhood: (p) => p.area !== null,
   interests: (p) => p.interests.length >= MIN_INTERESTS,
+  'about-you': (p) =>
+    p.currentHobbies.length > 0 && p.dreamActivity.length > 0 && p.idealCompanions.length > 0,
   availability: (p) => p.availability.length > 0,
 };
 

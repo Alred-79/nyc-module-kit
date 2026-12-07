@@ -8,13 +8,16 @@ This implementation follows the approved [Borough Buddy spec](../../specs/boroug
 
 - Matching uses the agreed weights: proximity 35%, interests 25%, availability 25%, social preference 10%, and budget 5%. Hard exclusions include age under 18, no opt-in, suspension, blocks, missing shared time, and travel limits. Group size is 4–6; the minimum 15-person rule applies except for a logged four-person builder demo circle that the host must explicitly configure (an intent cannot grant itself this exemption).
 - `post_intent`, `list_matches`, `respond`, `solve_group`, and `building_group_consents` are exposed in `service.py`. A counter makes a new plan version; it does not approve it. `solve_group` confirms only after at least four members approve the same version. Three counter rounds are allowed; a missed response deadline cancels the plan.
+- The coordinator's `plan_neighbor_meetups` job uses opted-in residents’ onboarding interests and actual availability for the next week. It mixes residents from past groups, skips a candidate made up entirely of members of one previous group, and excludes overlapping commitments. It makes private invitations after checking the building, blocks, walking limits, accessibility, and a reviewed public venue. A resident can get at most one new invitation from a job run.
+- For discovery invitations, the response that reaches quorum creates one event in the same database transaction. The event appears on the accepted residents' updated cards and via the authenticated `list_meetup_events` function. A route change requiring a new version removes the confirmed event from that view until the new version reaches its quorum, then reuses the event ID.
 - `list_matches` and `solve_group` require host-supplied identity. Resident-facing plan records use per-plan pseudonyms, hide other members' declines, and return only aggregate acceptance counts; raw IDs remain in coordinator state and host-only lifecycle events.
 - Public wrappers require the host to inject the signed-in actor out-of-band; client-provided `user_id` is ignored and identity is not a manifest tool argument. The owner host must supply authenticated identity and group scope.
 - `route.affected` requires host authentication. A feasible replacement creates a new plan version, clears member responses, and requires each member to approve again. Report-triggered events require both report and verification references.
 - With a host event publisher injected as `Service(event_sink=publish)`, every proposal, response, re-plan, and settlement emits one shared-contract `card.ready` card per participant. Cards use stable per-plan pseudonyms, hide other residents' declines, carry a hash-stamped public plan fact, and reuse a per-recipient dedupe key so the daily brief can replace an older version. Without the host publisher, events remain available in `service.events` for the local replay.
 - The host also supplies `route_departure_limit(plan_id, venue_id, event)`. It checks candidate routes against each member's constraints and returns the earliest latest-departure time as a timezone-aware datetime, or `None` if any required route cannot be verified. The solver rejects unchecked candidates, shortens the meetup if required, and rejects counters that move the validated venue or extend the checked time. Without a feasible route it returns an explicit failure for the host to display and handle. The callback is private and the card receives only the public meetup schedule from the route check.
+- The host can also supply `report_lookup(report_id, verification_id)`, wired to the owner's `report_query`, returning `{"report": Report, "verification": Verification}`. When a verified report causes a re-plan, the card's `update_source` (also in `list_matches`) then says where the change came from, in fixed wording, for example: *"Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report."* The line is built only from enumerated fields (origin label, report kind, result, official status) plus a sanitised source name and its as-of time. The verification `explanation`, the claim and the reporter are never shown. It appears only when both IDs match the event and the report and check are `verified`. Otherwise, or if the lookup fails, the re-plan still happens and the card keeps its generic reason. The line is display-only and cannot change a plan.
 - Building consent is per member of a host-provisioned invited roster and can be withdrawn. Queries require the host's authorized group scope and return keyed pseudonyms/counts, not source member IDs. Production hosts must inject the same random pseudonym key from their secret store across workers; the local default key is process-local.
-- `venues.json` has 16 New Brunswick **candidate** places. They are intentionally marked unverified because hours, access and venue rules have not been reviewed. The matcher will not recommend them until a curator marks a record verified; tests use isolated verified fixtures. Do not call this a reviewed pilot venue catalog.
+- `venues.json` has 17 New Brunswick places. A curator review on 2026-12-07 ([venue-review.md](venue-review.md)) verified 8: the New Brunswick Free Public Library, the Zimmerli Art Museum, and Buccleuch, Boyd, Feaster, Pittman, Kossuth and Liberty Square parks. Each records its `source_url`, `verified_at`, `reviewer` and an `hours_note`. The other 9 are held with a `review_note` and are never recommended. The matcher recommends only records marked verified with verified hours. Hours are modelled as morning, afternoon and evening flags plus `closed_days` (the Zimmerli on Mon–Tue, the library on Sunday) and `closed_slots` (the library's Fri and Sat evenings), which the matcher enforces. Re-review by 2027-01-06.
 - Venue score: distance 50%, activity fit 30%, opening hours 20%. Weather is excluded because no forecast integration is implemented.
 - Deep Agents drafts friendly copy from an allowlist of aggregate fields. Its filesystem, execution and subagent tools are hidden; it has no approval or notification ability. The model is AWS Bedrock Converse and each request carries `requestMetadata.module=borough-buddy`.
 - `draft_member_counter(plan_id, version, request)` privately previews phrases like “busy until 3” or “start at 3 pm” for a signed-in participant. Borough Buddy parses the request locally and checks the shared window, plan version and venue rules. The host can wire `Service(counter_writer=draft_friendly_message)` for optional Bedrock copy using only the proposed group time and public venue. The resident must explicitly submit the structured counter through `respond`; model text cannot submit, approve or change it.
@@ -46,6 +49,8 @@ open /tmp/borough-buddy-route-replay.html
 
 The coordinator confirms version 2, processes a synthetic route report through the replay validator, clears member responses for version 3, then confirms only after all four members explicitly accept. The terminal prints the same stages. The replay uses fictional residents, venues and report references. The owner still needs to connect the durable event bus and render these cards in the shared app; a replay of an actual enRoute event also needs verification.
 
+Run `python3 modules/borough-buddy/replay.py --cross-group` from the repository root to see residents from two past groups receive a new proposal. The replay shows that three approvals create zero events and that a fourth approval creates the event.
+
 Generate the 50-item review sheet with:
 
 ```bash
@@ -56,7 +61,7 @@ Each synthetic case records its expected and observed result. For each row, huma
 
 ## Still required before the hackathon demo is complete
 
-1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.
+1. Reach 15–25 verified New Brunswick venues. Eight are verified; the held nine and further city parks need review. Step-free access is confirmed for two (the library and the Zimmerli, from their own accessibility pages). No venue is yet confirmed for `low-sensory`, `hearing-support` or `nearby-restroom`, so residents who need those get no proposal until a curator adds them with a source.
 2. Demonstrate the emitted group cards through the shared app. The host
    registration is ready for the owner's durable bus, web app, and MCP server.
 
@@ -80,9 +85,11 @@ under the coordinator's deterministic checks. No credentials are needed for the
 local deterministic path.
 
 For a dedicated Supabase project, apply `supabase/migrations/202612070001_borough_buddy.sql`
-`supabase/migrations/202612070002_coordinator_storage.sql` and
-`supabase/migrations/202612070003_runtime_card_delivery.sql` in order, followed by
-`supabase/seed.sql`. The seed loads the 16 candidates for review. The database
+`supabase/migrations/202612070002_coordinator_storage.sql`,
+`supabase/migrations/202612070003_runtime_card_delivery.sql` and
+`supabase/migrations/202612070004_venue_closed_days.sql` in order, followed by
+`supabase/seed.sql` and the curator review `supabase/venue_review_2026-12-07.sql`.
+The seed loads the 16 candidates for review. The database
 exposes only free, reviewed venues with current verified hours. A curator records
 the source and verification date before enabling a venue. Supabase Realtime can
 deliver card changes to authenticated clients, with reads scoped to the recipient.
@@ -120,14 +127,22 @@ To wire the coordinator into the shared host:
    A delivery can be repeated if the publisher succeeds and the acknowledgment
    fails. Consumers should dedupe by card ID, plan/version/sequence, or topic
    and its event identifiers as appropriate.
+4. Pass `register_discovery_job` to `install_cloud_service` with a callback that registers
+   the provided coordinator job in the owner's scheduler. Enable the job only for the
+   reviewed pilot. Refresh older matching profiles from onboarding so they have
+   exact availability for discovery. Use the existing host identity for `list_matches`, `respond`,
+   and `list_meetup_events`. The cards carry the confirmed event for accepted
+   members. The existing Render static demo and the separate Expo resident service
+   use independent runtimes and do not currently call this coordinator.
 
 Profiles, intents, plans, versioned responses, and building consent are stored
 behind a private schema. Each mutation locks the coordinator state row and
 commits its outgoing events in the same transaction. This uses one writer at a
 time for the pilot. The venue catalog and recipient-scoped card projections are
 the separate Data API surfaces. The hosted Supabase database is provisioned and
-its three migrations plus the candidate seed are applied. All 16 candidate
-venues remain unverified. The mobile app supports the project's default
+its three migrations plus the candidate seed are applied. The 2026-12-07 review
+is in `supabase/venue_review_2026-12-07.sql`; until a curator runs it against the
+hosted project, all 16 candidates there remain unverified. The mobile app supports the project's default
 magic-link template and validates callback sessions. The hosted project
 allowlists the standalone callback. Supabase's default mail sender only reaches project-team
 addresses and is limited to two messages per hour, so custom SMTP and the

@@ -10,11 +10,17 @@ The Codex Pro coordinator workflow proposes small private gatherings, requires e
 - Fastify API with Better Auth, Zod request validation, invite redemption, tenant-scoped event, chat, feedback, report/block, notification and push-token routes.
 - PostgreSQL 16/PostGIS schema with separate runtime roles, RLS, audited operator actions, scoped aggregate planner context, event publication policy, and forward-only SQL migrations.
 - pg-boss worker for weekly coordinator runs, invitation quorum and expiry, lifecycle transitions, message/feedback/reminder notices, quiet hours, weekly push limits, and Expo Push delivery.
-- Deterministic event planner that checks shared interests, exact compatible time windows, walking limits, accessibility, and verified free public venues. Bedrock can rank only those already-valid choices; malformed responses, provider errors, or a timeout fall back to the deterministic choice.
+- Deterministic event planner that checks shared interests, exact compatible time windows, walking limits, accessibility, and verified free public venues. Bedrock can rank only those already-valid choices; malformed responses, provider errors, or a timeout fall back to the deterministic choice. The resident counter preview can also use a no-tools Deep Agent for a short explanation of a validated later-time option; residents still submit the structured counter themselves.
 - Lifecycle re-planning that checks future agent meetups for venue changes. If the venue becomes unavailable, it proposes a currently verified alternative for the same time only when the original invitees still fit the rules, increments the plan version, clears stale approvals, and asks residents to respond again. If planning is paused or there is no valid replacement, it cancels the meetup with an explanation.
 - Draft venue details are visible only to the private invitation cohort so residents can review the public place and accessibility before responding.
 
-The planner does not use an external place or weather feed. No resident, venue, or event data is fabricated by the seed command. The resident TypeScript service uses Bedrock for bounded activity ranking; Deep Agents member-facing copy remains a separate integration to complete before describing the hosted resident app as using Deep Agents.
+The planner does not use an external place or weather feed. No resident, venue, or event data is fabricated by the seed command. The member-facing Deep Agent is disabled by default. Enable it with `BOROUGH_BUDDY_MEMBER_AGENT_ENABLED=true` and the API's Bedrock credential. It receives only activity tags, the shared proposed time, and public venue name and neighborhood; it has no visible tools or subagents, cannot submit or approve anything, and times out to a deterministic explanation.
+
+### Which database stack is current?
+
+Prisma is an ORM, not a database. The hosted resident service uses Supabase PostgreSQL/PostGIS and Drizzle for schema access and migrations. The separate legacy `server` demo uses Express and Prisma, with SQLite as its local default; it is not the hosted resident API.
+
+Fresh coordinator proposals now mix invitees from different prior confirmed meetup groups when those histories exist. The database chooses eligible residents from distinct groups before filling the remaining seats. It skips a new meetup if the only eligible residents are all from one prior group. A follow-up requested by enough attendees remains an opt-in invitation to that group.
 
 ## Repository layout
 

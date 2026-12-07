@@ -11,7 +11,8 @@ import re
 import secrets
 from zoneinfo import ZoneInfo
 
-from matching import PARTS, find_candidate_groups
+from matching import PARTS, distance_km, find_candidate_groups, group_violation, ineligible_reason
+from onboarding import INTEREST_TAGS, OnboardingRejected, PART_MINUTES, profile_from_onboarding
 from persistence import persisted
 from residents import INTERESTS
 from venues import find_suitable_venues, load_venues
@@ -19,6 +20,41 @@ from venues import find_suitable_venues, load_venues
 MIN_OPTED_IN = 15
 MAX_COUNTER_ROUNDS = 3
 LOCAL_TIMEZONE = ZoneInfo("America/New_York")
+DISCOVERY_DAYS = 7
+INTENT_FIELDS = {"intent_id", "user_id", "activity", "area", "window", "group_size",
+                 "constraints", "circle_id", "expires_at"}
+MEETUP_ACTIVITIES = set(INTERESTS) | set(INTEREST_TAGS.values())
+
+
+REPORT_KIND_WORDS = {"elevator_out": "elevator report", "flood": "flood report"}
+OFFICIAL_STANCE = {
+    "agrees": "agrees with the report",
+    "disagrees": "disagrees with the report",
+    "silent": "has no record either way",
+}
+_SOURCE_NAME_UNSAFE = re.compile(r"[^A-Za-z0-9 .,&()/'-]")
+
+
+def _clean_source_name(name):
+    """A short official source label; anything unusual is dropped, never echoed."""
+    if not isinstance(name, str) or _SOURCE_NAME_UNSAFE.search(name):
+        return None
+    cleaned = " ".join(name.split())
+    return cleaned if 0 < len(cleaned) <= 40 else None
+
+
+def _as_of_label(value):
+    """'22:38 ET on Dec 12' in New York time; None unless timezone-aware ISO."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.utcoffset() is None:
+        return None
+    local = moment.astimezone(LOCAL_TIMEZONE)
+    return f"{local:%H:%M} ET on {local:%b} {local.day}"
 
 
 def _local_window_start(window):
@@ -33,11 +69,20 @@ def window_slot(window):
     return f"{day}-{part}"
 
 
+def _meetup_time(value):
+    moment = datetime.fromisoformat(value)
+    return moment.astimezone(LOCAL_TIMEZONE) if moment.tzinfo else moment.replace(tzinfo=LOCAL_TIMEZONE)
+
+
 class Service:
     def __init__(self, venues=None, demo_circle_id=None, event_validator=None, event_sink=None,
                  clock=None, pseudonym_key=None, route_departure_limit=None, counter_writer=None,
-                 venue_loader=None, activity_planner=None, store=None):
+                 venue_loader=None, activity_planner=None, store=None, report_lookup=None):
         self.store = store
+        # Host-wired to the owner's report_query: (report_id, verification_id) ->
+        # {"report": Report, "verification": Verification}. Display-only; see
+        # _report_source_line.
+        self.report_lookup = report_lookup
         self.profiles = {}
         self.intents = {}
         self.plans = {}
@@ -117,6 +162,7 @@ class Service:
             if checked_route_change
             else "A member counterproposal requires a new plan review."
         ) if plan["version"] > 1 else None
+        update_source = plan.get("_update_source") if checked_route_change else None
 
         value = {
             "plan_id": plan["plan_id"],
@@ -126,6 +172,7 @@ class Service:
             "activity": plan.get("activity"),
             "suggested_activity": plan.get("suggested_activity"),
             "update_reason": update_reason,
+            "update_source": update_source,
             "venue": {
                 key: venue[key]
                 for key in ("venue_id", "name", "kind", "lat", "lon")
@@ -138,6 +185,10 @@ class Service:
             "my_status": my_status,
             "participant_status": participants,
         }
+        if plan.get("_fresh_group"):
+            event = self._meetup_event_for(plan, user_id)
+            if event:
+                value["event"] = event
         serialized = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         raw_hash = "sha256:" + hashlib.sha256(serialized.encode("utf-8")).hexdigest()
         place = {
@@ -180,7 +231,9 @@ class Service:
             kind = "alert"
             expires_at = (self.clock().astimezone(timezone.utc) + timedelta(days=7)).isoformat().replace("+00:00", "Z")
         elif plan["status"] == "confirmed":
-            title = "Your Borough Buddy meetup is confirmed"
+            title = ("Your Borough Buddy meetup is confirmed"
+                     if not plan.get("_fresh_group") or my_status == "accepted"
+                     else "This Borough Buddy invitation is closed")
             kind = "brief_item"
             expires_at = plan.get("end")
         elif plan["version"] > 1:
@@ -197,7 +250,9 @@ class Service:
             else "You opted into neighbor meetups; review this proposal and respond only if you want to join."
         )
         if plan["status"] == "confirmed":
-            why_mine = "The group reached its acceptance quorum. Check your own response before attending."
+            why_mine = ("The group reached its acceptance quorum. Check your own response before attending."
+                        if not plan.get("_fresh_group") or my_status == "accepted"
+                        else "The group has confirmed with the neighbors who accepted.")
         elif plan["status"] == "cancelled":
             why_mine = "This meetup will no longer take place."
         return {
@@ -225,15 +280,36 @@ class Service:
         self.profiles[profile["id"]] = profile
 
     @persisted(write=True)
+    def register_onboarding(self, user_id, onboarding, building, *, blocked_ids=(), suspended=False):
+        """Accept the resident API's onboarding fields for one signed-in user.
+
+        The host supplies user_id, the caller's one active building and block
+        list out-of-band. Hard rules are applied before the profile is stored;
+        a rejected record removes any earlier profile so a withdrawn consent or
+        attestation stops future matching at once.
+        """
+        try:
+            profile = profile_from_onboarding(user_id, onboarding, building,
+                                              blocked_ids=blocked_ids, suspended=suspended)
+        except OnboardingRejected as rejected:
+            if isinstance(user_id, str):
+                self.profiles.pop(user_id, None)
+            self.log.append(f"onboarding rejected: {rejected.code}")
+            return {"status": "rejected", "reason": rejected.code}
+        self.profiles[user_id] = profile
+        return {"status": "ok", "slots": len(profile["availability"])}
+
+    @persisted(write=True)
     def post_intent(self, intent):
         user = intent.get("user_id")
         if user not in self.profiles:
             return {"answer": None, "status": "unknown", "reason": "sign up first"}
         if not self.profiles[user].get("opted_in"):
             return {"answer": None, "status": "unknown", "reason": "opt in to groups first"}
+        intent = {key: value for key, value in intent.items() if key in INTENT_FIELDS}
         if intent["intent_id"] in self.intents:
             old = self.intents[intent["intent_id"]]
-            if old["user_id"] == user and old == intent:
+            if {key: old[key] for key in old if key in INTENT_FIELDS} == intent:
                 return {"answer": intent["intent_id"], "status": "ok", "reason": "we'll look for a group"}
             return {"answer": None, "status": "conflict", "reason": "intent id already used"}
         self.intents[intent["intent_id"]] = dict(intent)
@@ -254,8 +330,130 @@ class Service:
             return None
         return suggestion if isinstance(suggestion, str) and suggestion in choices else None
 
+    def _conflicts_with_meetup(self, user, start, end, *, exclude=None, fresh_only=False):
+        for plan in self.plans.values():
+            if (plan["plan_id"] == exclude or user not in plan["participants"]
+                    or (fresh_only and not plan.get("_fresh_group"))):
+                continue
+            if plan["status"] == "confirmed":
+                if user not in _current_approvals(plan):
+                    continue
+            elif (plan["status"] not in ("proposed", "changed") or self._past_cutoff(plan)
+                  or plan.get("responses", {}).get(user) == "decline"):
+                continue
+            if start < _meetup_time(plan["end"]) and _meetup_time(plan["start"]) < end:
+                return True
+        return False
+
+    def _fresh_window(self, intent, profile, slot):
+        try:
+            start, end = map(_meetup_time, intent["window"])
+            if intent.get("expires_at") and _meetup_time(intent["expires_at"]) <= self.clock():
+                return None
+        except (KeyError, TypeError, ValueError):
+            return None
+        day_start = start.replace(hour=0, minute=0, second=0, microsecond=0)
+        lo, hi = PART_MINUTES[slot.split("-", 1)[1]]
+        start, end = max(start, day_start + timedelta(minutes=lo)), min(end, day_start + timedelta(minutes=hi))
+        windows = profile.get("availability_windows")
+        if windows is not None:
+            weekday = (day_start.weekday() + 1) % 7
+            possible = [(max(start, day_start + timedelta(minutes=lower)),
+                         min(end, day_start + timedelta(minutes=upper)))
+                        for day, lower, upper in windows if day == weekday]
+            if not possible:
+                return None
+            start, end = max(possible, key=lambda span: (span[1] - span[0], -span[0].timestamp()))
+        if end <= start or start - timedelta(hours=48) <= self.clock():
+            return None
+        return start, end
+
+    def _fresh_venues(self, venue_records, profiles, activity):
+        needs = set().union(*(profile.get("accessibility", ()) for profile in profiles))
+        return [venue for venue in venue_records
+                if activity in (venue.get("good_for") or ())
+                and needs - {"step-free"} <= set(venue.get("accessibility") or ())
+                and all(distance_km(profile["home"], venue) <= profile["max_travel_km"]
+                        for profile in profiles)]
+
+    def _fresh_fit(self, group, by_user, windows, venues, earlier_groups):
+        ids = group["member_ids"]
+        members = set(ids)
+        if any(members <= earlier for earlier in earlier_groups):
+            return None
+        for user in ids:
+            size = by_user[user].get("group_size") or {}
+            if (not isinstance(size, dict) or type(size.get("min", 4)) is not int
+                    or type(size.get("max", 6)) is not int
+                    or not 4 <= size.get("min", 4) <= size.get("max", 6) <= 6
+                    or len(ids) > size.get("max", 6)):
+                return None
+        start, end = max(windows[u][0] for u in ids), min(windows[u][1] for u in ids)
+        if end <= start or any(self._conflicts_with_meetup(u, start, end) for u in ids):
+            return None
+        profiles = [self.profiles[u] for u in ids]
+        constraints = [by_user[u].get("constraints") or {} for u in ids]
+        indoor = any(c.get("indoor") for c in constraints)
+        step_free = any(c.get("step_free") for c in constraints) or any(
+            "step-free" in p.get("accessibility", ()) for p in profiles)
+        picks = find_suitable_venues(group, self._fresh_venues(venues, profiles, by_user[ids[0]]["activity"]),
+                                    slot=group["time_slots"][0], need_indoor=indoor,
+                                    need_step_free=step_free, limit=1)
+        if picks:
+            return start, end, picks[0], indoor, step_free
+        return None
+
     @persisted(write=True)
-    def form_groups(self):
+    def plan_neighbor_meetups(self):
+        """Run discovery for opted-in residents. Call from a trusted host job."""
+        now = self.clock().astimezone(LOCAL_TIMEZONE)
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        occupied = {member for plan in self.plans.values()
+                    if plan.get("_fresh_group") and (
+                        (plan["status"] in ("proposed", "changed") and not self._past_cutoff(plan))
+                        or (plan["status"] == "confirmed" and _meetup_time(plan["end"]) > now))
+                    for member in (plan["participants"] if plan["status"] != "confirmed"
+                                   else _current_approvals(plan))}
+        generated = set()
+        for profile in self.profiles.values():
+            building = profile.get("building_id")
+            if not building or profile["id"] in occupied or ineligible_reason(profile):
+                continue
+            for offset in range(DISCOVERY_DAYS + 1):
+                date = midnight + timedelta(days=offset)
+                weekday = (date.weekday() + 1) % 7
+                for day, lower, upper in profile.get("availability_windows", ()):
+                    if day != weekday:
+                        continue
+                    for part_from, part_to in PART_MINUTES.values():
+                        start = date + timedelta(minutes=max(lower, part_from))
+                        end = date + timedelta(minutes=min(upper, part_to))
+                        if end - start < timedelta(hours=1) or start <= now + timedelta(hours=48):
+                            continue
+                        window = [start.isoformat(), end.isoformat()]
+                        for activity in sorted(set(profile["interests"]) & MEETUP_ACTIVITIES):
+                            identity = json.dumps([profile["id"], activity, window], separators=(",", ":"))
+                            intent_id = "discovery_" + hmac.new(
+                                self.pseudonym_key, ("discovery\0" + identity).encode(), hashlib.sha256,
+                            ).hexdigest()
+                            if intent_id in self.intents:
+                                continue
+                            self.intents[intent_id] = {
+                                "intent_id": intent_id, "user_id": profile["id"], "area": building,
+                                "activity": activity, "window": window,
+                            }
+                            generated.add(intent_id)
+        try:
+            plans = self.form_groups(fresh=True, unavailable_users=occupied)
+        finally:
+            for intent_id in generated:
+                if not self.intents[intent_id].get("plan_id"):
+                    del self.intents[intent_id]
+        return {"proposals_created": len(plans)}
+
+    @persisted(write=True)
+    def form_groups(self, *, fresh=False, unavailable_users=()):
+        """Run matching. The host schedules fresh discovery for new-neighbor meetups."""
         venues = self._current_venues()
         if venues is None:
             venues = load_venues()
@@ -263,7 +461,10 @@ class Service:
         remaining_model_calls = 3
         buckets = {}
         for intent in sorted(self.intents.values(), key=lambda i: i["intent_id"]):
-            if intent.get("plan_id"):
+            if intent.get("plan_id") or intent["user_id"] in unavailable_users:
+                continue
+            profile = self.profiles.get(intent["user_id"])
+            if profile is None:
                 continue
             try:
                 window = intent["window"]
@@ -272,39 +473,83 @@ class Service:
             except (KeyError, IndexError, ValueError, TypeError):
                 self.log.append("Skipped an intent with an invalid time window.")
                 continue
-            key = (intent["activity"], intent["area"], date, slot, intent.get("circle_id"))
+            if fresh:
+                if (not isinstance(intent.get("activity"), str)
+                        or not isinstance(intent.get("area"), str)
+                        or not isinstance(intent.get("constraints") or {}, dict)
+                        or not profile.get("building_id") or ineligible_reason(profile)
+                        or slot not in profile["availability"]
+                        or intent["activity"] not in profile["interests"]
+                        or intent["activity"] not in MEETUP_ACTIVITIES):
+                    continue
+                window = self._fresh_window(intent, profile, slot)
+                if window is None or self._conflicts_with_meetup(intent["user_id"], *window):
+                    continue
+            key = (intent["activity"], intent["area"], date, slot,
+                   None if fresh else intent.get("circle_id"),
+                   profile.get("building_id") if fresh else None)
             buckets.setdefault(key, []).append(intent)
         new = []
-        for (activity, area, _date, slot, circle), intents in sorted(buckets.items(), key=lambda kv: str(kv[0])):
-            users = sorted({i["user_id"] for i in intents})
+        invited = set()
+        ordered = sorted(buckets.items(), key=lambda item: (item[0][2], str(item[0])) if fresh else str(item[0]))
+        for (activity, area, _date, slot, circle, building), intents in ordered:
+            by_user = {i["user_id"]: i for i in intents
+                       if not i.get("plan_id") and (not fresh or i["user_id"] not in invited)}
+            users = sorted(by_user)
             demo_circle = bool(circle and circle == self.demo_circle_id and len(users) == 4)
             if demo_circle:
                 self.log.append(f"{activity}/{area}/{slot}: demo circle {circle}, exempt from the {MIN_OPTED_IN}-person rule")
             elif len(users) < MIN_OPTED_IN:
-                self.log.append(f"{activity}/{area}/{slot}: {len(users)} of {MIN_OPTED_IN} opted in, no group yet")
+                if not fresh:
+                    self.log.append(f"{activity}/{area}/{slot}: {len(users)} of {MIN_OPTED_IN} opted in, no group yet")
                 continue
             people = [dict(self.profiles[u], availability=[slot], interests=sorted(set(self.profiles[u]["interests"]) | {activity}))
                       for u in users if slot in self.profiles[u].get("availability", ()) or demo_circle]
-            by_user = {i["user_id"]: i for i in intents}
-            for group in find_candidate_groups(people):
+            windows = {u: self._fresh_window(by_user[u], self.profiles[u], slot) for u in users} if fresh else {}
+            earlier_groups = [set(p["participants"]) for p in self.plans.values()
+                              if p["status"] == "confirmed" or (
+                                  p["status"] in ("proposed", "changed") and not self._past_cutoff(p)
+                              )] if fresh else []
+            fits = {}
+
+            def eligible_group(candidate, final):
+                members = tuple(candidate["member_ids"])
+                if members not in fits:
+                    fits[members] = self._fresh_fit(candidate, by_user, windows, venues, earlier_groups)
+                return fits[members] is not None and (not final or all(
+                    len(members) >= (by_user[u].get("group_size") or {}).get("min", 4)
+                    for u in members))
+
+            for group in find_candidate_groups(people, eligible_group=eligible_group if fresh else None):
                 ids = group["member_ids"]
-                constraints = [by_user[u].get("constraints", {}) for u in ids]
-                picks = find_suitable_venues(group, venues, slot=slot,
-                    need_indoor=any(c.get("indoor") for c in constraints),
-                    need_step_free=any(c.get("step_free") for c in constraints), limit=1)
-                if not picks:
-                    self.log.append(f"{group['candidate_id']}: no eligible free venue open {slot} nearby")
-                    continue
-                try:
-                    starts = [datetime.fromisoformat(by_user[u]["window"][0]) for u in ids]
-                    ends = [datetime.fromisoformat(by_user[u]["window"][1]) for u in ids]
-                    common_start, common_end = max(starts), min(ends)
-                    if common_end <= common_start:
-                        self.log.append(f"{group['candidate_id']}: no exact shared time window")
+                if fresh:
+                    common_start, common_end, venue, need_indoor, need_step_free = fits[tuple(ids)]
+                else:
+                    constraints = [by_user[u].get("constraints", {}) for u in ids]
+                    need_indoor = any(c.get("indoor") for c in constraints)
+                    needs = set().union(*(self.profiles[u].get("accessibility", ()) for u in ids))
+                    need_step_free = any(c.get("step_free") for c in constraints) or "step-free" in needs
+                    eligible = [v for v in venues if needs - {"step-free"} <= set(v.get("accessibility", ()))]
+                    picks = find_suitable_venues(group, eligible, slot=slot, need_indoor=need_indoor,
+                                                need_step_free=need_step_free, limit=1)
+                    if not picks:
+                        self.log.append(f"{group['candidate_id']}: no eligible free venue open {slot} nearby")
                         continue
-                except (KeyError, ValueError, TypeError):
-                    self.log.append(f"{group['candidate_id']}: invalid time window")
-                    continue
+                    venue = picks[0]
+                    try:
+                        starts = [datetime.fromisoformat(by_user[u]["window"][0]) for u in ids]
+                        ends = [datetime.fromisoformat(by_user[u]["window"][1]) for u in ids]
+                        common_start, common_end = max(starts), min(ends)
+                        if common_end <= common_start:
+                            self.log.append(f"{group['candidate_id']}: no exact shared time window")
+                            continue
+                    except (KeyError, ValueError, TypeError):
+                        self.log.append(f"{group['candidate_id']}: invalid time window")
+                        continue
+                    if any(self._conflicts_with_meetup(u, _meetup_time(common_start.isoformat()),
+                                                       _meetup_time(common_end.isoformat()), fresh_only=True)
+                           for u in ids):
+                        continue
                 # A recurring cohort must never replace the previous plan or
                 # make an older version's actions apply to a new gathering.
                 intent_ids = sorted(by_user[user]["intent_id"] for user in ids)
@@ -313,18 +558,23 @@ class Service:
                     self.pseudonym_key, ("meetup\0" + identity).encode(), hashlib.sha256,
                 ).hexdigest()[:32]
                 plan = {"plan_id": plan_id, "kind": "meetup", "version": 1,
-                    "participants": ids, "venue_id": picks[0]["venue_id"],
+                    "participants": ids, "venue_id": venue["venue_id"],
                     "start": common_start.isoformat(), "end": common_end.isoformat(), "legs": None,
                     "checks": [], "status": "proposed", "stage": "invite",
                     "quorum": min(4, len(ids)),
                     "respond_by": (common_start - timedelta(hours=48)).isoformat(),
                     "activity": activity,
-                    "venue": picks[0], "why": group["activity_tags"],
-                    "approvals": [], "responses": {}, "round": 0,
+                    "venue": venue, "why": group["activity_tags"],
+                    "approvals": [], "approved_versions": {}, "responses": {}, "round": 0,
                     "_candidate": group, "_slot": slot,
-                    "_need_indoor": any(c.get("indoor") for c in constraints),
-                    "_need_step_free": any(c.get("step_free") for c in constraints),
+                    "_need_indoor": need_indoor,
+                    "_need_step_free": need_step_free,
                     "_countered_by": [], "_counter_rounds": 0, "_route_changes": set()}
+                if fresh:
+                    plan.update(_fresh_group=True, _building_id=building,
+                                _original_window=[common_start.isoformat(), common_end.isoformat()])
+                    plan["quorum"] = max((by_user[u].get("group_size") or {}).get("min", 4) for u in ids)
+                    invited.update(ids)
                 if self.activity_planner and remaining_model_calls:
                     remaining_model_calls -= 1
                     suggestion = self._suggest_activity(ids, venues_by_id[plan["venue_id"]])
@@ -339,6 +589,41 @@ class Service:
                     "reason": "Shared activity, time and public venue.", "ts": self._timestamp()})
                 self._publish_plan_cards(plan)
         return new
+
+    def _fresh_plan_venues(self, plan, members, start, end):
+        profiles = [self.profiles.get(user) for user in members]
+        if any(p is None or ineligible_reason(p)
+               or p.get("building_id") != plan["_building_id"]
+               or plan["activity"] not in p["interests"]
+               or plan["_slot"] not in p["availability"] for p in profiles):
+            return []
+        if group_violation(profiles) or any(
+            self._conflicts_with_meetup(user, start, end, exclude=plan["plan_id"]) for user in members
+        ):
+            return []
+        for profile in profiles:
+            if "availability_windows" not in profile:
+                continue
+            day_start = start.replace(hour=0, minute=0, second=0, microsecond=0)
+            weekday = (start.weekday() + 1) % 7
+            if not any(day == weekday and day_start + timedelta(minutes=lo) <= start
+                       and end <= day_start + timedelta(minutes=hi)
+                       for day, lo, hi in profile["availability_windows"]):
+                return []
+        records = self._current_venues()
+        venues = self._fresh_venues(load_venues() if records is None else records, profiles, plan["activity"])
+        return find_suitable_venues(
+            plan["_candidate"], venues, slot=plan["_slot"], need_indoor=plan["_need_indoor"],
+            need_step_free=plan["_need_step_free"] or any("step-free" in p.get("accessibility", ()) for p in profiles),
+            limit=len(venues),
+        )
+
+    @staticmethod
+    def _meetup_event_for(plan, user_id):
+        event = plan.get("_confirmed_event")
+        if plan["status"] != "confirmed" or not event or user_id not in _current_approvals(plan):
+            return None
+        return event
 
     @persisted(write=True)
     def respond(self, plan_id, user_id, choice, version, counter=None):
@@ -383,14 +668,21 @@ class Service:
             self._publish_plan_cards(plan)
             return {"status": "ok", "version": plan["version"], "choice": "counter"}
         plan["responses"][user_id] = choice
+        approved_versions = plan.setdefault("approved_versions", {})
         if choice == "accept":
             plan["approvals"] = sorted(set(plan["approvals"]) | {user_id})
+            approved_versions[user_id] = plan["version"]
         else:
             plan["approvals"] = [u for u in plan["approvals"] if u != user_id]
+            approved_versions.pop(user_id, None)
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
             "round": plan["round"], "seq": self._next_negotiation_seq(plan_id), "actor": "member",
             "kind": "approve" if choice == "accept" else "decision",
             "text": "Response recorded.", "reason": "", "ts": self._timestamp()})
+        if plan.get("_fresh_group"):
+            result = self.solve_group(plan_id, actor_id=user_id)
+            if result["status"] != "waiting":
+                return {**result, "choice": choice}
         self._publish_plan_cards(plan)
         return {"status": "ok", "version": plan["version"], "choice": choice}
 
@@ -407,10 +699,34 @@ class Service:
             plan["status"] = "cancelled"
             self._publish_plan_cards(plan)
             return {"status": "cancelled", "version": plan["version"], "reason": "response deadline passed"}
-        # Only approvals for the currently displayed version count.
-        approvals = sorted(set(plan["approvals"]) & set(plan["participants"]))
+        # Only approvals for the currently displayed version count. Each accept
+        # records the version it was given for, so an approval can never carry
+        # over to a later version even if a code path forgets to clear it.
+        approvals = _current_approvals(plan)
         if len(approvals) >= plan["quorum"]:
-            if self.venue_loader and not any(
+            if plan.get("_fresh_group"):
+                allowed = self._fresh_plan_venues(plan, approvals, _meetup_time(plan["start"]),
+                                                  _meetup_time(plan["end"]))
+                venue = next((v for v in allowed if v["venue_id"] == plan["venue_id"]), None)
+                if venue is None:
+                    plan["status"] = "cancelled"
+                    self._publish_plan_cards(plan)
+                    return {"status": "cancelled", "version": plan["version"],
+                            "reason": "the meetup no longer meets group or venue requirements"}
+                plan["_confirmed_event"] = {
+                    "event_id": "meetup_" + plan_id.removeprefix("plan_"),
+                    "group_id": plan_id, "plan_id": plan_id, "version": plan["version"],
+                    "activity": plan["activity"], "start": plan["start"], "end": plan["end"],
+                    "venue": {key: venue[key] for key in ("venue_id", "name", "kind", "lat", "lon", "indoor")
+                              if key in venue},
+                }
+            elif any(self._conflicts_with_meetup(
+                user, _meetup_time(plan["start"]), _meetup_time(plan["end"]), fresh_only=True
+            ) for user in approvals):
+                plan["status"] = "cancelled"
+                self._publish_plan_cards(plan)
+                return {"status": "cancelled", "version": plan["version"], "reason": "a meetup time conflicts"}
+            elif self.venue_loader and not any(
                 v["venue_id"] == plan["venue_id"] and v.get("verified") is True
                 and v.get("opening_hours_verified") is True and v.get("free") is True
                 for v in self._current_venues()
@@ -470,7 +786,15 @@ class Service:
         except (KeyError, ValueError):
             return None
         # A counter may narrow the originally offered interval but cannot extend it.
-        intent_windows = [i["window"] for i in self.intents.values() if i.get("plan_id") == plan["plan_id"]]
+        if plan.get("_fresh_group"):
+            try:
+                start, end = _meetup_time(start.isoformat()), _meetup_time(end.isoformat())
+                lower, upper = map(_meetup_time, plan["_original_window"])
+            except (TypeError, ValueError):
+                return None
+            intent_windows = [[lower.isoformat(), upper.isoformat()]]
+        else:
+            intent_windows = [i["window"] for i in self.intents.values() if i.get("plan_id") == plan["plan_id"]]
         if not intent_windows:
             return None
         lower = max(datetime.fromisoformat(w[0]) for w in intent_windows)
@@ -492,8 +816,9 @@ class Service:
             # Preserve the route check. Narrowing the current time is allowed.
             if venue_id != plan["venue_id"] or start < previous_start or end > previous_end:
                 return None
-        allowed = find_suitable_venues(plan.get("_candidate"), self._current_venues(), slot=plan.get("_slot"),
-            need_indoor=plan.get("_need_indoor", False), need_step_free=plan.get("_need_step_free", False), limit=25)
+        allowed = (self._fresh_plan_venues(plan, plan["participants"], start, end) if plan.get("_fresh_group")
+                   else find_suitable_venues(plan.get("_candidate"), self._current_venues(), slot=plan.get("_slot"),
+                         need_indoor=plan.get("_need_indoor", False), need_step_free=plan.get("_need_step_free", False), limit=25))
         venue = next((v for v in allowed if v["venue_id"] == venue_id), None)
         return (start, end, venue) if venue else None
 
@@ -538,11 +863,14 @@ class Service:
         # Re-rank from the existing synthetic/aggregate candidate using the saved slot.
         # Public venue IDs and source fields come from our local catalogue, never event text.
         candidate = plan.get("_candidate")
-        alternatives = find_suitable_venues(candidate, self._current_venues(), slot=plan.get("_slot"),
-            need_indoor=plan.get("_need_indoor", False),
-            need_step_free=plan.get("_need_step_free", False), limit=25) if candidate else []
         start = datetime.fromisoformat(plan["start"])
         end = datetime.fromisoformat(plan["end"])
+        if plan.get("_fresh_group"):
+            alternatives = self._fresh_plan_venues(plan, plan["participants"], start, end)
+        else:
+            alternatives = find_suitable_venues(candidate, self._current_venues(), slot=plan.get("_slot"),
+                need_indoor=plan.get("_need_indoor", False),
+                need_step_free=plan.get("_need_step_free", False), limit=25) if candidate else []
         end_zone = end.tzinfo or LOCAL_TIMEZONE
         alternative = None
         for venue in alternatives:
@@ -564,6 +892,7 @@ class Service:
         plan["venue"] = alternative
         plan["end"] = min(end, cutoff).isoformat()
         plan["_route_replanned"] = True
+        plan.pop("_confirmed_event", None)
         plan["version"] += 1
         plan["status"], plan["stage"] = "changed", "reveal"
         plan["approvals"] = []
@@ -576,6 +905,8 @@ class Service:
         plan["checks"] = [{"type": "route_affected", "severity": severity,
             "change_id": change_id, "report_id": report_id,
             "verification_id": verification_id}]
+        plan["_update_source"] = (self._report_source_line(report_id, verification_id)
+                                  if cause == "report" else None)
         plan["change_summary"] = "A route change requires a new plan review."
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
             "round": plan["round"], "seq": self._next_negotiation_seq(plan_id), "actor": "city",
@@ -583,6 +914,49 @@ class Service:
             "reason": "Re-planned after a route update.", "ts": self._timestamp()})
         self._publish_plan_cards(plan)
         return {"status": "changed", "version": plan["version"], "reason": "fresh approvals required"}
+
+    def _report_source_line(self, report_id, verification_id):
+        """One careful, display-only sentence about the checked report behind a re-plan.
+
+        Built only from fixed templates and enumerated fields of the owner's record:
+        the report's origin label, its kind, the verification result, the official
+        source name (sanitised) and its as-of time. Free text such as the
+        verification explanation, the claim or the reporter is never used. Any
+        mismatch or failure returns None and the card keeps its generic reason.
+        """
+        if not self.report_lookup:
+            return None
+        try:
+            found = self.report_lookup(report_id, verification_id)
+        except Exception:
+            return None
+        if not isinstance(found, dict):
+            return None
+        report, check = found.get("report"), found.get("verification")
+        if not isinstance(report, dict) or not isinstance(check, dict):
+            return None
+        if (report.get("report_id") != report_id or check.get("verification_id") != verification_id
+                or check.get("report_id") != report_id):
+            return None
+        if report.get("state") != "verified" or check.get("result") != "verified":
+            return None
+        origin = report.get("origin")
+        if report.get("replayed") is True:
+            origin = "replayed"
+        if origin not in ("replayed", "builder", "live"):
+            return None
+        kind = REPORT_KIND_WORDS.get(report.get("kind"), "report")
+        line = f"Re-planned after a {origin} {kind}, checked as verified."
+        stance = OFFICIAL_STANCE.get(check.get("official_status"))
+        for source in check.get("sources") or ():
+            if not isinstance(source, dict):
+                continue
+            name = _clean_source_name(source.get("name"))
+            as_of = _as_of_label(source.get("as_of"))
+            if name and as_of and stance:
+                line += f" {name}, as of {as_of}: {stance}."
+                break
+        return line
 
     @persisted(write=True)
     def register_building_group(self, group_id, bin_name, members):
@@ -628,8 +1002,15 @@ class Service:
         """Return this person's plans with private planner fields stripped."""
         return [self._public_plan(p, user_id) for _, p in sorted(self.plans.items()) if user_id in p["participants"]]
 
+    @persisted()
+    def list_meetup_events(self, user_id):
+        """Return confirmed events for their accepted members only."""
+        events = [event for plan in self.plans.values() if (event := self._meetup_event_for(plan, user_id))]
+        return sorted(events, key=lambda event: (event["start"], event["event_id"]))
+
     def _public_plan(self, plan, user_id):
-        hidden = {"approvals", "responses", "round", "change_summary", "_countered_by", "_counter_rounds"}
+        hidden = {"approvals", "approved_versions", "responses", "round", "change_summary",
+                  "_countered_by", "_counter_rounds"}
         public = {k: v for k, v in plan.items() if k not in hidden and not k.startswith("_")}
         statuses = {}
         my_status = "waiting"
@@ -650,6 +1031,7 @@ class Service:
         public["member_status"] = statuses
         public["my_participant_id"] = self._plan_pseudonym(plan["plan_id"], user_id)
         public["my_status"] = my_status
+        public["update_source"] = plan.get("_update_source")
         return public
 
 
@@ -677,6 +1059,12 @@ def list_matches(*, actor_id=None):
     if not actor_id:
         return []
     return _default_service.list_matches(actor_id)
+
+
+def list_meetup_events(*, actor_id=None):
+    if not actor_id:
+        return []
+    return _default_service.list_meetup_events(actor_id)
 
 
 def respond(plan_id, choice, version, counter=None, *, actor_id=None):
@@ -714,6 +1102,15 @@ def _route_affected_handler(payload):
 
 
 handlers = {"route.affected": _route_affected_handler}
+
+
+def _current_approvals(plan):
+    """Participants whose recorded approval is for the plan's current version."""
+    versions = plan.get("approved_versions")
+    current = set(plan["approvals"]) & set(plan["participants"])
+    if versions is not None:  # plans saved before versioned approvals have none
+        current = {u for u in current if versions.get(u) == plan["version"]}
+    return sorted(current)
 
 
 def _requested_start(request, start, end):

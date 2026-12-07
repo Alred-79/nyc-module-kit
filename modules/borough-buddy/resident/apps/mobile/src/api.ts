@@ -119,13 +119,15 @@ export const api = {
     delayMinutes: 30 | 60 | 90,
     submit: boolean,
   ) =>
-    request<{ version: number; startsAt: string; endsAt: string }>(
-      `/events/${eventId}/counter`,
-      {
-        method: "POST",
-        body: JSON.stringify({ version, delayMinutes, submit }),
-      },
-    ),
+    request<{
+      version: number;
+      startsAt: string;
+      endsAt: string;
+      assistance?: { text: string; source: "deep_agent" | "fallback" };
+    }>(`/events/${eventId}/counter`, {
+      method: "POST",
+      body: JSON.stringify({ version, delayMinutes, submit }),
+    }),
   withdrawInvitation: (eventId: string) =>
     request<{ withdrawn: boolean }>(`/events/${eventId}/invitation/withdraw`, {
       method: "POST",

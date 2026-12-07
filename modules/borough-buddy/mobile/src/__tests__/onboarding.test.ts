@@ -1,5 +1,6 @@
 import { createEmptyProfile } from '@/api/mockData';
 import {
+  aboutYouStepSchema,
   consentStepSchema,
   firstIncompleteStep,
   identityStepSchema,
@@ -16,6 +17,9 @@ const answered = {
   area: 'st_marks' as const,
   interests: ['board_games' as const, 'photography' as const],
   availability: [{ day: 'sat' as const, block: 'morning' as const }],
+  currentHobbies: 'Reading and hiking',
+  dreamActivity: 'Skydiving',
+  idealCompanions: 'Kind and adventurous people',
 };
 
 describe('onboarding step schemas', () => {
@@ -31,9 +35,10 @@ describe('onboarding step schemas', () => {
     ).toBe('Ana');
   });
 
-  it('requires an area, at least two interests and explicit invite consent', () => {
+  it('requires an area, at least two interests, the about-you answers, and explicit invite consent', () => {
     expect(neighborhoodStepSchema.safeParse({}).success).toBe(false);
     expect(interestsStepSchema.safeParse({ interests: ['board_games'] }).success).toBe(false);
+    expect(aboutYouStepSchema.safeParse({ currentHobbies: '' }).success).toBe(false);
     expect(
       consentStepSchema.safeParse({ meetupInviteConsent: false, notificationsEnabled: true })
         .success,
@@ -55,6 +60,7 @@ describe('onboarding resume', () => {
 
   it('never resumes past a required answer that is missing', () => {
     expect(resumeStep({ ...answered, interests: [] }, 'environment')).toBe('interests');
+    expect(resumeStep({ ...answered, currentHobbies: '' }, 'environment')).toBe('about-you');
     expect(firstIncompleteStep(answered)).toBeNull();
   });
 });

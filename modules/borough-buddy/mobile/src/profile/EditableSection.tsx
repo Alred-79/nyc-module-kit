@@ -3,20 +3,21 @@ import { StyleSheet, View } from 'react-native';
 
 import type { UpdateProfileInput } from '@/api/contracts';
 import { userMessageFor } from '@/api/errors';
-import { useUpdateProfile } from '@/api/queries';
+import { useUpdatePersonalization, useUpdateProfile } from '@/api/queries';
 import { AppText, Badge, Button, Card } from '@/components';
 import { spacing } from '@/theme/tokens';
 
-/** Edit/cancel/save state for one profile section. Saves go through `useUpdateProfile`. */
-export function useSectionSave() {
-  const updateProfile = useUpdateProfile();
+function useEditableState(
+  saveFn: (input: UpdateProfileInput) => Promise<unknown>,
+  saving: boolean,
+) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const save = async (input: UpdateProfileInput) => {
     setError(null);
     try {
-      await updateProfile.mutateAsync(input);
+      await saveFn(input);
       setEditing(false);
     } catch (e) {
       setError(userMessageFor(e));
@@ -25,7 +26,7 @@ export function useSectionSave() {
 
   return {
     editing,
-    saving: updateProfile.isPending,
+    saving,
     error,
     save,
     startEditing: () => {
@@ -37,6 +38,21 @@ export function useSectionSave() {
       setEditing(false);
     },
   };
+}
+
+/** Edit/cancel/save state for a profile section backed by `PUT /me/profile`. */
+export function useSectionSave() {
+  const updateProfile = useUpdateProfile();
+  return useEditableState((input) => updateProfile.mutateAsync(input), updateProfile.isPending);
+}
+
+/** Edit/cancel/save state for the focused `PUT /me/personalization` section. */
+export function usePersonalizationSave() {
+  const updatePersonalization = useUpdatePersonalization();
+  return useEditableState(
+    (input) => updatePersonalization.mutateAsync(input),
+    updatePersonalization.isPending,
+  );
 }
 
 export interface EditableSectionProps {

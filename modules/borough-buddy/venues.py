@@ -1,7 +1,8 @@
 """Pick reviewed free public places for a group to meet. Deterministic.
 
 Score (out of 100): distance 50, activity fit 30, opening-hours fit 20.
-Hard rules: free, open at the chosen time slot, within walking distance of the
+Hard rules: free, open at the chosen time slot (part of day, and not a weekday
+in closed_days or a slot in closed_slots), within walking distance of the
 group's meeting area, indoor or step-free when the group asks for it. Weather is
 not ranked because no forecast feed is implemented.
 
@@ -23,8 +24,28 @@ def load_venues(path=VENUES_FILE):
     return json.loads(Path(path).read_text(encoding="utf-8"))["venues"]
 
 
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
 def _part(slot):
     return slot.split("-", 1)[1]
+
+
+def _day(slot):
+    return slot.split("-", 1)[0]
+
+
+def is_open(venue, slot):
+    """Open in this part of the day, not on a closed weekday, and not a closed slot.
+
+    closed_days lists whole weekdays ("mon"); closed_slots lists single slots
+    ("fri-evening") for venues that close early on some days.
+    """
+    if _day(slot) in (venue.get("closed_days") or ()):
+        return False
+    if slot in (venue.get("closed_slots") or ()):
+        return False
+    return bool(venue.get("open", {}).get(_part(slot)))
 
 
 def find_suitable_venues(group, venues=None, slot=None, max_km=MAX_WALK_KM,
@@ -48,7 +69,7 @@ def find_suitable_venues(group, venues=None, slot=None, max_km=MAX_WALK_KM,
             continue
         if need_step_free and v.get("step_free") is not True:
             continue
-        when = next((s for s in slots if v.get("open", {}).get(_part(s))), None)
+        when = next((s for s in slots if is_open(v, s)), None)
         if when is None:
             continue
         d = distance_km(centre, v)

@@ -90,6 +90,15 @@ export const AuthSessionSchema = z.object({
 });
 export type AuthSession = z.infer<typeof AuthSessionSchema>;
 
+/** Free-text answers that give the matcher more context. Private to the signed-in user. */
+export const PersonalizationFieldsSchema = z.object({
+  currentHobbies: z.string().trim().max(500),
+  dreamActivity: z.string().trim().max(500),
+  idealCompanions: z.string().trim().max(500),
+  additionalContext: z.string().trim().max(500),
+});
+export type PersonalizationFields = z.infer<typeof PersonalizationFieldsSchema>;
+
 const UserProfileFields = z.object({
   id: Id,
   firstName: z.string().trim().max(40),
@@ -104,6 +113,7 @@ const UserProfileFields = z.object({
   meetupInviteConsent: z.boolean(),
   notificationsEnabled: z.boolean(),
   onboardingCompleted: z.boolean(),
+  ...PersonalizationFieldsSchema.shape,
 });
 
 export const MIN_INTERESTS = 2;
@@ -121,6 +131,9 @@ export const UserProfileSchema = UserProfileFields.superRefine((profile, ctx) =>
   if (profile.area === null) missing.push('area');
   if (profile.interests.length < MIN_INTERESTS) missing.push('interests');
   if (profile.availability.length === 0) missing.push('availability');
+  if (profile.currentHobbies.length === 0) missing.push('currentHobbies');
+  if (profile.dreamActivity.length === 0) missing.push('dreamActivity');
+  if (profile.idealCompanions.length === 0) missing.push('idealCompanions');
   for (const field of missing) {
     ctx.addIssue({
       code: 'custom',
@@ -133,6 +146,10 @@ export type UserProfile = z.infer<typeof UserProfileSchema>;
 
 export const UpdateProfileInputSchema = UserProfileFields.omit({ id: true }).partial();
 export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>;
+
+/** Focused update used by the Profile → “In your own words” section. */
+export const UpdatePersonalizationInputSchema = PersonalizationFieldsSchema.partial();
+export type UpdatePersonalizationInput = z.infer<typeof UpdatePersonalizationInputSchema>;
 
 /** What other group members see. Zero PII: no area, coordinates, age, availability or feedback. */
 export const PublicMemberSummarySchema = z.strictObject({
@@ -238,6 +255,23 @@ export const SafetyActionResponseSchema = z.object({
 export type SafetyActionResponse = z.infer<typeof SafetyActionResponseSchema>;
 
 // ---------- Display labels (UI only) ----------
+
+export const personalizationQuestions = {
+  currentHobbies: 'What are your favorite hobbies right now?',
+  dreamActivity:
+    'Describe an activity that you would love to do but haven’t had the chance to do yet.',
+  idealCompanions: 'What type of person do you think you would blend with the most?',
+  additionalContext: 'Do you have any other information that could help us find you better events?',
+} as const;
+
+export const personalizationLabels = {
+  currentHobbies: 'Favorite hobbies right now',
+  dreamActivity: 'Something you’d love to try',
+  idealCompanions: 'Who you’d blend with',
+  additionalContext: 'Anything else that helps',
+} as const;
+
+export type PersonalizationField = keyof typeof personalizationQuestions;
 
 export const neighborhoodAreaLabels: Record<NeighborhoodArea, string> = {
   alphabet_city: 'Alphabet City',

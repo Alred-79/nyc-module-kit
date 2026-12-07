@@ -6,6 +6,7 @@ import { feedbackInputSchema, profileInputSchema } from "@boroughbuddy/shared";
 import { requireResident, type AuthenticatedRequest } from "./context.js";
 import { v7 } from "uuid";
 import { z } from "zod";
+import { draftCounterAssistance } from "./member-assistance.js";
 
 class HttpError extends Error {
   constructor(
@@ -604,7 +605,7 @@ export function registerRoutes(app: FastifyInstance): void {
         "Choose a later meetup time.",
       );
     try {
-      const result = await withMember(userId, async (client) => {
+      const result = await withMember(userId, async (client, buildingId) => {
         const { rows } = await client.query(
           "select public.counter_meetup_time($1, $2, $3, $4) as result",
           [
@@ -614,9 +615,36 @@ export function registerRoutes(app: FastifyInstance): void {
             body.data.submit,
           ],
         );
-        return rows[0]?.result;
+        const counter = rows[0]?.result;
+        if (body.data.submit || !counter) return { counter };
+        const event = await client.query(
+          "select e.activity_tags, e.timezone, coalesce(a.name, f.name, 'the public meetup place') as venue_name, coalesce(a.neighborhood, pa.name) as neighborhood from events e join buildings b on b.id = e.building_id join pilot_areas pa on pa.id = b.pilot_area_id left join amenities a on a.id = e.amenity_id left join facilities f on f.id = e.facility_id where e.id = $1 and e.building_id = $2 and exists (select 1 from event_invites i where i.event_id = e.id and i.building_id = e.building_id and i.user_id = $3 and i.status in ('pending', 'accepted'))",
+          [params.data.id, buildingId, userId],
+        );
+        const row = event.rows[0];
+        return {
+          counter,
+          context: row
+            ? {
+                activityTags: row.activity_tags,
+                sharedTime: new Intl.DateTimeFormat("en-US", {
+                  weekday: "long",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  timeZone: row.timezone,
+                  timeZoneName: "short",
+                }).format(new Date(counter.startsAt)),
+                publicVenue: row.venue_name,
+                neighborhood: row.neighborhood,
+              }
+            : null,
+        };
       });
-      return reply.send({ data: result });
+      if (!result?.counter || body.data.submit || !result.context) {
+        return reply.send({ data: result?.counter });
+      }
+      const assistance = await draftCounterAssistance(result.context);
+      return reply.send({ data: { ...result.counter, assistance } });
     } catch (error) {
       if (error instanceof Error && "code" in error) {
         if (error.code === "P0002")

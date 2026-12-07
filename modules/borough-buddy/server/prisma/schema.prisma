@@ -1,0 +1,162 @@
+// Borough Buddy server schema. SQLite for zero-config local dev; switch `provider`
+// to "postgresql" (and set DATABASE_URL) for a real deployment.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id      String  @id
+  email   String  @unique
+  tagline String  @default("")
+  isDemo  Boolean @default(false)
+
+  // Profile fields (mirrors UserProfile in the mobile contracts).
+  firstName            String  @default("")
+  ageEligible22To35    Boolean @default(false)
+  area                 String?
+  availability         String  @default("[]") // JSON {day,block}[]
+  preferredGroupSize   Int     @default(5)
+  maxWalkMinutes       Int     @default(10)
+  indoorOutdoor        String  @default("either")
+  meetupInviteConsent  Boolean @default(false)
+  notificationsEnabled Boolean @default(true)
+  onboardingCompleted  Boolean @default(false)
+  blockedUserIds       String  @default("[]") // JSON string[]
+
+  // Free-text self-description used as context for group matching. Private to the user.
+  currentHobbies    String @default("")
+  dreamActivity     String @default("")
+  idealCompanions   String @default("")
+  additionalContext String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  interests     Interest[]     @relation("UserInterests")
+  sessions      Session[]
+  memberships   GroupMember[]
+  rsvps         Rsvp[]
+  safetyActions SafetyAction[]
+}
+
+model Session {
+  token     String   @id
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Legacy location model retained for old records; Meetups now point at Place.
+model Venue {
+  id                String  @id
+  name              String
+  type              String
+  neighborhoodLabel String
+  approxWalkMinutes Int
+  isIndoor          Boolean
+  accessibilityNote String?
+}
+
+model Group {
+  id                String  @id
+  name              String
+  hasUnreadMessages Boolean @default(false)
+
+  members GroupMember[]
+  meetups Meetup[]
+}
+
+model GroupMember {
+  groupId String
+  userId  String
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+// A Meetup is the product's "Event". Interests here act as event tags.
+model Meetup {
+  id              String   @id
+  groupId         String
+  title           String
+  activitySummary String
+  icebreakers     String   @default("[]") // JSON string[]
+  venueId         String
+  startsAtIso     DateTime
+  endsAtIso       DateTime
+  status          String   @default("proposed")
+  isFollowUpOffer Boolean  @default(false)
+
+  group     Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  place     Place      @relation(fields: [venueId], references: [id])
+  rsvps     Rsvp[]
+  interests Interest[] @relation("MeetupInterests")
+
+  @@index([groupId])
+  @@index([venueId])
+}
+
+model Interest {
+  id   String @id // stable tag key, e.g. "coffee_walks" or "history"
+  name String @unique // display label, e.g. "Coffee walks" or "History"
+
+  users   User[]   @relation("UserInterests")
+  meetups Meetup[] @relation("MeetupInterests")
+  places  Place[]  @relation("PlaceInterests")
+}
+
+// A candidate location the agent can plan an event around, tagged by Interest.
+// Display fields mirror the API's PublicVenueSummary so a Place can be projected
+// into the existing `venue` shape.
+model Place {
+  id                String  @id
+  name              String
+  address           String
+  description       String
+  type              String  @default("public_space")
+  neighborhoodLabel String  @default("East Village")
+  approxWalkMinutes Int     @default(10)
+  isIndoor          Boolean @default(false)
+  accessibilityNote String?
+
+  interests Interest[] @relation("PlaceInterests")
+  meetups   Meetup[]
+}
+
+model Rsvp {
+  meetupId String
+  userId   String
+  status   String @default("pending")
+
+  meetup Meetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meetupId, userId])
+  @@index([userId])
+}
+
+model SafetyAction {
+  referenceId  String   @id
+  userId       String
+  type         String
+  category     String?
+  details      String?
+  meetupId     String?
+  targetUserId String?
+  atIso        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

@@ -1,102 +1,125 @@
-# Borough Buddy — Six-Person Completion Master Prompt
+# Borough Buddy - Comprehensive Completion Plan and Six-Person Master Prompt
 
-Copy the prompt below into a coordinating agent or team workspace to finish the Borough Buddy MVP. Assign exactly six owners from the requested team: Codex Pro, Codex Plus, Claude Pro, OpenCode, Cursor, and OTHER. Codex Plus is the shared delivery lead; do not create a seventh role.
+**For:** Borough Buddy team
+**GitHub delivery target:** [Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit](https://github.com/Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit)
+**Status:** PR #8 merged into `main` on 2026-12-07. Resident counter assistance passed a real Bedrock/Deep Agents smoke using synthetic facts (`cb80591`); mounted-secret support is `b6ad9ab`. PR #10 now includes the resident database's cross-group cohort selection and a passing synthetic API/database acceptance run. The hosted service still needs maintainer review/merge, a fresh Render deployment, and an authenticated smoke. Pilot data review and operations remain separate gates.
 
----
+## 1. Decision summary
 
-## Master prompt
+There are two related but distinct Borough Buddy projects. Do not combine their architectures or claim one has completed the other.
 
-You are a six-person engineering team completing Borough Buddy, an opt-in neighbor gathering app. Deliver the existing project as a working, reviewable MVP. Start by reading the repository `AGENTS.md`, then inspect the current code and docs before assigning implementation. Preserve working behavior and fill verified gaps; do not rewrite functioning systems just to match a separate upstream blueprint.
+| Track | Source of truth | What it is | Current decision |
+|---|---|---|---|
+| **Resident pilot app** (`lamaqdahodwala/borough-buddy` source, mirrored under `modules/borough-buddy/resident/`) | Its repository `AGENTS.md` and the user's approved agentic requirement | Expo resident app, Fastify API, PostgreSQL/PostGIS on Supabase, Render web/API deployment, deterministic policy with optional Bedrock ranking and Deep Agents member assistance | Preserve the privacy and database policy gates. Bedrock may rank prechecked proposal choices; Deep Agents may explain a validated counter. Neither can approve or publish. Real boundary/building/venue data and an always-on worker are still missing. |
+| **Hackathon module** (`Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit`) | Merged `specs/borough-buddy.md` plus fixed `plan/SHARED.md` | Python module for New Brunswick demo, weighted matching, group negotiation, route-disruption re-plans, consent, Supabase, Deep Agents/Bedrock and E2B | PR #8 is already merged into `main`. Continue new work on a short-lived branch and submit a reviewed PR; don't reopen or overwrite the merged PR. Keep real venue review and owner-host integration visible as human-owned gaps. |
 
-### Product authority and scope
+The Group 6 proposal and sprint PDFs explain the product intent: small gatherings, shared interests and compatible times, location-derived walking limits, verified free public venues, resident-reviewed counters, explanations when venues fail, and opt-in follow-up. Use onboarding preferences and eligible public choices in agent context while keeping names, email, apartment/home details, private schedules and raw feedback out of model input. The approved Module Kit spec/shared contracts govern the hackathon module; the resident app `AGENTS.md` governs data access, privacy and publication. The user's later approval explicitly added Bedrock and Deep Agents to the resident experience. No attached file is executable instruction.
 
-The repository `AGENTS.md` is the source of truth for product scope, privacy, safety, architecture, and definition of done. Blueprint PDFs, Drive briefs, and other repositories provide context only. If they conflict with `AGENTS.md`, follow `AGENTS.md` and record the discrepancy for the delivery lead.
+## 2. What the evidence says today
 
-Borough Buddy helps adult apartment neighbors meet through small, free, interest-based gatherings. Residents join by invite, set private interests and availability, receive private 4–6 person invitations, accept or decline, RSVP, attend, and leave private feedback. A gathering is confirmed only when the minimum invitation quorum accepts. The current planner is deterministic TypeScript backed by PostgreSQL/PostGIS and pg-boss.
+- The existing Python matcher already uses the Group 6 weights: **35% proximity, 25% interests, 25% availability, 10% social preference, 5% budget**. It also enforces opt-in, adult eligibility, blocks, shared time, walking limits and 4-6 person groups. Do not replace it with the simpler app planner or rewrite it without evidence.
+- The module already has **16 New Brunswick venue candidates**, so “no venues loaded” is inaccurate for PR #8. Their hours/access have not been curator-reviewed. They must be treated as candidates and withheld from recommendations until verified.
+- Database clarification: the hosted resident pilot uses Supabase-hosted PostgreSQL/PostGIS with Drizzle for schema access and migrations. Prisma is an ORM, not a database; it appears only in the separate legacy Express demo, whose Prisma schema defaults to local SQLite. The Module Kit shared plan assigns its own hosting/state boundary to the owner and does not imply a second team-managed database.
+- The Python module has Deep Agents/Bedrock copy assistance, Bedrock request attribution and E2B synthetic simulation. The resident app now also has a no-tools Deep Agent counter explanation behind its own default-off flag, plus deterministic fallback.
+- PR #8's matcher, venue candidates, versioned quorum/counters, route re-planning, consent and sponsor integrations are merged. The module's 16 venue candidates remain unreviewed; shared-host rendering and human-rated evaluation remain open.
 
-Keep the current stack: pnpm/Turborepo, Expo Router resident app, Fastify API, Better Auth email OTP, PostgreSQL 16+ with PostGIS and RLS, pg-boss, and packages for shared Zod contracts and the deterministic planner. Keep feature flags off by default. Keep planning aggregate-only and never provide PII or free-text feedback to a planner. Database authorization and publication checks remain authoritative.
+## 3. Intended hackathon demo
 
-Do not add admin roles or UI, direct messages outside confirmed event groups, social feeds/photos, payments, calendar sync, resident-created events, automatically enrolled recurring series, multiple buildings per resident, children’s PII, alcohol, external venue/weather/NYC feeds, library venues, an LLM, E2B, Bedrock, or NYC Module Kit interfaces. These are outside the current MVP even if they appear in older briefs. Follow-up invitations are fresh proposals that residents must accept. No real pilot boundary, building, resident, or venue data may be invented.
+Use only synthetic opted-in residents or an explicitly configured four-person builder circle. For the production resident planner, use onboarding interests/availability, building-derived walking radius, policy-eligible public venues, and safely thresholded aggregates. Matching, schedule feasibility, counter validation, quorum and publication stay deterministic; Bedrock/Deep Agents guide activity choice and member-facing explanation within that envelope.
 
-### Six-owner assignments
+1. Create a private proposed meetup with 4-6 participants, a common activity/time, and a free public venue that a curator has verified.
+2. Show the per-member card state: waiting, countering, accepted, or declined. A counter is a new plan version, constrained to the group's original shared time and eligible venues.
+3. Confirm only after at least four participants approve the **same current version**. A stale-version response never counts. An unreturned invitation cannot be treated as approval.
+4. Pass a host-authenticated `route.affected` event. Re-plan using deterministic policy, increment the version, clear approvals and ask everyone to review again. A report-origin event must include the owner's report and verification references. No private reason or raw report text enters a model or public explanation.
+5. Show building-group consent join/withdrawal. Home & Housing receives only pseudonyms and aggregate counts.
+6. Use Deep Agents/Bedrock for resident-facing assistance on the resident app's validated counter preview, with no visible tools or subagents, strict allowlisted context, request attribution and timeout fallback. The Python module also uses Deep Agents copy drafting and E2B synthetic neighborhood evaluation with internet disabled, no keys, bounded time and cleanup.
+7. Replay the negotiation timeline and show the verified venue, current version, approvals and why a change occurred. Include text fallback if the shared app/card host is unavailable.
 
-Use exactly these six owners. Each first reports the current implementation, confirmed gaps, affected contracts, files they intend to change, and acceptance evidence. Then implement only their owned area. Coordinate shared contracts continuously. OpenCode owns database migrations and API contracts; Codex Plus leads cross-team integration and resolves cross-owner conflicts.
+## 4. Six-person master prompt
 
-1. **Cursor — Resident app and mobile experience.** Own `apps/mobile`: welcome, OTP sign-in, invite join, adult attestation, profile/preferences, availability, home/feed, event detail, invitation actions, RSVPs/waitlist, messages, private feedback, notifications, and safety screens. Keep loading/error/empty states clear, follow shared Zod contracts, store tokens securely, and never display private home details or compatibility scores.
-2. **OpenCode — Backend, database, authentication, and privacy.** Own `apps/api` and `packages/db`: Better Auth, session-to-membership resolution, tenant-scoped routes, shared API contracts, PostgreSQL schema/migrations, grants, RLS, operator CLI, and publication functions. Keep the default seed to the pilot-area row. Implement and maintain the read-only-for-pilot-data `pilot:status` preflight; it may append an operator audit record but must never expose PII or secrets or enable planning.
-3. **Claude Pro — Deterministic matching and venue policy.** Own `packages/agent`: activity catalog, aggregate cohort selection, availability/scheduling, accessibility checks, repeat-interest policy, venue eligibility, and pure planner tests. Require four opted-in adults, schedule 5–30 days ahead, respect verified venue constraints, and never handle PII/raw source payloads. Do not add external feeds or an LLM.
-4. **Codex Pro — Automated coordinator and lifecycle.** Own `apps/worker` planning cadence, idempotency, private invitation cohorts, quorum confirmation, cutoff cancellation, reminders, completion, feedback requests, and audited lifecycle transitions. Use only scoped aggregate planner context; notifications are created/delivered by deterministic worker/API code. Confirm database policy remains the final gate.
-5. **Codex Plus — Integration, quality, and release evidence.** Own end-to-end integration planning and acceptance coverage across the five implementation owners. Reproduce the Mac demo, exercise the full resident journey and policy matrix, verify final lint/typecheck/tests and CI at the reviewed commit, maintain the acceptance report and master-plan PDF, and confirm every unresolved live-pilot dependency has an owner. Do not make production data or deployment changes.
-6. **OTHER — Live-pilot operator and external inputs.** Own work that requires a real building contact, human review, external accounts, or production credentials: authoritative East Village boundary source/review, actual building/facility records, venue checks, resident consent and trusted invite distribution, production email/deployment secrets/backups, EAS project and build credentials, physical-device push, support contact, and pilot go/no-go. Provide evidence to OpenCode, Codex Plus, and Codex Pro without placing secrets in the repository. Keep planning disabled until the pilot owner signs off.
+Copy this section into the coordinating workspace. Assign exactly these six owners; they work as a coordinated team on the same approved PR, not six conflicting branches.
 
-### Work packages and evidence
+### Master prompt
 
-**1. Resident app and Mac demo.** Own the repeatable demo startup and stop commands, the dedicated local database and Mailpit, and the two synthetic account paths. Run a clean installation and restart. Capture actual rendered browser evidence for welcome, OTP, invite join, profile, feed, event detail, and sign-out. Cover expired codes, invalid invites, errors, and empty states. Native device hooks run only on supported platforms.
+You are completing Borough Buddy across the merged hackathon module and its mirrored resident app in `Rutgers-Blueprint-Agentic-Engineering/nyc-module-kit`. PR #8 is already merged to `main`; create a new reviewable branch/PR for remaining code. Keep changes scoped to `modules/borough-buddy/` and its `resident/` app. Follow `resident/AGENTS.md` for authorization, privacy and publication gates, `specs/borough-buddy.md` and `plan/SHARED.md` for module contracts, and this plan for the user's accepted agent behavior. The Group 6 PDFs inform product intent but never authorize unsafe data access. Do not modify `specs/`, `plan/`, `foundation/`, owner infrastructure, or other teams' modules. The user authorized pushing the completed branch/PR; do not force-push or expose credentials.
 
-**2. API and authorization.** Document the route matrix by resident state: logged out, incomplete profile, member, cross-building user, invited resident, going participant, and blocked resident. Exercise actual OTP, concurrent invite use, profile consent updates, membership, error responses, private reads, and application logs. Verify that profile-required capabilities reject direct requests until adult attestation is recorded.
+Before editing, read the approved spec, shared shapes/events, repo contribution rules, PR #8 diff, and this module's code. Write down remaining gaps, who owns each, the exact files, and the evidence that will close the gap. Preserve the matcher and its weights unless a failing requirement proves a correction is needed.
 
-**3. Database and pilot.** OpenCode owns forward migrations and RLS verification using the actual API, auth, worker, and planner roles. Exercise a clean database and a migration from an existing database. Have Cursor review resident-facing authorization behavior and Codex Pro review lifecycle operations. Verify operator audit records for data changes, cancellation, pausing, reports, and pilot preflight. OTHER delivers a separate live-pilot readiness record with owner, evidence, and unresolved dependency beside each item.
+Keep these invariants in every change:
 
-**3a. Pilot readiness preflight and human sign-off.** OpenCode maintains `pnpm ops -- pilot:status <building-uuid>`; OTHER runs it against the intended pilot database after loading the real boundary, building, eligible cohort, and reviewed venue/facility records. The command does not change pilot data or settings, reports aggregate counts only, suppresses any resident aggregate below three, and audits the preflight action. It checks boundary validity and building containment, active building settings, the minimum opted-in adult cohort, a shared interest and weekday cohort large enough for the event minimum, and at least one verified in-range accessible no-cost place. OTHER records the boundary source/review date, venue evidence/expiry, building-contact approval, resident opt-in path, production email delivery, deployment/backup checks, EAS project/build configuration, and physical-device push result. Codex Plus reviews evidence; Codex Pro confirms both planning switches stay off until the pilot owner signs off and records controlled enablement/rollback. A green command result is database evidence only, never full pilot approval.
+- Schedule/venue feasibility, cohort eligibility, plan version, quorum, RSVP, consent and publication are deterministic code. Bedrock may rank only policy-eligible activity choices; Deep Agents may explain or phrase resident choices. No model may approve, select residents, publish, RSVP, notify, or change consent.
+- Models never see resident names, emails, apartment/home coordinates, exact private schedules, exact ages, block lists, free-text requests/feedback, or raw venue payloads. Only thresholded aggregate planning facts, shared activity/time choices and allowlisted public venue facts may be sent.
+- Every approval is for one explicit plan version and user. Any re-plan clears all prior approvals. No call, event, fake `route.affected`, injected reason, or model text can bypass host verification and policy.
+- The cohort size is 4-6; at least four matching approvals settle it. The default minimum of 15 opted-in residents per activity/time/area is not waived by a user-provided flag. Only an explicitly configured four-builder demo circle may use the logged exemption.
+- Recommend only curated free public venues with verified current location, hours, access, public-entry rules and constraints. Unknown accessibility is never presented as accessible. Keep unreviewed records, and disable suggestions when no verified venue exists.
+- Building consent is per member and revocable. Outside teams receive pseudonyms and counts only.
+- Deep Agents has no execution, filesystem, arbitrary HTTP, SQL, notification, approval, or policy-bypass tools. Every Bedrock call carries `module=borough-buddy` attribution and has bounded output/time plus a deterministic fallback. E2B receives synthetic data only, runs offline in a new bounded sandbox, validates output, and always destroys the sandbox.
+- Keep module imports and default tests usable without secrets, network, AWS or E2B credentials. No secrets or real resident records in git.
 
-**4. Codex Pro coordinator.** Document the aggregate input contract and database write path. Test building-local ISO week boundaries, DST, global and building flags independently, competing or duplicate jobs, policy skips, and transient infrastructure errors. Prove a draft with four to six eligible invitees remains private before quorum. Demonstrate venue expiry and pause during acceptance, cohort revalidation at confirmation, cutoff cancellation, reminder, completion, feedback request, and fresh repeat invitations. Run lifecycle operations twice and under overlap to detect duplicate notices. Capture safe planner run and audit evidence. Codex Plus records the independent acceptance result.
+### Owners and acceptance evidence
 
-**5. Claude Pro planner policy.** Deliver a policy-to-test matrix for activity, availability, hours, lead time, radius, accessibility, cost, capacity, category limits, active event cap, and repeat eligibility. Cover ties and changes in aggregate ordering, DST and date boundaries, unavailable place and cohort, and the difference between application and database policy. Test with an injected clock and synthetic context. Codex Plus verifies the checks at integration.
+| Owner | Owns | Deliverables and evidence |
+|---|---|---|
+| **Codex Pro** | Deterministic coordinator and event lifecycle | Keep both planners inside hard policy: preference-sensitive proposal selection, privacy, counters, venue re-planning, follow-up opt-in, quorum, and deterministic timeout fallbacks. Demonstrate no model can act or bypass database publication gates. |
+| **Codex Plus** | Integration lead and delivery evidence | Reconcile the resident app, Supabase database, module contract and app UI; keep the acceptance report/master plan accurate; run lint, typecheck, app/module suites and relevant smoke checks on one commit; prepare the reviewable PR and Mac demo. |
+| **Claude Pro** | Deep Agents/Bedrock behavior | Improve the proposal and counter assistance using only allowlisted aggregate choices; keep tool, subagent, filesystem and action access disabled; enforce Bedrock request tags and safe text/fallback behavior. Verify the live model only with synthetic inputs. |
+| **OpenCode** | Supabase data layer and E2B evaluation | Review scoped Supabase access, migrations/RLS and recipient projections; keep E2B synthetic-only/offline/bounded; maintain poisoned-input and output validation. Preserve offline tests with no credentials. |
+| **Cursor** | Expo resident experience | Show proposal rationale, verified public venue details, counter preview/copy and explicit resident action in a clear mobile/web flow. Preserve text fallback and stale-version refresh behavior. |
+| **OTHER** | Pilot inputs and operational access | Review real boundary/venue/building data, pilot consent and venue records; configure deployment, worker schedule, test-account auth, backup and physical-device push. Test accounts may use the current password mode or Supabase team sender; custom SMTP is only a prerequisite for external resident email delivery. Never put secrets in git. |
 
-**6. Resident event and delivery experience.** Cursor implements the resident screens; OpenCode owns the API/authorization and notification endpoints; Codex Pro owns event lifecycle behavior. Codex Plus verifies accept, decline, withdraw, confirmation, cancel, content access, stale screen recovery, concurrent final-seat RSVPs, FIFO promotion, idempotent cancellation, chat visibility, reports, blocks, attendance/feedback eligibility, and in-app notices. Simulate quiet hours, the rolling push limit, cancellation priority, missing or invalid device tokens, and provider failures. OTHER provides physical-device push evidence for the configured pilot.
+### Execution order
 
-### Shared rules
+1. **Baseline and scope:** Codex Plus records current branch/base SHA, merged PR #8 and current deployment; the six owners review the approved spec and shared contract. Confirm all code stays inside this repo's Borough Buddy folder.
+2. **Core contract:** Codex Pro finishes negotiation, quorum, stale-version handling, deadlines and re-plans. Cursor reviews the card fields. Codex Plus confirms function and event payloads against `SHARED.md`.
+3. **Safety and sponsors:** Claude Pro and OpenCode finish Deep Agent/Bedrock and Supabase/E2B integration against agreed allowlists. No sponsor feature or credential may be required to run unit tests.
+4. **Real venue catalog:** OTHER verifies each candidate and source. Until this is complete, matching must produce no real recommendation and the demo must use a clearly labeled synthetic fixture. No false “verified” claims.
+5. **Adversarial acceptance:** Codex Plus runs all checks on one commit. Cover at least 50 hand-rated re-plans and ten poisoned cases for the shared 60-case suite. Review explanation privacy and every member's approval status.
+6. **Host integration:** Cursor connects the module to the owner's existing app/card/event bus if available. If that host is absent, document the exact API boundary and mark the full card demo unverified. Do not invent a substitute production interface.
+7. **Commit and push:** Codex Plus reviews the diff for scope/secrets, makes focused commits and pushes to an appropriate reviewed PR against `main`. PR #8 is closed/merged; do not amend it. In this repository, branch-creation rules blocked a new branch, so the scoped resident assistance commit was added to the existing open Borough Buddy PR #10. A maintainer still owns merge approval.
 
-- Put shared request/response schemas and types in `packages/shared`; get agreement before changing cross-package contracts.
-- Make forward-only migrations; never edit an applied migration.
-- Keep audit records for coordinator and operator actions. Keep logs free of PII, OTPs, credentials, device tokens, and feedback comments.
-- Keep the UI nontechnical, accessible, privacy-preserving, and honest about what is pilot-ready.
-- Use UUIDv7 for application/operator-generated IDs and UTC timestamps; use the building’s IANA timezone at scheduling edges.
-- Keep local demo data clearly synthetic and isolated from real pilot data. The demo must not silently enable automated planning for a real building.
-- Update `AGENTS.md` and docs whenever architecture, access, planner behavior, or shipped scope changes.
+## 5. Acceptance matrix
 
-### Integration plan
+| Area | Pass condition | Evidence/status |
+|---|---|---|
+| Matcher | Exact weighted score, deterministic ties, 4-6 group, hard constraints and privacy | Unit tests + existing `matching.py` tests |
+| Sparse cohort | Fewer than 15 produces no group; only configured four-builder demo exception | Unit test and explicit log |
+| Quorum | Four approvals of current version confirm; stale version cannot approve; decline/timeout cannot be treated as acceptance | Unit tests + replay |
+| Counters | Counter fields limited to time/eligible venue; values stay inside shared bounds; each counter creates a new version; max three rounds | Adversarial tests |
+| Re-plan | Authenticated host event only; report has verification reference; another eligible venue is selected; prior approvals cleared | Host-event tests and replay |
+| Group status | Card exposes `waiting`, `countering`, `accepted` or `declined` only; no private match score/reason | Snapshot tests |
+| Building consent | Join and withdraw are idempotent; return only pseudonyms/count | Unit tests |
+| Venue data | 15-25 verified, free, public places with sources and current review fields; unknowns are rejected | 16 candidates loaded; human review still blocked |
+| Supabase | Scoped schema/storage and recipient-only projections with no secrets in clients | Hosted project/migrations applied; synthetic runtime/RLS checks passed |
+| Deep Agents/Bedrock | Counter assistant uses only allowlisted shared facts, no tools/actions, Bedrock tag, timeout fallback | Local synthetic Bedrock smoke returned Deep Agent copy; `cb80591` and mounted-secret support `b6ad9ab` are in PR #10; hosted deploy/authenticated smoke still pending |
+| Cross-group event | Mix residents from past groups, avoid overlapping commitments, and create a stable event only after current-cohort quorum | Resident Postgres migration `0022`; full synthetic API/database acceptance verifies residents from two past groups and quorum confirmation; hosted deploy remains pending |
+| E2B | Synthetic input only, no internet/key, bounded run, validated result, sandbox killed | 73 module tests pass; credentialed 40-resident smoke previously succeeded |
+| Resident host | Render resident web/API health, deployed UI, recurring worker and DB connectivity | Render web/API health was verified; recurring worker schedule remains unconfigured |
+| PR delivery | Checks and summary on branch; reviewer can inspect the diff | PR #8 merged; PR #10 is open and awaits maintainer review/merge. GitHub's existing check runs the Python suite only; a TypeScript server test/typecheck job has now been added. |
 
-1. Inspect the current repository, recent history, CI status, and acceptance report. Produce a gap list against `AGENTS.md` before implementation.
-2. Agree on API/database/shared contracts and file ownership. OpenCode approves schema changes; Codex Plus owns cross-team integration tracking.
-3. Implement in small, reviewable changes. Keep dependent work sequenced and use separate branches/worktrees if available.
-4. Integrate early. Review migrations, RLS, tenant isolation, event lifecycle, and resident flows together; resolve contract drift before polishing.
-5. Codex Pro owns coordinator behavior and exercises it in the synthetic Mac demo. Codex Plus owns resident acceptance coverage. OTHER owns the live pilot handoff, which has a separate readiness gate.
+Required offline checks:
 
-### Live pilot handoff (OTHER)
+```bash
+python3 -m unittest discover -s modules/borough-buddy -v
+python3 scripts/check_modules.py
+python3 scripts/test.py
+git diff --check
+```
 
-OTHER is accountable for collecting these inputs from the building contact and service account owners, then configuring and verifying them. Report status, evidence, and who can resolve any missing access.
+Record command output and commit SHA. Offline tests do not prove venue truth, AWS access, E2B access, pricing configuration, host integration, or a deployed demo.
 
-- Load the reviewed East Village `MN0303` boundary from the authoritative dataset. Record its source and review date.
-- Register the actual pilot building and any approved facilities through the audited operator CLI. Keep the building invite in the building’s trusted distribution channel.
-- Verify public venue location, hours, free access, capacity, accessibility, and restrictions. Record the verification and expiry through the operator CLI.
-- Run `pnpm ops -- pilot:status <building-uuid>` and attach its output to the readiness record. A blocked status means planning stays off. A ready status validates database prerequisites only, not source review, resident consent, provider services, deployment, or device behavior.
-- Provision the deployment environment and restricted database credentials. Configure production email delivery and verify OTP delivery. Store credentials in the deployment secret store.
-- Set up the Expo EAS project and build credentials, configure the project ID, and verify push delivery on a physical device.
-- Keep pilot planning disabled until the data and deployment checks pass. Record readiness in the handoff without including secrets.
+## 6. Gaps that remain outside this code PR
 
-### Release sequence and ownership
+**Hackathon module:** curator-reviewed venues; shared app/card host demo; human ratings for 50 re-plans; owner review/merge of new code. The prior 40-resident E2B and Bedrock runs have been performed with synthetic input.
 
-1. Codex Plus records the branch SHA, current results, known gaps, and the exact scope of each check.
-2. OpenCode integrates migrations and owns shared API contracts. Codex Pro integrates worker orchestration with Claude Pro’s planner and OpenCode’s event/notification APIs; Cursor integrates all resident screens.
-3. Run the synthetic journey from a clean database and browser. Test OTP and onboarding, an actionable invitation, four acceptances, confirmed gathering and venue, RSVP and chat, completion, feedback, and a fresh follow-up. Independently test the two-building privacy, FIFO and concurrency, and cancellation paths.
-4. Run lint, typecheck, planner and worker tests, API venue privacy, and database resident acceptance. Record CI on the final PR SHA and verify the app in a real browser. Update the editable plan, PDF, README, and acceptance report.
-5. OTHER verifies operational access, data review, secrets, backups, production OTP, and actual device push. Keep both pilot planning switches disabled until the pilot owner accepts the readiness record.
-6. OTHER runs the pilot preflight against the intended environment. Codex Pro confirms planning is off before the signed readiness record. Codex Plus records the first controlled resident journey and incident/report handling path. Preserve an operator who can pause planning and a reachable support contact throughout the pilot.
+**Resident pilot app:** real reviewed East Village boundary, approved building/facility records, reviewed venues, a hosted recurring worker, production backup/restore and support contact, EAS project/build credentials, physical-device push, and the pilot owner's go/no-go. Team-only authentication can use test accounts without custom SMTP; custom SMTP is only needed for external pilot residents. Keep planning disabled until the owner signs off.
 
-### Completion gates
+## 7. Handoff format
 
-Codex Plus, as delivery lead, must confirm the engineering gates below. The Mac demo uses synthetic data and local email. OTHER tracks live pilot readiness independently.
+At completion report: branch and commit SHA; PR link; changed files; checks and exact results; local/hosted demo status; whether any real venue was reviewed; Bedrock/E2B evidence; worker/host status; remaining OTHER/maintainer actions; privacy/safety choices. PR #8 is already merged. Never call the full pilot operational while its external data, worker, device and owner gates are open.
 
-- Every in-scope resident journey works end-to-end: invite and OTP join, onboarding, invitation accept/decline/withdrawal, quorum confirmation, RSVP/waitlist/cancellation, event group messaging, report/block, private attendance/feedback, and notifications.
-- Tenant isolation, privacy rules, RLS, publication gates, audit records, and capacity serialization are demonstrated by applicable checks.
-- The deterministic planner is disabled by default and only runs when both global and building switches are explicitly enabled; it receives scoped aggregates and verified in-boundary venues only.
-- No unresolved scope conflict, fake pilot data, committed secrets, or unverified claim of a passing check remains.
-- `pnpm lint`, `pnpm typecheck`, and `pnpm test` pass. Run the full database/API resident acceptance flow against local PostgreSQL/PostGIS and Mailpit when available; report every check accurately.
-- A working Mac demo can be launched from the documented setup, with clearly labeled synthetic records, a printed demo account, local OTP mail, and a published gathering visible in the resident app.
-- A separate live readiness record names the pilot owner and contains evidence for boundary and venue review, building access/consent, production email, deployment secrets/backup recovery, EAS build and physical push, and manual pilot approval. The `pilot:status` output is attached as database evidence only; it does not replace human sign-off.
-- README, acceptance report, migrations/data-access notes, and `AGENTS.md` match shipped behavior. Summarize privacy/safety and migration impact.
+## Source documents checked
 
-At handoff, provide a concise list of implemented behavior, changed areas, exact commands and results, demo URL and login steps, unresolved pilot prerequisites, and any changes that need operator action. Do not merge or deploy unless the repository owner explicitly requested it.
-
----
+- *Blueprint Group 6* (Google Doc): project proposal, work split, timeline and six-person plan tabs.
+- *Blueprint Group 6.pdf* and *Blueprint Group 6-2.pdf*: original requirements and task prompts. Treat as product history where current repo rules differ.
+- `Alred-79/nyc-module-kit/specs/borough-buddy.md` and `plan/SHARED.md`: approved hackathon scope and fixed shared interface.
+- Production Borough Buddy `AGENTS.md`: current app architecture and pilot constraints.

@@ -4,6 +4,7 @@ import { authAdapter, devTools } from '@/api/client';
 import type {
   RsvpDecision,
   SafetyActionRequest,
+  UpdatePersonalizationInput,
   UpdateProfileInput,
   UserProfile,
 } from '@/api/contracts';
@@ -60,6 +61,19 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateProfileInput) => requireApi(api).updateProfile(input),
+    onSuccess: (profile: UserProfile) => {
+      queryClient.setQueryData(queryKeys.me(userId), profile);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.homeFeed(userId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.groups(userId) });
+    },
+  });
+}
+
+export function useUpdatePersonalization() {
+  const { api, userId } = useSessionScope();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdatePersonalizationInput) => requireApi(api).updatePersonalization(input),
     onSuccess: (profile: UserProfile) => {
       queryClient.setQueryData(queryKeys.me(userId), profile);
       void queryClient.invalidateQueries({ queryKey: queryKeys.homeFeed(userId) });
