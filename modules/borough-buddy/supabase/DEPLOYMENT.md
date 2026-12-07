@@ -28,11 +28,19 @@ development may produce a different URL, which must also be allowlisted before
 using those environments. The standalone app's scheme is `boroughbuddy` in
 `mobile/app.json`.
 
-The default email sender is suitable for a small team demo only. Supabase
-restricts it to addresses belonging to the project's organization and currently
-limits it to two emails per hour, with no delivery SLA. Configure a project-owned
-SMTP sender before inviting pilot residents. See the official [passwordless
-email guide](https://supabase.com/docs/guides/auth/auth-email-passwordless) and
+### Internal test accounts do not need custom SMTP
+
+For an internal demo, use test accounts whose email addresses belong to members
+of the Supabase project's organization. The default Supabase sender can deliver
+their magic links without a separate SMTP provider, but it is limited to two
+messages per hour and has no delivery SLA. Reuse a recently received link or
+wait for the limit to reset if the team hits that cap. The Expo mock mode also
+has fictional resident accounts, but those do not exercise Supabase Auth or
+the hosted database.
+
+Custom SMTP is only required before sending sign-in links to pilot residents
+outside the Supabase organization. See the official [passwordless email
+guide](https://supabase.com/docs/guides/auth/auth-email-passwordless) and
 [custom SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) for the
 current provider rules.
 
@@ -45,8 +53,9 @@ Remaining sign-in setup:
 
 1. Add the generated redirect for the development environment being tested,
    if it differs from `boroughbuddy://auth/callback`.
-2. Configure a project-owned SMTP sender in Supabase Authentication settings
-   before testing with non-team resident addresses.
+2. For team-only testing, use organization-member test addresses with the
+   default Supabase sender. Before inviting non-team pilot residents, configure
+   a project-owned SMTP sender in Supabase Authentication settings.
 3. Set `EXPO_PUBLIC_SUPABASE_URL` and
    `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the mobile build environment.
 4. Point `EXPO_PUBLIC_API_URL` at the Borough Buddy HTTP host. That host must
