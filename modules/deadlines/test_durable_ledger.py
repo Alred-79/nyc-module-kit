@@ -274,3 +274,21 @@ class DurableLedgerTests(unittest.TestCase):
             'cite': 'https://data.cityofnewyork.us/d/jz4z-kudi', 'playbook_id': 'oath-never-default', 'run_id': 'v'})
         found = ledger.deadlines_for('u1')
         self.assertEqual(found[0]['status'], 'passed')
+
+    def test_multiple_grants_batch_expiry(self):
+        ledger = DurableLedger(self.path, self.clock)
+        # Create 3 grants with short TTLs
+        g1 = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'calendar', 'id': 'default'}, {'max_per_day': 3}, (self.now + timedelta(seconds=30)).isoformat())
+        g2 = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'calendar', 'id': 'default'}, {'max_per_day': 3}, (self.now + timedelta(seconds=30)).isoformat())
+        g3 = ledger.create_grant('u1', 'hearing_reminder', {'kind': 'calendar', 'id': 'default'}, {'max_per_day': 3}, (self.now + timedelta(days=5)).isoformat())
+        
+        # Advance clock past 30 seconds but before 5 days
+        self.now += timedelta(seconds=31)
+        restarted = DurableLedger(self.path, self.clock)
+        outcome = restarted.expire_due()
+        
+        # Verify exactly 2 grants expired and 1 remains active
+        self.assertEqual(outcome['expired_grants'], 2)
+        active_grants = restarted.list_grants('u1')
+        self.assertEqual(len(active_grants), 1)
+        self.assertEqual(active_grants[0]['grant_id'], g3['grant_id'])
