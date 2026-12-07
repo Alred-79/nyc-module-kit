@@ -42,6 +42,18 @@ class ServiceContractTests(unittest.TestCase):
                               "source_url": "user:consented-reading", "as_of": "2026-12-07T10:00:00+00:00"}],
                                   user_id="person-1")
 
+    def test_installed_packet_pipeline_is_used(self):
+        class Pipeline:
+            def render_packet(self, kind, facts, *, user_id, lang, goal_id):
+                return {"kind": kind, "user_id": user_id, "stored": True}
+        old = service._packet_pipeline
+        try:
+            service.install_packet_pipeline(Pipeline())
+            result = service.render_packet("hearing_checklist", ["owned-fact"], user_id="person-1")
+            self.assertTrue(result["stored"])
+        finally:
+            service._packet_pipeline = old
+
 
 if __name__ == "__main__":
     unittest.main()

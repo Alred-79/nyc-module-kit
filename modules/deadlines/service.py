@@ -9,6 +9,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent
 _ledger = None
 _deadlines = None
+_packet_pipeline = None
 
 
 def _load(name):
@@ -112,4 +113,12 @@ def render_packet(kind, facts, *, user_id, lang="en", goal_id=None):
     # A source URL and consent marker supplied by the caller are not proof.
     # The owner must install a trusted fact resolver, an E2B job and S3 storage
     # before this token entry point can return a packet to any caller.
-    raise RuntimeError("packet rendering requires trusted facts and E2B integration")
+    if _packet_pipeline is None:
+        raise RuntimeError("packet rendering requires trusted facts and E2B integration")
+    return _packet_pipeline.render_packet(kind, facts, user_id=user_id, lang=lang, goal_id=goal_id)
+
+
+def install_packet_pipeline(pipeline):
+    """Trusted host startup only; never list this as an exposed tool."""
+    global _packet_pipeline
+    _packet_pipeline = pipeline
