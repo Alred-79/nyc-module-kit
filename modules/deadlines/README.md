@@ -84,3 +84,9 @@ Validation: 62 deadlines tests (61 passed, one optional PDF test skipped); repos
 ### Scheduler expiry hook (in progress, 2026-12-07)
 
 Added `DurableLedger.expire_due()` as a host scheduler hook. It marks timed-out pending actions expired and due grants expired, persisting those transitions with `action.expired` and `grant.changed: expired` outbox records in the same SQLite transaction. This is not yet registered in `service.py` jobs because the owner host scheduler contract must invoke it. Two-stage review of this iteration is pending; add clock-advance/restart tests before relying on it.
+
+### Expiry scheduler completion (2026-12-07)
+
+`service.jobs` now registers `expire_ledger_items` every minute. In durable mode it expires proposed actions and grants at the exact TTL boundary, stores transitions with `action.expired` and `grant.changed: expired` outbox events atomically, and returns both transition counts. Tests cover restart, exact boundary and idempotent repeated sweeps. Two-stage review confirmed this milestone; the third-stage audit confirmed the second review. Latest suite: 64 deadlines tests (63 passed, one optional PDF test skipped).
+
+Still required for this milestone to reach users: owner host must drain `pending_events()` into the shared bus and call `ack_event()` only after successful publish. The job does not itself publish. Approval cards/runs and pause/kill-switch visibility also remain host integrations.
