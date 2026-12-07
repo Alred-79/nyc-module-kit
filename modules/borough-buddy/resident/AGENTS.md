@@ -38,7 +38,7 @@ The planner cannot send notifications, read resident PII or raw comments, access
 
 - **Monorepo:** pnpm workspaces, Turborepo, strict TypeScript.
 - **Mobile:** Expo managed app, React Native, Expo Router, TanStack Query, React Hook Form + Zod, expo-secure-store for auth tokens, StyleSheet theme.
-- **API:** Node 22+, Fastify, Better Auth email OTP, Zod, Fastify/Pino logging.
+- **API:** Node 22+, Fastify, Better Auth email OTP or email and password for a pilot without mail delivery, Zod, Fastify/Pino logging.
 - **Database:** PostgreSQL 16+ with PostGIS, Drizzle schema, forward-only SQL migrations, row-level security.
 - **Jobs:** pg-boss backed by PostgreSQL; no Redis.
 - **Planner:** deterministic TypeScript catalog and pure policy checks in `packages/agent`. The worker can ask Bedrock to rank activity choices that pass TypeScript policy. The model receives only fixed taxonomy values and aggregate counts.
@@ -77,7 +77,7 @@ The schema includes `pilot_areas`, `buildings`, `building_settings`, `facilities
 
 Better Auth is mounted at `/api/auth/*`. Resident routes include `GET /api/me`; `POST /api/buildings/join`; `GET /api/buildings/:id`; `PUT /api/me/profile`; event feed/detail; invitation response/withdrawal; RSVP; confirmed-event messages; participant report/block; private attendance/feedback; notifications; and push token registration.
 
-- Auth is required except for Better Auth endpoints. Resolve each resident request through session → active membership → server-selected `building_id`; never trust a client building ID. Cross-building event access returns 404.
+- Auth is required except for Better Auth endpoints. Password mode uses an unverified email as the login identifier and requires the same building invite redemption as OTP mode. No resident identity or membership is inferred from the unverified email. Resolve each resident request through session → active membership → server-selected `building_id`; never trust a client building ID. Cross-building event access returns 404.
 - Errors use `application/problem+json`. Do not put PII in URLs or logs. Fastify request bodies, queries, cookies, and authorization headers are redacted.
 - Database roles are `borough_api` (RLS-enforced resident routes), `borough_auth` (Better Auth tables only), `borough_worker` (safe worker views and lifecycle writes), `borough_agent` (scoped aggregate function and policy-gated publication), and the restricted migration/operator credential.
 - RLS keeps profiles, interests, availability, attendance, feedback, and reports self-only; event messages are visible only to going participants, and block/report actions are accepted only for confirmed group participants. Invite redemption is through a security-definer function and callers cannot create memberships directly.

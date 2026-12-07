@@ -35,11 +35,15 @@ const signInSchema = z.object({
   firstName: z.string().trim().max(40).optional(),
 });
 type SignInValues = z.infer<typeof signInSchema>;
+const passwordMode =
+  process.env.EXPO_PUBLIC_BOROUGH_BUDDY_AUTH_MODE === "password";
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const { refresh } = useAuthState();
   const [codeSent, setCodeSent] = useState(false);
+  const [creatingAccount, setCreatingAccount] = useState(false);
+  const [password, setPassword] = useState("");
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [otp, setOtp] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -107,6 +111,39 @@ export default function WelcomeScreen() {
     }
   };
 
+  const submitPassword = async ({ email, firstName }: SignInValues) => {
+    if (!adultConfirmed) {
+      setError("Borough Buddy is for adults 18 and older.");
+      return;
+    }
+    if (password.length < 12 || password.length > 128) {
+      setError("Enter a password between 12 and 128 characters.");
+      return;
+    }
+    setError(null);
+    try {
+      const result = creatingAccount
+        ? await authClient.signUp.email({
+            email,
+            password,
+            name: firstName || "Neighbor",
+          })
+        : await authClient.signIn.email({ email, password });
+      if (result.error) {
+        setError(
+          creatingAccount
+            ? "Couldn’t create that account. If you already have an account, try signing in."
+            : "Couldn’t sign in with that email and password.",
+        );
+        return;
+      }
+      await refresh();
+      router.replace("/");
+    } catch {
+      setError("Check your connection and try again.");
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.keyboard}
@@ -157,14 +194,22 @@ export default function WelcomeScreen() {
 
         <View style={styles.formCard}>
           <Text style={styles.formTitle}>
-            {codeSent ? "Check your email" : "Start with your email"}
+            {passwordMode
+              ? creatingAccount
+                ? "Create your account"
+                : "Sign in"
+              : codeSent
+                ? "Check your email"
+                : "Start with your email"}
           </Text>
           <Text style={styles.formSubtitle}>
-            {codeSent
-              ? "We sent a code to " +
-                (form.getValues("email") || "your inbox") +
-                "."
-              : "We’ll send a one-time code. No password to remember."}
+            {passwordMode
+              ? "Use your email and password. New residents need a building invite code to join."
+              : codeSent
+                ? "We sent a code to " +
+                  (form.getValues("email") || "your inbox") +
+                  "."
+                : "We’ll send a one-time code. No password to remember."}
           </Text>
           {!codeSent && (
             <>
@@ -192,25 +237,46 @@ export default function WelcomeScreen() {
                   {form.formState.errors.email.message}
                 </Text>
               )}
-              <Text style={styles.label}>
-                First name <Text style={styles.optional}>(optional)</Text>
-              </Text>
-              <Controller
-                control={form.control}
-                name="firstName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
-                    autoCapitalize="words"
-                    autoComplete="given-name"
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="What should we call you?"
-                    placeholderTextColor="#9AA7A1"
-                    style={styles.input}
-                    value={value}
+              {(!passwordMode || creatingAccount) && (
+                <>
+                  <Text style={styles.label}>
+                    First name <Text style={styles.optional}>(optional)</Text>
+                  </Text>
+                  <Controller
+                    control={form.control}
+                    name="firstName"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        autoCapitalize="words"
+                        autoComplete="given-name"
+                        onBlur={onBlur}
+                        onChangeText={onChange}
+                        placeholder="What should we call you?"
+                        placeholderTextColor="#9AA7A1"
+                        style={styles.input}
+                        value={value}
+                      />
+                    )}
                   />
-                )}
-              />
+                </>
+              )}
+              {passwordMode && (
+                <>
+                  <Text style={styles.label}>Password</Text>
+                  <TextInput
+                    accessibilityLabel="Password"
+                    autoCapitalize="none"
+                    autoComplete={
+                      creatingAccount ? "new-password" : "current-password"
+                    }
+                    maxLength={128}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    style={styles.input}
+                    value={password}
+                  />
+                </>
+              )}
             </>
           )}
           {codeSent && (
@@ -251,7 +317,31 @@ export default function WelcomeScreen() {
 
           {notice && <InlineNotice>{notice}</InlineNotice>}
           {error && <InlineNotice error>{error}</InlineNotice>}
-          {codeSent ? (
+          {passwordMode ? (
+            <View style={styles.buttonStack}>
+              <Button
+                onPress={() => void form.handleSubmit(submitPassword)()}
+                loading={form.formState.isSubmitting}
+              >
+                {creatingAccount ? "Create account" : "Sign in"}
+              </Button>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setCreatingAccount(!creatingAccount);
+                  setError(null);
+                  setPassword("");
+                }}
+                style={styles.textButton}
+              >
+                <Text style={styles.textButtonLabel}>
+                  {creatingAccount
+                    ? "I already have an account"
+                    : "Create an account"}
+                </Text>
+              </Pressable>
+            </View>
+          ) : codeSent ? (
             <View style={styles.buttonStack}>
               <Button
                 onPress={() => void form.handleSubmit(verifyCode)()}
@@ -277,7 +367,8 @@ export default function WelcomeScreen() {
             </Button>
           )}
           <Text style={styles.legalText}>
-            Your home address stays private. We only show public meetup places.
+            Your apartment number stays private. Only members can see their
+            building’s address.
           </Text>
         </View>
       </Screen>

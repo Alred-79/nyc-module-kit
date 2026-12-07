@@ -12,6 +12,7 @@ if (!secret || secret.length < 32) {
 }
 
 const baseURL = process.env.AUTH_BASE_URL ?? "http://localhost:4000";
+const passwordMode = process.env.BOROUGH_BUDDY_AUTH_MODE === "password";
 const trustedOrigins = [
   process.env.CLIENT_ORIGIN ?? "http://localhost:8081",
   "boroughbuddy://",
@@ -33,23 +34,33 @@ export const auth = betterAuth({
       verification: schema.verifications,
     },
   }),
-  emailAndPassword: { enabled: false },
+  emailAndPassword: {
+    enabled: passwordMode,
+    minPasswordLength: 12,
+    maxPasswordLength: 128,
+    requireEmailVerification: false,
+  },
+  account: { accountLinking: { enabled: false } },
   advanced: {
     database: {
       generateId: () => v7(),
     },
   },
   plugins: [
-    emailOTP({
-      otpLength: 6,
-      expiresIn: 300,
-      allowedAttempts: 3,
-      async sendVerificationOTP({ email, otp, type }) {
-        if (type === "sign-in") {
-          await sendSignInCode(email, otp);
-        }
-      },
-    }),
+    ...(!passwordMode
+      ? [
+          emailOTP({
+            otpLength: 6,
+            expiresIn: 300,
+            allowedAttempts: 3,
+            async sendVerificationOTP({ email, otp, type }) {
+              if (type === "sign-in") {
+                await sendSignInCode(email, otp);
+              }
+            },
+          }),
+        ]
+      : []),
     expo(),
   ],
 });
