@@ -165,11 +165,14 @@ budget 5; groups of 4-6; hard rules (adult attestation, finished onboarding + in
 consent, blocks both ways, shared slot, walking limit from the user's public area point,
 same building when known, each member's group-size cap, accessibility needs as hard venue
 requirements, 15-person minimum pool with a logged all-demo exemption) run before scoring.
-People who already share a group are never grouped together again.
+Past groupmates may join a fresh mix, but an entire existing group is never recreated.
 
 - `formNewGroups(prisma, { persist, allowDemoExemption })` loads users/groups/places and
   returns new groups; `planNewGroups(...)` is the pure version.
-- `POST /groups/form` `{ "persist": false, "demo": false }` runs it. Responses carry only
-  group ids, names, shared tags/slots, scores, place ids, size and `includesYou`. Plan the
-  event afterwards with `POST /getEventRecommendations { groupId }`.
+- `POST /groups/form` `{ "persist": false, "demo": false }` runs it. Responses show only a
+  group the caller is in and include its id, shared tags/slots, candidate place ids and size.
+  With `persist: true`, plan that event afterwards with
+  `POST /getEventRecommendations { groupId }`.
+- The model receives only group size, shared interest tags and shared day-parts. The server
+  attaches event/group IDs and lifecycle state after validating the model response.
 - `pnpm test` runs the tests, including a parity check against `matching.py` output.

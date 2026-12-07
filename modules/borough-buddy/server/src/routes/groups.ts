@@ -36,21 +36,20 @@ router.post(
       persist: parsed.data.persist ?? false,
       allowDemoExemption: parsed.data.demo ?? false,
     });
+    const groupsForViewer = result.groups.filter(({ candidate }) =>
+      candidate.memberIds.includes(user.id),
+    );
 
     res.status(parsed.data.persist ? 201 : 200).json({
       persisted: parsed.data.persist ?? false,
-      groups: result.groups.map(({ groupId, name, candidate }) => ({
+      groups: groupsForViewer.map(({ groupId, name, candidate }) => ({
         groupId,
-        candidateId: candidate.candidateId,
         name,
         memberCount: candidate.memberIds.length,
-        includesYou: candidate.memberIds.includes(user.id),
         activityTags: candidate.activityTags,
         timeSlots: candidate.timeSlots,
-        scores: candidate.scores,
         placeIds: candidate.placeIds,
       })),
-      log: result.log,
     });
   }),
 );

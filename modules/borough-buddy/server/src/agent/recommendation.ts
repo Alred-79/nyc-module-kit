@@ -1,13 +1,7 @@
 import { z } from 'zod';
 
-/**
- * The agent's structured response. Mirrors every scalar field on the Prisma Meetup model.
- * `isFollowUpOffer` is fixed to true because the event is for a pre-existing group, and a
- * new proposal always starts as `proposed`.
- */
-export const EventRecommendationSchema = z.object({
-  id: z.string().min(1).describe('Use the provided eventId exactly.'),
-  groupId: z.string().min(1).describe('Use the provided group id exactly.'),
+/** Fields drafted by the model; identity and lifecycle fields are attached by the server. */
+export const EventRecommendationDraftSchema = z.object({
   title: z.string().min(1).max(120).describe('Short, specific event title.'),
   activitySummary: z
     .string()
@@ -29,8 +23,15 @@ export const EventRecommendationSchema = z.object({
   endsAtIso: z.iso
     .datetime({ offset: true })
     .describe('End time as ISO 8601 with a UTC offset; after startsAtIso.'),
+});
+
+/** Complete persisted shape. The server supplies all identity and lifecycle fields. */
+export const EventRecommendationSchema = EventRecommendationDraftSchema.extend({
+  id: z.string().min(1),
+  groupId: z.string().min(1),
   status: z.literal('proposed'),
   isFollowUpOffer: z.literal(true),
 });
 
+export type EventRecommendationDraft = z.infer<typeof EventRecommendationDraftSchema>;
 export type EventRecommendation = z.infer<typeof EventRecommendationSchema>;
