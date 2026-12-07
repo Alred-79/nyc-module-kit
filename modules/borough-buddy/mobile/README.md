@@ -166,3 +166,18 @@ the mock auth adapter and an in-memory secure store (`jest.setup.ts`).
 - Onboarding keeps its resume pointer on the device, not the backend.
 - Mock IDs and tokens aren't UUIDv7 or cryptographically random.
 - The local `pnpm-workspace.yaml` should move to the root workspace when one exists.
+
+### Supabase email sign-in
+
+In `remote` mode, set `EXPO_PUBLIC_SUPABASE_URL` to the project's HTTPS origin and
+`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its public publishable key. Keep
+`EXPO_PUBLIC_API_URL` pointed at the Borough Buddy HTTP host. That host must
+validate the Supabase bearer token before returning resident data. Both Supabase
+variables are optional together. Without them, remote mode keeps the Better
+Auth adapter. Mock mode keeps the offline demo.
+
+Set up custom SMTP in the hosted Supabase project, then configure both Confirm
+sign up and Magic link or OTP templates to display `{{ .Token }}`. The app
+stores the access token using its existing session storage. When it expires,
+the resident signs in again. Do not put a Supabase secret key or database
+connection string in Expo settings.

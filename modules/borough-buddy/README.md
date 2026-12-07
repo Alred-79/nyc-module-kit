@@ -74,14 +74,15 @@ under the coordinator's deterministic checks. No credentials are needed for the
 local deterministic path.
 
 For a dedicated Supabase project, apply `supabase/migrations/202612070001_borough_buddy.sql`
-and `supabase/migrations/202612070002_coordinator_storage.sql`, followed by
+`supabase/migrations/202612070002_coordinator_storage.sql` and
+`supabase/migrations/202612070003_runtime_card_delivery.sql` in order, followed by
 `supabase/seed.sql`. The seed loads the 16 candidates for review. The database
 exposes only free, reviewed venues with current verified hours. A curator records
 the source and verification date before enabling a venue. Supabase Realtime can
 deliver card changes to authenticated clients, with reads scoped to the recipient.
 
-Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in the
-host environment. Set `BOROUGH_BUDDY_BEDROCK_MODEL` and configure AWS credentials
+Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the host environment.
+The restricted PostgreSQL login publishes cards through a narrowly granted function. Set `BOROUGH_BUDDY_BEDROCK_MODEL` and configure AWS credentials
 to enable suggestions. Install `boto3` for the suggestion adapter.
 
 Install the PostgreSQL driver with `python3 -m pip install -r requirements-cloud.txt`.

@@ -90,6 +90,15 @@ class PostgresStore:
                 _LOG.warning("Borough Buddy event delivery deferred; retry the outbox.")
         return result
 
+    def publish_card(self, card):
+        """Write one recipient projection through the database's narrow grant."""
+        with self.connect() as conn:
+            conn.execute(
+                "select borough_buddy_private.store_card(%s, %s::uuid, %s::timestamptz, %s::jsonb)",
+                (card["dedupe_key"], card["user_id"], card["created_at"],
+                 json.dumps(card, allow_nan=False)),
+            )
+
     def flush_events(self, publish, *, limit=100):
         """Retry durable events in order. Consumers must dedupe retries."""
         delivered = 0

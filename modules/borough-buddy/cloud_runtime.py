@@ -17,7 +17,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 class Supabase:
-    def __init__(self, url, publishable_key, secret_key, *, opener=None):
+    def __init__(self, url, publishable_key, secret_key=None, *, opener=None, card_store=None):
         parts = urlsplit(url)
         if (parts.scheme != "https" or not parts.hostname or parts.username
                 or parts.password or parts.query or parts.fragment or parts.path not in ("", "/")):
@@ -25,6 +25,7 @@ class Supabase:
         self.url = url.rstrip("/")
         self.publishable_key = publishable_key
         self.secret_key = secret_key
+        self.card_store = card_store
         self.opener = opener or build_opener(_NoRedirect()).open
 
     def _request(self, path, key, *, token=None, payload=None):
@@ -76,6 +77,10 @@ class Supabase:
         return [row["card"] for row in rows]
 
     def publish_card(self, card):
+        if self.card_store:
+            return self.card_store.publish_card(card)
+        if not self.secret_key:
+            raise RuntimeError("Supabase card delivery is not configured")
         token = self.secret_key if self.secret_key.startswith("eyJ") else None
         self._request("/rest/v1/rpc/borough_buddy_store_card", self.secret_key, token=token, payload={
             "p_dedupe_key": card["dedupe_key"],
@@ -91,16 +96,16 @@ def build_cloud_service(*, publish, **service_options):
     Returns the coordinator and the identity adapter. The host independently
     subscribes Supabase.publish_card to card.ready using its retrying outbox.
     """
-    supabase = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"],
-                        os.environ["SUPABASE_SECRET_KEY"])
     planner = suggest_activity_bedrock if os.getenv("BOROUGH_BUDDY_BEDROCK_MODEL") else None
-    dsn = os.environ["BOROUGH_BUDDY_DATABASE_URL"]
+    store = PostgresStore(os.environ["BOROUGH_BUDDY_DATABASE_URL"])
+    supabase = Supabase(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"],
+                        card_store=store)
     key = service_options.pop("pseudonym_key", None)
     if key is None:
         key = bytes.fromhex(os.environ["BOROUGH_BUDDY_PSEUDONYM_KEY"])
     if not isinstance(key, bytes) or len(key) < 32:
         raise ValueError("Borough Buddy requires a stable pseudonym key of at least 32 bytes")
     coordinator = Service(venue_loader=supabase.verified_venues, event_sink=publish,
-                          activity_planner=planner, store=PostgresStore(dsn),
+                          activity_planner=planner, store=store,
                           pseudonym_key=key, **service_options)
     return coordinator, supabase

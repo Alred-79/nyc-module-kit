@@ -13,6 +13,7 @@ import type {
 import type { MockDevSettings } from '@/api/mockData';
 import { createMockApi, mockAuthAdapter, mockDevTools } from '@/api/mockClient';
 import { createRemoteApi, createRemoteAuthAdapter } from '@/api/remoteClient';
+import { createSupabaseAuthAdapter } from '@/api/supabaseAuth';
 import { env } from '@/config/env';
 
 /** The only data surface screens may use. Bound to the signed-in user's session. */
@@ -60,9 +61,18 @@ export interface MockDevTools {
 
 const isMock = env.EXPO_PUBLIC_API_MODE === 'mock';
 
-export const authAdapter: AuthAdapter = isMock
-  ? mockAuthAdapter
-  : createRemoteAuthAdapter(env.EXPO_PUBLIC_API_URL ?? '');
+function selectAuthAdapter(): AuthAdapter {
+  if (isMock) return mockAuthAdapter;
+  if (env.EXPO_PUBLIC_SUPABASE_URL && env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    return createSupabaseAuthAdapter(
+      env.EXPO_PUBLIC_SUPABASE_URL,
+      env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    );
+  }
+  return createRemoteAuthAdapter(env.EXPO_PUBLIC_API_URL ?? '');
+}
+
+export const authAdapter = selectAuthAdapter();
 
 export const devTools: MockDevTools | null = isMock ? mockDevTools : null;
 
