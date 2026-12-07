@@ -1,6 +1,6 @@
 {
   "region": "New Brunswick, NJ (test region)",
-  "as_of": "2026-12-06",
+  "as_of": "2026-12-07",
   "venues": [
     {
       "venue_id": "nb-buccleuch-park",
@@ -26,11 +26,15 @@
         "yoga"
       ],
       "note": "Big park by the river with fields and trails",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
       "coords_checked": true,
       "coords_note": "USGS place name via topozone.com",
-      "verified": false,
-      "opening_hours_verified": false
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://library.municode.com/nj/new_brunswick",
+      "hours_note": "City parks open sunrise to one hour after sunset (NB Municipal Code 12.28.010).",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
     },
     {
       "venue_id": "nb-boyd-park",
@@ -55,11 +59,15 @@
         "dogs"
       ],
       "note": "Riverfront park with an amphitheater and the Raritan path",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
       "coords_checked": true,
       "coords_note": "Wikipedia",
-      "verified": false,
-      "opening_hours_verified": false
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://newbrunswick.com/pub/listing/profile/255/outdoor_parks_amp_nature/Boyd+Park",
+      "hours_note": "7 a.m. to sundown.",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
     },
     {
       "venue_id": "nb-feaster-park",
@@ -83,18 +91,22 @@
         "dogs"
       ],
       "note": "Neighbourhood park with courts and a community garden",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
-      "coords_checked": false,
-      "coords_note": "near 50 Handy St, US Census geocoder; park lies between Commercial and Throop Aves (about 150 m)",
-      "verified": false,
-      "opening_hours_verified": false
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
+      "coords_checked": true,
+      "coords_note": "OpenStreetMap Nominatim, checked 2026-12-07",
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://library.municode.com/nj/new_brunswick",
+      "hours_note": "City parks open sunrise to one hour after sunset (NB Municipal Code 12.28.010).",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
     },
     {
       "venue_id": "nb-pittman-park",
       "name": "Pittman Park",
       "kind": "park",
-      "lat": 40.4834,
-      "lon": -74.4415,
+      "lat": 40.4845,
+      "lon": -74.4443,
       "area": "new-brunswick-nj",
       "free": true,
       "indoor": false,
@@ -110,18 +122,22 @@
         "dogs"
       ],
       "note": "Small park next to Feaster Park, across Handy St",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
-      "coords_checked": false,
-      "coords_note": "near 50 Handy St, US Census geocoder; across Handy St from Feaster Park (about 150 m)",
-      "verified": false,
-      "opening_hours_verified": false
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
+      "coords_checked": true,
+      "coords_note": "OpenStreetMap Nominatim, checked 2026-12-07",
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://www.tpl.org/?p=73033",
+      "hours_note": "City parks open sunrise to one hour after sunset (NB Municipal Code 12.28.010).",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
     },
     {
       "venue_id": "nb-kossuth-park",
       "name": "Kossuth Park",
       "kind": "park",
       "lat": 40.4957,
-      "lon": -74.4535,
+      "lon": -74.4544,
       "area": "new-brunswick-nj",
       "free": true,
       "indoor": false,
@@ -138,11 +154,45 @@
         "chess"
       ],
       "note": "Small Fifth Ward park with benches",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
       "coords_checked": true,
-      "coords_note": "USGS place name via topozone.com",
-      "verified": false,
-      "opening_hours_verified": false
+      "coords_note": "OpenStreetMap Nominatim, checked 2026-12-07",
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://njparcels.com/property/1213/418/54",
+      "hours_note": "City parks open sunrise to one hour after sunset (NB Municipal Code 12.28.010).",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
+    },
+    {
+      "venue_id": "nb-liberty-square-park",
+      "name": "Liberty Square Park",
+      "kind": "park",
+      "lat": 40.4943,
+      "lon": -74.4423,
+      "area": "new-brunswick-nj",
+      "free": true,
+      "indoor": false,
+      "step_free": null,
+      "open": {
+        "morning": true,
+        "afternoon": true,
+        "evening": false
+      },
+      "good_for": [
+        "dogs",
+        "photography"
+      ],
+      "note": "Downtown pocket park with a dog run, opened 2025 on the former Wolfson garage site",
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
+      "coords_checked": true,
+      "coords_note": "OpenStreetMap Nominatim, checked 2026-12-07",
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://magic983.com/2025/10/24/new-brunswick-opens-4m-liberty-square-park-on-former-garage-site/",
+      "hours_note": "Dawn to one hour after sunset, seven days a week. Run by the City of New Brunswick.",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
     },
     {
       "venue_id": "nb-free-public-library",
@@ -159,6 +209,13 @@
         "afternoon": true,
         "evening": true
       },
+      "closed_days": [
+        "sun"
+      ],
+      "closed_slots": [
+        "fri-evening",
+        "sat-evening"
+      ],
       "good_for": [
         "books",
         "chess",
@@ -167,11 +224,15 @@
         "film"
       ],
       "note": "Free public library on Livingston Ave; check evening hours",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
       "coords_checked": true,
       "coords_note": "US Census geocoder (street address): 60 Livingston Ave",
-      "verified": false,
-      "opening_hours_verified": false
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://nbfpl.org/",
+      "hours_note": "Mon-Thu 10 a.m.-9 p.m.; Fri-Sat 10 a.m.-5 p.m.; Sunday not listed. Evening is Mon-Thu only.",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
     },
     {
       "venue_id": "nb-monument-square",
@@ -194,11 +255,12 @@
         "photography"
       ],
       "note": "Plaza at George St and Livingston Ave, near cafes",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": true,
       "coords_note": "US Census geocoder (street address): 1 Livingston Ave, at George St",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "No official hours or owner found."
     },
     {
       "venue_id": "nb-kilmer-square",
@@ -222,11 +284,12 @@
         "comedy"
       ],
       "note": "Downtown plaza on Albany St by restaurants and theatres",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": true,
       "coords_note": "US Census geocoder (street address): 100 Albany St, at George St",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "Plaza tied to a private office complex; public access not confirmed."
     },
     {
       "venue_id": "nb-voorhees-mall",
@@ -250,11 +313,12 @@
         "board games"
       ],
       "note": "Open lawn on Rutgers College Ave campus, open to the public",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": false,
       "coords_note": "middle of the lawn between Hamilton St, George St, College Ave and Seminary Pl (about 150 m)",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "Rutgers grounds; no public gathering policy found."
     },
     {
       "venue_id": "nb-alexander-library",
@@ -277,11 +341,12 @@
         "film"
       ],
       "note": "University library; visitors allowed, may need ID after dark",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": true,
       "coords_note": "US Census geocoder (street address): 169 College Ave",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "Public visitors have limited hours; current public hours not confirmed."
     },
     {
       "venue_id": "nb-zimmerli",
@@ -298,16 +363,24 @@
         "afternoon": true,
         "evening": false
       },
+      "closed_days": [
+        "mon",
+        "tue"
+      ],
       "good_for": [
         "art",
         "photography"
       ],
       "note": "Free admission art museum on Voorhees Mall; check hours",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "curator-reviewed 2026-12-07; see venue-review.md",
       "coords_checked": true,
       "coords_note": "US Census geocoder (street address): 71 Hamilton St",
-      "verified": false,
-      "opening_hours_verified": false
+      "verified": true,
+      "opening_hours_verified": true,
+      "source_url": "https://zimmerli.rutgers.edu/visit",
+      "hours_note": "Wed and Fri 11 a.m.-6 p.m.; Thu 11 a.m.-8 p.m.; Sat-Sun noon-5 p.m.; closed Mon-Tue and Dec 25-Jan 1. No food or drink in galleries.",
+      "verified_at": "2026-12-07",
+      "reviewer": "Arnav2006-git"
     },
     {
       "venue_id": "nb-geology-museum",
@@ -330,11 +403,12 @@
         "volunteering"
       ],
       "note": "Free museum in Geology Hall; short hours",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": true,
       "coords_note": "US Census geocoder (street address): Geology Hall, 85 Somerset St",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "Free, but current walk-in hours conflict between sources."
     },
     {
       "venue_id": "nb-student-center",
@@ -358,11 +432,12 @@
         "chess"
       ],
       "note": "Public lobby and lounges on College Ave",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": true,
       "coords_note": "US Census geocoder (street address): 126 College Ave",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "Hours found, but whether non-Rutgers visitors may enter is not confirmed."
     },
     {
       "venue_id": "nb-old-queens",
@@ -385,11 +460,12 @@
         "coffee"
       ],
       "note": "Historic quad by Somerset St, open to the public",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": true,
       "coords_note": "Wikipedia",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "Rutgers grounds; no public gathering policy found."
     },
     {
       "venue_id": "nb-raritan-riverwalk",
@@ -413,11 +489,12 @@
         "dogs"
       ],
       "note": "Walking path along the river below Route 18",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": false,
       "coords_note": "riverfront path below Route 18 near the Albany St Bridge (about 200 m)",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "Part of Boyd Park's tow path; coordinates unchecked."
     },
     {
       "venue_id": "nb-station-plaza",
@@ -439,12 +516,13 @@
         "art"
       ],
       "note": "Public plaza by the train station",
-      "source": "hand-entered candidate; location note retained; venue use blocked pending curator review",
+      "source": "candidate held at 2026-12-07 review; see venue-review.md",
       "coords_checked": true,
       "coords_note": "Wikipedia: New Brunswick station, 1 Railroad Plaza",
       "verified": false,
-      "opening_hours_verified": false
+      "opening_hours_verified": false,
+      "review_note": "No source for public use; recommended for removal."
     }
   ],
-  "catalog_status": "candidate_only_not_verified_for_matching"
+  "catalog_status": "partially_verified"
 }

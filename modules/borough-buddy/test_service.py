@@ -368,9 +368,22 @@ class Service15PersonRule(unittest.TestCase):
         self.assertEqual(set(public_view["member_status"].values()), {"waiting"})
         self.assertEqual(s.solve_group(plan["plan_id"])["accepted_count"], 0)
 
-    def test_real_candidate_venues_are_not_used_until_reviewed(self):
+    def test_real_catalog_uses_only_reviewed_venues(self):
+        catalog = load_venues()
+        reviewed = {v["venue_id"] for v in catalog
+                    if v.get("verified") is True and v.get("opening_hours_verified") is True}
         s, _ = setup(4, circle="builders")
-        s.venues = load_venues()
+        s.venues = catalog
+        plans = s.form_groups()
+        self.assertTrue(plans)
+        for plan in plans:
+            self.assertIn(plan["venue_id"], reviewed)
+
+    def test_real_candidate_venues_are_not_used_until_reviewed(self):
+        held = [v for v in load_venues() if v.get("verified") is not True]
+        self.assertTrue(held)
+        s, _ = setup(4, circle="builders")
+        s.venues = held
         self.assertEqual(s.form_groups(), [])
 
     def test_public_tools_use_host_identity_not_caller_supplied_user_id(self):
