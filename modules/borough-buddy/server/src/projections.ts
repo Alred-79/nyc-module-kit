@@ -1,4 +1,4 @@
-import type { Prisma, User, Venue } from '@prisma/client';
+import type { Interest, Prisma, User, Venue } from '@prisma/client';
 
 import {
   GroupSummarySchema,
@@ -18,6 +18,9 @@ import { parseJson } from './json';
 
 // ---------- Prisma query shapes ----------
 
+/** A user whose interests join rows have been loaded. */
+export type UserWithInterests = User & { interests: Interest[] };
+
 export const meetupInclude = {
   venue: true,
   group: { include: { members: true } },
@@ -27,7 +30,7 @@ export const meetupInclude = {
 export type MeetupWithRelations = Prisma.MeetupGetPayload<{ include: typeof meetupInclude }>;
 
 export const groupInclude = {
-  members: { include: { user: true } },
+  members: { include: { user: { include: { interests: true } } } },
   meetups: { include: { rsvps: true } },
 } satisfies Prisma.GroupInclude;
 
@@ -35,13 +38,13 @@ export type GroupWithRelations = Prisma.GroupGetPayload<{ include: typeof groupI
 
 // ---------- Projections: private records -> public contract shapes ----------
 
-export function projectProfile(user: User): UserProfile {
+export function projectProfile(user: UserWithInterests): UserProfile {
   return UserProfileSchema.parse({
     id: user.id,
     firstName: user.firstName,
     ageEligible22To35: user.ageEligible22To35,
     area: user.area,
-    interests: parseJson<UserProfile['interests']>(user.interests, []),
+    interests: user.interests.map((interest) => interest.id),
     availability: parseJson<UserProfile['availability']>(user.availability, []),
     preferredGroupSize: user.preferredGroupSize,
     maxWalkMinutes: user.maxWalkMinutes,
@@ -97,13 +100,13 @@ export function projectMeetup(meetup: MeetupWithRelations, viewerId: string): Me
   });
 }
 
-export function projectGroup(group: GroupWithRelations, viewer: User): GroupSummary {
-  const viewerInterests = new Set(parseJson<string[]>(viewer.interests, []));
+export function projectGroup(group: GroupWithRelations, viewer: UserWithInterests): GroupSummary {
+  const viewerInterests = new Set(viewer.interests.map((interest) => interest.id));
 
   const interestCounts = new Map<string, number>();
   for (const member of group.members) {
-    for (const interest of parseJson<string[]>(member.user.interests, [])) {
-      interestCounts.set(interest, (interestCounts.get(interest) ?? 0) + 1);
+    for (const interest of member.user.interests) {
+      interestCounts.set(interest.id, (interestCounts.get(interest.id) ?? 0) + 1);
     }
   }
   const sharedInterests = [...interestCounts.entries()]
@@ -121,9 +124,9 @@ export function projectGroup(group: GroupWithRelations, viewer: User): GroupSumm
     members: group.members.map((member) => ({
       id: member.userId,
       firstName: member.user.firstName || 'Neighbor',
-      sharedInterests: parseJson<string[]>(member.user.interests, []).filter((interest) =>
-        viewerInterests.has(interest),
-      ),
+      sharedInterests: member.user.interests
+        .map((interest) => interest.id)
+        .filter((interest) => viewerInterests.has(interest)),
     })),
     sharedInterests,
     meetupsCompletedCount: group.meetups.filter((meetup) => meetup.status === 'completed').length,
@@ -132,7 +135,7 @@ export function projectGroup(group: GroupWithRelations, viewer: User): GroupSumm
   });
 }
 
-export async function buildHomeFeed(user: User): Promise<HomeFeedResponse> {
+export async function buildHomeFeed(user: UserWithInterests): Promise<HomeFeedResponse> {
   const empty: HomeFeedResponse = {
     matchPoolStatus: 'not_enough_nearby',
     pendingInvitations: [],

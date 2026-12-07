@@ -1,9 +1,9 @@
-import type { User } from '@prisma/client';
+import type { UserWithInterests } from '../projections';
 
 declare global {
   namespace Express {
     interface Request {
-      user?: User;
+      user?: UserWithInterests;
       token?: string;
     }
   }

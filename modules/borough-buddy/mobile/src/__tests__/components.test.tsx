@@ -126,19 +126,16 @@ describe('GroupCard', () => {
 });
 
 describe('env', () => {
-  it('defaults to mock mode', () => {
+  it('defaults to the local Borough Buddy API', () => {
     expect(parseEnv({})).toEqual({
-      EXPO_PUBLIC_API_MODE: 'mock',
-      EXPO_PUBLIC_API_URL: undefined,
+      EXPO_PUBLIC_API_URL: 'http://localhost:8000',
       EXPO_PUBLIC_DEMO_EMPTY_NEARBY: false,
     });
   });
 
-  it('requires an API URL in remote mode', () => {
-    expect(() => parseEnv({ EXPO_PUBLIC_API_MODE: 'remote' })).toThrow(/EXPO_PUBLIC_API_URL/);
-    expect(
-      parseEnv({ EXPO_PUBLIC_API_MODE: 'remote', EXPO_PUBLIC_API_URL: 'https://api.example.com' })
-        .EXPO_PUBLIC_API_URL,
-    ).toBe('https://api.example.com');
+  it('honors a configured API URL', () => {
+    expect(parseEnv({ EXPO_PUBLIC_API_URL: 'https://api.example.com' }).EXPO_PUBLIC_API_URL).toBe(
+      'https://api.example.com',
+    );
   });
 });

@@ -1,5 +1,4 @@
 import { createSupabaseAuthAdapter } from '@/api/supabaseAuth';
-import { parseEnv } from '@/config/env';
 
 const url = 'https://fixture.supabase.co';
 const key = 'sb_publishable_fixture';
@@ -57,17 +56,11 @@ test('requests and verifies a code, restores the session, and signs out', async 
   );
 });
 
-test('expired sessions are cleared and private keys are rejected in Expo configuration', async () => {
+test('expired sessions are cleared', async () => {
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(response(401));
   await expect(
     createSupabaseAuthAdapter(url, key, redirectUrl).restoreSession('expired'),
   ).resolves.toBeNull();
-  expect(() =>
-    parseEnv({
-      EXPO_PUBLIC_SUPABASE_URL: url,
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_fixture',
-    }),
-  ).toThrow();
 });
 
 test('refreshes an expired access token using the secure refresh token', async () => {

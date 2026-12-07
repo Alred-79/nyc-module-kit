@@ -49,7 +49,7 @@ router.put(
         firstName: next.data.firstName,
         ageEligible22To35: next.data.ageEligible22To35,
         area: next.data.area,
-        interests: JSON.stringify(next.data.interests),
+        interests: { set: next.data.interests.map((id) => ({ id })) },
         availability: JSON.stringify(next.data.availability),
         preferredGroupSize: next.data.preferredGroupSize,
         maxWalkMinutes: next.data.maxWalkMinutes,
@@ -58,6 +58,7 @@ router.put(
         notificationsEnabled: next.data.notificationsEnabled,
         onboardingCompleted: next.data.onboardingCompleted,
       },
+      include: { interests: true },
     });
 
     res.json(projectProfile(updated));

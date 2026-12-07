@@ -53,8 +53,10 @@ PORT=8000
 `DATABASE_URL` is resolved relative to `prisma/`, so the database lives at `prisma/dev.db`.
 
 To use Postgres instead: change `provider` in `prisma/schema.prisma` to `postgresql`, point
-`DATABASE_URL` at your server, and run `pnpm db:push` again. Some JSON columns are stored as
-strings (SQLite has no array type); they work unchanged on Postgres.
+`DATABASE_URL` at your server, and run `pnpm db:push` again. User interests and event tags are
+normalized into an `Interest` table with many-to-many joins (a Meetup is the product's "Event").
+The remaining JSON columns (`availability`, `icebreakers`, blocked user ids) are stored as strings
+because SQLite has no array type; they work unchanged on Postgres.
 
 ## Authentication (mock)
 
@@ -109,7 +111,8 @@ On a physical device, `localhost` points at the phone — use your machine's LAN
 ```
 server/
   prisma/
-    schema.prisma        # models: User, Session, Venue, Group, GroupMember, Meetup, Rsvp, SafetyAction
+    schema.prisma        # models: User, Session, Venue, Group, GroupMember, Meetup (= Event), Rsvp,
+                         #         SafetyAction, Interest (M2M with User and Meetup)
     seed.ts              # demo data (mirrors mobile/src/api/mockData.ts)
   src/
     index.ts             # bootstrap + listen

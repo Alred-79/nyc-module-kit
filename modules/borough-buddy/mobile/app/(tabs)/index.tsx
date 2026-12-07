@@ -16,7 +16,6 @@ import {
   SectionHeader,
 } from '@/components';
 import { routes } from '@/navigation/routes';
-import { env } from '@/config/env';
 import { colors, spacing } from '@/theme/tokens';
 
 export default function HomeScreen() {
@@ -82,9 +81,7 @@ export default function HomeScreen() {
             {me.data?.firstName ? `Hi, ${me.data.firstName}` : 'Hi, neighbor'}
           </AppText>
           <AppText variant="caption" tone="muted">
-            {env.EXPO_PUBLIC_API_MODE === 'mock'
-              ? 'Demo building: Juniper Court · East Village'
-              : 'East Village pilot · free public places only'}
+            East Village pilot · free public places only
           </AppText>
         </View>
         <Button

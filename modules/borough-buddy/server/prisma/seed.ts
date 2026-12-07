@@ -198,6 +198,22 @@ const VENUES = [
   },
 ];
 
+// Interest rows are shared by resident profiles (User) and event tags (Meetup).
+const INTERESTS: { id: InterestTag; name: string }[] = [
+  { id: 'coffee_walks', name: 'Coffee walks' },
+  { id: 'books_reading', name: 'Books & reading' },
+  { id: 'running_walking', name: 'Running & walking' },
+  { id: 'board_games', name: 'Board games' },
+  { id: 'photography', name: 'Photography' },
+  { id: 'live_music', name: 'Live music' },
+  { id: 'art_museums', name: 'Art & museums' },
+  { id: 'food_cooking', name: 'Food & cooking' },
+  { id: 'parks_gardens', name: 'Parks & gardens' },
+  { id: 'trivia_puzzles', name: 'Trivia & puzzles' },
+  { id: 'film_cinema', name: 'Film & cinema' },
+  { id: 'crafts_diy', name: 'Crafts & DIY' },
+];
+
 const userIdFor = (key: string) => `usr_${key}`;
 
 const GROUP_IDS = {
@@ -238,10 +254,15 @@ async function main(): Promise<void> {
     prisma.session.deleteMany(),
     prisma.venue.deleteMany(),
     prisma.user.deleteMany(),
+    prisma.interest.deleteMany(),
   ]);
 
   for (const venue of VENUES) {
     await prisma.venue.create({ data: venue });
+  }
+
+  for (const interest of INTERESTS) {
+    await prisma.interest.create({ data: interest });
   }
 
   for (const persona of PERSONAS) {
@@ -254,7 +275,7 @@ async function main(): Promise<void> {
         firstName: persona.firstName,
         ageEligible22To35: true,
         area: persona.area,
-        interests: JSON.stringify(persona.interests),
+        interests: { connect: persona.interests.map((id) => ({ id })) },
         availability: JSON.stringify(persona.availability),
         preferredGroupSize: persona.preferredGroupSize,
         maxWalkMinutes: persona.maxWalkMinutes,
@@ -295,6 +316,7 @@ async function main(): Promise<void> {
       title: 'Sunday morning book swap',
       activitySummary: 'Bring a book you loved and leave with a new one.',
       icebreakers: ['What book do you recommend to everyone?'],
+      interests: ['books_reading'] as InterestTag[],
       venueId: 'ven_tompkins_square_library',
       startsAtIso: at(bookSwapDay, '11:00'),
       endsAtIso: at(bookSwapDay, '12:00'),
@@ -319,6 +341,7 @@ async function main(): Promise<void> {
         'Best coffee within a five-minute walk?',
         'What’s one thing you want to try in the neighborhood this season?',
       ],
+      interests: ['coffee_walks', 'parks_gardens'] as InterestTag[],
       venueId: 'ven_tompkins_square_park',
       startsAtIso: at(coffeeWalkDay, '10:00'),
       endsAtIso: at(coffeeWalkDay, '11:30'),
@@ -342,6 +365,7 @@ async function main(): Promise<void> {
         'What’s the best photo you’ve taken in the city?',
         'Film, phone or digital — and why?',
       ],
+      interests: ['photography', 'parks_gardens'] as InterestTag[],
       venueId: 'ven_la_plaza_cultural',
       startsAtIso: at(photoWalkDay, '14:00'),
       endsAtIso: at(photoWalkDay, '15:30'),
@@ -361,6 +385,7 @@ async function main(): Promise<void> {
       activitySummary:
         'Your group clicked at the book swap. Want to meet again among the plants?',
       icebreakers: ['What’s something new you read since the book swap?'],
+      interests: ['books_reading', 'parks_gardens'] as InterestTag[],
       venueId: 'ven_6bc_botanical_garden',
       startsAtIso: at(followUpDay, '11:00'),
       endsAtIso: at(followUpDay, '12:30'),
@@ -371,11 +396,12 @@ async function main(): Promise<void> {
   ];
 
   for (const meetup of meetups) {
-    const { rsvps, icebreakers, ...rest } = meetup;
+    const { rsvps, icebreakers, interests, ...rest } = meetup;
     await prisma.meetup.create({
       data: {
         ...rest,
         icebreakers: JSON.stringify(icebreakers),
+        interests: { connect: interests.map((id) => ({ id })) },
         rsvps: {
           create: Object.entries(rsvps).map(([userId, status]) => ({ userId, status })),
         },
@@ -383,7 +409,9 @@ async function main(): Promise<void> {
     });
   }
 
-  console.info(`Seeded ${PERSONAS.length} residents, ${VENUES.length} venues, 2 groups, ${meetups.length} meetups.`);
+  console.info(
+    `Seeded ${PERSONAS.length} residents, ${VENUES.length} venues, ${INTERESTS.length} interests, 2 groups, ${meetups.length} meetups.`,
+  );
 }
 
 main()

@@ -14,9 +14,16 @@ Conflict Resolution Log wins).
 Requires Node 22 and pnpm.
 
 ```bash
+# Terminal 1 — the REST API (see ../server/README.md)
+cd modules/borough-buddy/server
+pnpm install
+pnpm db:push && pnpm db:seed
+pnpm dev                     # http://localhost:8000
+
+# Terminal 2 — the app
 cd modules/borough-buddy/mobile
 pnpm install
-cp .env.example .env.local   # optional; defaults to mock mode
+cp .env.example .env.local   # optional; defaults to the local API URL
 pnpm start                   # Expo dev server (press w for web, or scan the QR code)
 ```
 
@@ -39,30 +46,36 @@ gitignored `.expo/` folder.
 2. Put the phone and computer on the same Wi-Fi network and run `pnpm start`.
 3. Scan the QR code (iOS: Camera app; Android: Expo Go). If the network blocks LAN traffic, use
    `pnpm start --tunnel`.
+4. The default API URL is `http://localhost:8000`. On a physical phone, set
+   `EXPO_PUBLIC_API_URL` to your computer's LAN address (e.g. `http://192.168.1.20:8000`).
 
-Everything in mock mode runs on the device; no backend or API keys are needed. On native the
-session token lives in `expo-secure-store`; on web it falls back to AsyncStorage.
+The app loads profiles, groups, meetups, venues, safety actions, and sessions from the Borough
+Buddy REST API (`../server`, default `http://localhost:8000`). Start the API before the app. On
+native the session token lives in `expo-secure-store`; on web it falls back to AsyncStorage. No
+app data is persisted on the device.
 
 ## Environment flags
 
 Only `EXPO_PUBLIC_*` values are bundled, so never put secrets in them. They're validated with Zod
 in `src/config/env.ts`; the app refuses to start with an invalid combination.
 
-| Flag                            | Default | Meaning                                                                                                                          |
-| ------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_API_MODE`          | `mock`  | `mock` = local demo backend with six made-up residents, persisted in AsyncStorage. `remote` = HTTP API at `EXPO_PUBLIC_API_URL`. |
-| `EXPO_PUBLIC_API_URL`           | —       | Required when `EXPO_PUBLIC_API_MODE=remote`.                                                                                     |
-| `EXPO_PUBLIC_DEMO_EMPTY_NEARBY` | `false` | Mock mode: force Home's "Not enough people nearby yet" state. The same switch is available at runtime in Profile → Demo tools.   |
+| Flag                            | Default                 | Meaning                                                                                                                      |
+| ------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_API_URL`           | `http://localhost:8000` | Base URL of the Borough Buddy REST API.                                                                                      |
+| `EXPO_PUBLIC_DEMO_EMPTY_NEARBY` | `false`                 | Test double only: force Home's "Not enough people nearby yet" state in the in-memory mock used by Jest. Not read at runtime. |
 
-### Demo rehearsal (mock mode)
+### Demo rehearsal (local API)
 
-- **Sign-in screen:** tap one of the six demo residents (Maya, Devon, Priya, Lucas, Hannah, Kenji)
-  or enter any email to sign up as a new neighbor. No code is needed in mock mode.
-- **Profile → Switch demo resident:** jump between demo residents without signing out.
-- **Profile → Demo tools:** preview the empty neighborhood, simulate a server error, reset demo
-  data (re-seeds meetups and RSVPs; accounts created during the demo are removed, and if you're
-  signed in as one you're signed out), and open placeholder routes that have no in-app entry yet.
-- Meetup dates are seeded relative to the first launch. After a few days, tap **Reset demo data**.
+- **Sign-in screen:** enter one of the seeded demo emails (`maya@demo.boroughbuddy.test`,
+  `devon@…`, `priya@…`, `lucas@…`, `hannah@…`, `kenji@…`) and any code — the local server's mock
+  auth accepts any non-empty OTP. A new email signs up as a fresh neighbor.
+- **Profile → Switch demo resident / Demo tools:** these were backed by the removed on-device mock,
+  so they're hidden when running against the REST API. Use the sign-in screen to switch residents.
+- **Resetting data:** run `pnpm db:reset` in `../server` to re-seed venues, groups, meetups, and
+  demo residents. Meetup dates are seeded relative to the reset.
+
+> The in-app mock (`src/api/mockClient.ts`, `src/api/mockDb.ts`) now exists only as a deterministic
+> test double for Jest; screens never touch AsyncStorage for app data at runtime.
 
 ## Project layout
 
@@ -75,8 +88,8 @@ app/                     Expo Router routes only (file = URL)
   events/ venues/        Meetup details, invitation responses, and venue information
   messages/ feedback/ notifications.tsx   Teammate placeholders
 src/
-  api/                   contracts.ts (TEMPORARY Zod contracts), client.ts (interfaces + mode switch),
-                         mockClient/mockData/mockDb, remoteClient.ts, queries.ts (TanStack Query hooks)
+  api/                   contracts.ts, client.ts (interfaces + remote wiring), remoteClient.ts,
+                         queries.ts (TanStack Query hooks), mockClient/mockData/mockDb (Jest-only)
   auth/                  AuthContext (useAuth, useApi), tokenStorage
   components/            UI primitives + MeetupCard, GroupCard (import from '@/components')
   onboarding/            steps.ts (step order + per-step Zod schemas), OnboardingContext, OnboardingFrame
@@ -110,9 +123,9 @@ the API (Member 2) and the app share one source of truth.
 | `HomeFeedResponseSchema`                         | `matchPoolStatus: 'ready' \| 'not_enough_nearby'` plus pending / upcoming / follow-up lists.                                                                                                                                                                                                                                 |
 | `SafetyActionRequestSchema`                      | `block_user` · `report_issue` (category + details) · `request_account_deletion` (`confirm: true`). Response is only `{ status: 'received', referenceId }`.                                                                                                                                                                   |
 
-Proposed REST paths live in `src/api/remoteClient.ts` (`/me`, `/me/profile`, `/me/home`,
-`/me/groups`, `/meetups/:id`, `/meetups/:id/rsvp`, `/venues/:id`, `/me/safety-actions`, Better
-Auth email OTP under `/api/auth/*`). They are unconfirmed until Member 2 signs off.
+REST paths live in `src/api/remoteClient.ts` (`/me`, `/me/profile`, `/me/home`, `/me/groups`,
+`/meetups/:id`, `/meetups/:id/rsvp`, `/venues/:id`, `/me/safety-actions`, Better Auth email OTP
+under `/api/auth/*`) and are implemented by `../server`.
 
 ## Teammate plug-in guide
 
@@ -149,15 +162,15 @@ in `client.ts`, implement it in both `mockClient.ts` and `remoteClient.ts`, and 
   actions, demo switcher, automatic sign-out after a demo reset.
 - `components.test.tsx`, `utils.test.ts`: primitives, cards, env, dates, logger.
 
-Screen tests render the real `app/` routes via `src/testing/renderApp.tsx`, which signs in through
-the mock auth adapter and an in-memory secure store (`jest.setup.ts`).
+Screen tests render the real `app/` routes via `src/testing/renderApp.tsx`. `jest.setup.ts` swaps
+`@/api/client` for the in-memory mock so tests never need the server; the real app always calls REST.
 
 ## Assumptions and unfinished work
 
-- **Mock only so far.** The remote adapter is written against proposed endpoints and hasn't been
-  run against a real backend. In mock mode, safety actions are recorded and acknowledged only:
-  blocking doesn't change matching or groups, and a deletion request doesn't sign out or remove
-  data (the contract defines only the "received" response).
+- **Backend is a demo.** `../server` is an Express + Prisma mock: any OTP works, safety actions are
+  recorded and acknowledged only (blocking doesn't change matching or groups, and a deletion
+  request doesn't sign out or remove data). The one-tap demo switcher and Profile → Demo tools are
+  mock-only and hidden when running against the REST API.
 - **Pausing invitations** hides the whole Home feed in the mock, including meetups the user had
   already accepted. Whether accepted meetups should stay visible is an open product question.
 - **Verified on web only** (desktop and a 390×844 viewport). Not yet run on a device or in Expo Go.
@@ -167,27 +180,9 @@ the mock auth adapter and an in-memory secure store (`jest.setup.ts`).
 - Mock IDs and tokens aren't UUIDv7 or cryptographically random.
 - The local `pnpm-workspace.yaml` should move to the root workspace when one exists.
 
-### Supabase email sign-in
+### Authentication
 
-In `remote` mode, set `EXPO_PUBLIC_SUPABASE_URL` to the project's HTTPS origin and
-`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its public publishable key. The app
-requests a magic link and handles the return URL from `Linking.createURL('auth/callback')`.
-For a standalone build, add `boroughbuddy://auth/callback` to Supabase
-**Authentication → URL Configuration → Additional Redirect URLs**. Expo Go or
-web development can generate a different callback URL, which must also be
-allowlisted.
-
-Supabase's default email sender is limited to organization team addresses and
-two emails per hour. It is enough for a small team demo after the callback is
-allowlisted, but custom SMTP is required to send to pilot residents. To use a
-one-time code instead of a link, configure custom SMTP and set both **Confirm
-sign up** and **Magic link or OTP** templates to include `{{ .Token }}`. The
-adapter retains code verification, while the app currently uses links by
-default.
-
-Keep `EXPO_PUBLIC_API_URL` pointed at the Borough Buddy HTTP host. That host
-must validate the Supabase bearer token before returning resident data. The
-Supabase variables are optional together. Without them, remote mode uses the
-Better Auth adapter. Mock mode keeps the offline demo. The app stores access
-and refresh tokens in secure storage and renews the access token when needed.
-Do not put a Supabase secret key or database connection string in Expo settings.
+The app uses the local server's mock email OTP: any email starts sign-in and any non-empty code
+returns a session token. Tokens are stored in secure storage (AsyncStorage on web) and sent as
+`Authorization: Bearer <token>`. `src/api/supabaseAuth.ts` records an earlier Supabase experiment
+but is not wired into the app.

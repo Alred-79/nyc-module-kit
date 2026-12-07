@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { User } from '@prisma/client';
 
 import { prisma } from './db';
 import { unauthorized } from './errors';
+import type { UserWithInterests } from './projections';
 
 /** Extracts a bearer token from the Authorization header, or null when absent/malformed. */
 export function bearerToken(req: Request): string | null {
@@ -23,7 +23,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   try {
     const session = await prisma.session.findUnique({
       where: { token },
-      include: { user: true },
+      include: { user: { include: { interests: true } } },
     });
     if (!session) {
       next(unauthorized());
@@ -38,7 +38,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 }
 
 /** Returns the authenticated user or throws 401. Safe inside handlers behind `authenticate`. */
-export function requireUser(req: Request): User {
+export function requireUser(req: Request): UserWithInterests {
   if (!req.user) throw unauthorized();
   return req.user;
 }

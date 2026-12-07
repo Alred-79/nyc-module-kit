@@ -19,7 +19,6 @@ model User {
   firstName            String  @default("")
   ageEligible22To35    Boolean @default(false)
   area                 String?
-  interests            String  @default("[]") // JSON string[]
   availability         String  @default("[]") // JSON {day,block}[]
   preferredGroupSize   Int     @default(5)
   maxWalkMinutes       Int     @default(10)
@@ -32,6 +31,7 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  interests     Interest[] @relation("UserInterests")
   sessions      Session[]
   memberships   GroupMember[]
   rsvps         Rsvp[]
@@ -80,6 +80,7 @@ model GroupMember {
   @@index([userId])
 }
 
+// A Meetup is the product's "Event". Interests here act as event tags.
 model Meetup {
   id              String   @id
   groupId         String
@@ -92,12 +93,21 @@ model Meetup {
   status          String   @default("proposed")
   isFollowUpOffer Boolean  @default(false)
 
-  group Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  venue Venue  @relation(fields: [venueId], references: [id])
-  rsvps Rsvp[]
+  group     Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  venue     Venue      @relation(fields: [venueId], references: [id])
+  rsvps     Rsvp[]
+  interests Interest[] @relation("MeetupInterests")
 
   @@index([groupId])
   @@index([venueId])
+}
+
+model Interest {
+  id   String @id // stable tag key, e.g. "coffee_walks" or "history"
+  name String @unique // display label, e.g. "Coffee walks" or "History"
+
+  users   User[]   @relation("UserInterests")
+  meetups Meetup[] @relation("MeetupInterests")
 }
 
 model Rsvp {
