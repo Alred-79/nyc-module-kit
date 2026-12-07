@@ -55,7 +55,8 @@ def replay():
         stages.append({
             "title": title, "version": visible["version"], "state": visible["status"],
             "venue": visible["venue"]["name"], "start": visible["start"], "end": visible["end"],
-            "members": [(name, visible["member_status"][member]) for member, name in names.items()],
+            "members": [(name, visible["member_status"][service._plan_pseudonym(plan["plan_id"], member)])
+                        for member, name in names.items()],
         })
 
     def accept(members):

@@ -6,6 +6,7 @@ adapters are kept separate and can only draft text; they cannot change plans.
 from datetime import datetime, timezone, timedelta
 import hashlib
 import hmac
+import json
 import re
 import secrets
 from zoneinfo import ZoneInfo
@@ -44,6 +45,8 @@ class Service:
         self.building_groups = {}
         self.building_group_members = {}
         self.negotiations = {}
+        self._card_revisions = {}
+        self._negotiation_sequences = {}
 
     def _emit(self, name, payload):
         event = {"name": name, **payload}
@@ -54,6 +57,150 @@ class Service:
 
     def _timestamp(self):
         return self.clock().astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+    def _next_negotiation_seq(self, plan_id):
+        seq = self._negotiation_sequences.get(plan_id, 0) + 1
+        self._negotiation_sequences[plan_id] = seq
+        return seq
+
+    def _publish_plan_cards(self, plan):
+        """Publish one private shared-card projection per participant.
+
+        The injected event_sink should be the host's durable ``publish`` function.
+        Each recipient gets their own Card; resident IDs and decline choices are
+        not copied into the group-visible participant summary.
+        """
+        plan_id = plan["plan_id"]
+        revision = self._card_revisions.get(plan_id, 0) + 1
+        self._card_revisions[plan_id] = revision
+        for user_id in sorted(plan["participants"]):
+            self._emit("card.ready", self._plan_card(plan, user_id, revision))
+
+    def _plan_card(self, plan, user_id, revision):
+        created_at = self._timestamp()
+        venue = plan.get("venue") or {}
+        participants = []
+        my_status = "waiting"
+        for member in sorted(plan["participants"]):
+            response = plan.get("responses", {}).get(member)
+            if member in plan["approvals"]:
+                status = "accepted"
+            elif response != "decline" and member in plan.get("_countered_by", ()):
+                status = "countering"
+            else:
+                # A decline is private. Other members continue to see waiting.
+                status = "waiting"
+            if member == user_id:
+                my_status = plan.get("responses", {}).get(member, status)
+                if my_status == "accept":
+                    my_status = "accepted"
+                elif my_status == "decline":
+                    my_status = "declined"
+                elif my_status == "counter":
+                    my_status = "countering"
+            participants.append({"member": self._plan_pseudonym(plan["plan_id"], member), "status": status})
+        participants.sort(key=lambda item: item["member"])
+        checked_route_change = any(check.get("type") == "route_affected" for check in plan.get("checks", ()))
+        update_reason = (
+            "A checked route change requires a new plan review."
+            if checked_route_change
+            else "A member counterproposal requires a new plan review."
+        ) if plan["version"] > 1 else None
+
+        value = {
+            "plan_id": plan["plan_id"],
+            "version": plan["version"],
+            "status": plan["status"],
+            "stage": plan.get("stage"),
+            "activity": plan.get("activity"),
+            "update_reason": update_reason,
+            "venue": {
+                key: venue[key]
+                for key in ("venue_id", "name", "kind", "lat", "lon")
+                if key in venue
+            },
+            "start": plan["start"],
+            "end": plan["end"],
+            "quorum": plan["quorum"],
+            "accepted_count": len(plan["approvals"]),
+            "my_status": my_status,
+            "participant_status": participants,
+        }
+        serialized = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        raw_hash = "sha256:" + hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+        place = {
+            "place_id": plan["venue_id"],
+            "address": venue.get("name"),
+            "borough": None,
+            "bin": None,
+            "bbl": None,
+            "block": None,
+            "lot": None,
+            "lat": venue.get("lat"),
+            "lon": venue.get("lon"),
+            "cb": None,
+            "council_district": None,
+            "precinct": None,
+            "nta": None,
+            "school_district": None,
+            "evac_zone": None,
+            "stations": [],
+            "elevators": [],
+            "segments": [],
+            "as_of": {"borough-buddy-plan": created_at},
+        }
+        fact = {
+            "kind": "borough_buddy.meetup",
+            "place": place,
+            "value": value,
+            "source": "borough-buddy-plan",
+            "valid_from": plan["start"],
+            "valid_to": plan["end"],
+            "known_at": created_at,
+            "fetched_at": created_at,
+            "raw_hash": raw_hash,
+        }
+        identity = f"{plan['plan_id']}:{user_id}"
+        identity_hash = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        version_hash = hashlib.sha256(f"{identity}:{plan['version']}:{revision}".encode("utf-8")).hexdigest()
+        if plan["status"] == "cancelled":
+            title = "This Borough Buddy meetup was cancelled"
+            kind = "alert"
+            expires_at = (self.clock().astimezone(timezone.utc) + timedelta(days=7)).isoformat().replace("+00:00", "Z")
+        elif plan["status"] == "confirmed":
+            title = "Your Borough Buddy meetup is confirmed"
+            kind = "brief_item"
+            expires_at = plan.get("end")
+        elif plan["version"] > 1:
+            title = "Review the updated Borough Buddy plan"
+            kind = "replan"
+            expires_at = plan.get("respond_by")
+        else:
+            title = "Review your Borough Buddy invitation"
+            kind = "match"
+            expires_at = plan.get("respond_by")
+        why_mine = (
+            f"{update_reason} Every member must respond to the current version."
+            if plan["version"] > 1 and plan["status"] != "confirmed"
+            else "You opted into neighbor meetups; review this proposal and respond only if you want to join."
+        )
+        if plan["status"] == "confirmed":
+            why_mine = "The group reached its acceptance quorum. Check your own response before attending."
+        elif plan["status"] == "cancelled":
+            why_mine = "This meetup did not reach its response requirements before the deadline."
+        return {
+            "card_id": "borough-buddy-" + version_hash,
+            "user_id": user_id,
+            "kind": kind,
+            "title": title,
+            "why_mine": why_mine,
+            "facts": [fact],
+            "action_ids": [],
+            "priority": 1 if plan["status"] in ("proposed", "changed") else 0,
+            "created_at": created_at,
+            "dedupe_key": "borough-buddy-" + identity_hash,
+            "expires_at": expires_at,
+        }
 
     def _past_cutoff(self, plan):
         deadline = datetime.fromisoformat(plan["respond_by"])
@@ -135,8 +282,9 @@ class Service:
                     by_user[u]["plan_id"] = plan_id
                 new.append(plan)
                 self._emit("negotiation.step", {"plan_id": plan_id, "version": 1, "round": 0,
-                    "seq": len(self.events) + 1, "actor": "solver", "kind": "propose", "text": "A meetup was proposed.",
+                    "seq": self._next_negotiation_seq(plan_id), "actor": "solver", "kind": "propose", "text": "A meetup was proposed.",
                     "reason": "Shared activity, time and public venue.", "ts": self._timestamp()})
+                self._publish_plan_cards(plan)
         return new
 
     def respond(self, plan_id, user_id, choice, version, counter=None):
@@ -148,7 +296,9 @@ class Service:
         if plan["status"] == "confirmed":
             return {"status": "closed", "reason": "plan already confirmed"}
         if self._past_cutoff(plan):
-            plan["status"] = "cancelled"
+            if plan["status"] != "cancelled":
+                plan["status"] = "cancelled"
+                self._publish_plan_cards(plan)
             return {"status": "closed", "reason": "response deadline passed"}
         if version != plan["version"]:
             return {"status": "stale", "version": plan["version"], "reason": "review the latest plan"}
@@ -171,9 +321,10 @@ class Service:
             plan["_countered_by"] = [user_id]
             self.negotiations.setdefault(plan_id, []).append({"user_id": user_id, "counter": _safe_counter(counter)})
             self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
-                "round": plan["round"], "seq": len(self.events) + 1, "actor": "member",
+                "round": plan["round"], "seq": self._next_negotiation_seq(plan_id), "actor": "member",
                 "kind": "counter", "text": "A counterproposal is ready for the group.",
                 "reason": "Every member must review this plan version.", "ts": self._timestamp()})
+            self._publish_plan_cards(plan)
             return {"status": "ok", "version": plan["version"], "choice": "counter"}
         plan["responses"][user_id] = choice
         if choice == "accept":
@@ -181,9 +332,10 @@ class Service:
         else:
             plan["approvals"] = [u for u in plan["approvals"] if u != user_id]
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
-            "round": plan["round"], "seq": len(self.events) + 1, "actor": "member",
+            "round": plan["round"], "seq": self._next_negotiation_seq(plan_id), "actor": "member",
             "kind": "approve" if choice == "accept" else "decision",
             "text": "Response recorded.", "reason": "", "ts": self._timestamp()})
+        self._publish_plan_cards(plan)
         return {"status": "ok", "version": plan["version"], "choice": choice}
 
     def solve_group(self, plan_id):
@@ -191,11 +343,12 @@ class Service:
         if not plan:
             return {"status": "unknown", "reason": "plan unavailable"}
         if plan["status"] == "confirmed":
-            return {"status": "confirmed", "version": plan["version"], "approvals": list(plan["approvals"])}
+            return {"status": "confirmed", "version": plan["version"], "accepted_count": len(plan["approvals"])}
         if plan["status"] == "cancelled":
             return {"status": "cancelled", "version": plan["version"]}
         if self._past_cutoff(plan):
             plan["status"] = "cancelled"
+            self._publish_plan_cards(plan)
             return {"status": "cancelled", "version": plan["version"], "reason": "response deadline passed"}
         # Only approvals for the currently displayed version count.
         approvals = sorted(set(plan["approvals"]) & set(plan["participants"]))
@@ -203,12 +356,14 @@ class Service:
             plan["status"], plan["stage"] = "confirmed", "confirmed"
             self._emit("negotiation.settled", {"plan_id": plan_id, "version": plan["version"],
                 "approvals": approvals, "rounds": plan["round"]})
-            return {"status": "confirmed", "version": plan["version"], "approvals": approvals}
+            self._publish_plan_cards(plan)
+            return {"status": "confirmed", "version": plan["version"], "accepted_count": len(approvals)}
         possible = len(plan["participants"]) - sum(v == "decline" for v in plan["responses"].values())
         if possible < plan["quorum"]:
             plan["status"] = "cancelled"
-            return {"status": "cancelled", "version": plan["version"], "approvals": approvals}
-        return {"status": "waiting", "version": plan["version"], "approvals": approvals}
+            self._publish_plan_cards(plan)
+            return {"status": "cancelled", "version": plan["version"], "accepted_count": len(approvals)}
+        return {"status": "waiting", "version": plan["version"], "accepted_count": len(approvals)}
 
     def draft_member_counter(self, plan_id, user_id, version, request):
         """Return a private preview. Only an explicit, separate response changes the plan."""
@@ -282,7 +437,9 @@ class Service:
         if not plan or plan["status"] == "cancelled":
             return {"status": "unknown", "reason": "plan unavailable"}
         if self._past_cutoff(plan):
-            plan["status"] = "cancelled"
+            if plan["status"] != "cancelled":
+                plan["status"] = "cancelled"
+                self._publish_plan_cards(plan)
             return {"status": "cancelled", "version": plan["version"], "reason": "response deadline passed"}
         severity = payload.get("severity")
         if severity not in ("low", "medium", "high"):
@@ -348,9 +505,10 @@ class Service:
             "verification_id": verification_id}]
         plan["change_summary"] = "A route change requires a new plan review."
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
-            "round": plan["round"], "seq": len(self.events) + 1, "actor": "city",
+            "round": plan["round"], "seq": self._next_negotiation_seq(plan_id), "actor": "city",
             "kind": "disruption", "text": "A route change requires a new plan review.",
             "reason": "Re-planned after a route update.", "ts": self._timestamp()})
+        self._publish_plan_cards(plan)
         return {"status": "changed", "version": plan["version"], "reason": "fresh approvals required"}
 
     def register_building_group(self, group_id, bin_name, members):
@@ -384,9 +542,38 @@ class Service:
         digest = hmac.new(self.pseudonym_key, str(member).encode(), hashlib.sha256).hexdigest()[:16]
         return "member-" + digest
 
+    def _plan_pseudonym(self, plan_id, member):
+        scoped_member = f"{plan_id}\0{member}"
+        digest = hmac.new(self.pseudonym_key, scoped_member.encode(), hashlib.sha256).hexdigest()[:16]
+        return "member-" + digest
+
     def list_matches(self, user_id):
         """Return this person's plans with private planner fields stripped."""
-        return [_public_plan(p) for _, p in sorted(self.plans.items()) if user_id in p["participants"]]
+        return [self._public_plan(p, user_id) for _, p in sorted(self.plans.items()) if user_id in p["participants"]]
+
+    def _public_plan(self, plan, user_id):
+        hidden = {"approvals", "responses", "round", "change_summary", "_countered_by", "_counter_rounds"}
+        public = {k: v for k, v in plan.items() if k not in hidden and not k.startswith("_")}
+        statuses = {}
+        my_status = "waiting"
+        for member in plan["participants"]:
+            response = plan["responses"].get(member)
+            if member in plan["approvals"]:
+                status = "accepted"
+            elif response != "decline" and member in plan["_countered_by"]:
+                status = "countering"
+            else:
+                # Do not identify who declined; everyone else sees "waiting".
+                status = "waiting"
+            pseudonym = self._plan_pseudonym(plan["plan_id"], member)
+            statuses[pseudonym] = status
+            if member == user_id:
+                my_status = {"accept": "accepted", "decline": "declined", "counter": "countering"}.get(response, status)
+        public["participants"] = sorted(statuses)
+        public["member_status"] = statuses
+        public["my_participant_id"] = self._plan_pseudonym(plan["plan_id"], user_id)
+        public["my_status"] = my_status
+        return public
 
 
 _default_service = Service()
@@ -427,7 +614,12 @@ def draft_member_counter(plan_id, version, request, *, actor_id=None):
     return _default_service.draft_member_counter(plan_id, actor_id, version, request)
 
 
-def solve_group(plan_id):
+def solve_group(plan_id, *, actor_id=None):
+    if not actor_id:
+        return {"status": "unauthorized", "reason": "signed-in resident required"}
+    plan = _default_service.plans.get(plan_id)
+    if not plan or actor_id not in plan["participants"]:
+        return {"status": "unknown", "reason": "plan unavailable"}
     return _default_service.solve_group(plan_id)
 
 
@@ -479,17 +671,3 @@ def _safe_counter(counter):
         if isinstance(value, str):
             out[key] = value[:160]
     return out
-
-
-def _public_plan(plan):
-    hidden = {"approvals", "responses", "round", "change_summary", "_countered_by", "_counter_rounds"}
-    public = {k: v for k, v in plan.items() if k not in hidden and not k.startswith("_")}
-    statuses = dict.fromkeys(plan["participants"], "waiting")
-    if plan["status"] == "changed":
-        statuses.update(dict.fromkeys(plan["_countered_by"], "countering"))
-    for member, response in plan["responses"].items():
-        if response == "decline":
-            statuses[member] = "declined"
-    statuses.update(dict.fromkeys(plan["approvals"], "accepted"))
-    public["member_status"] = statuses
-    return public

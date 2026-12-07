@@ -8,8 +8,10 @@ This implementation follows the approved [Borough Buddy spec](../../specs/boroug
 
 - Matching uses the agreed weights: proximity 35%, interests 25%, availability 25%, social preference 10%, and budget 5%. Hard exclusions include age under 18, no opt-in, suspension, blocks, missing shared time, and travel limits. Group size is 4–6; the minimum 15-person rule applies except for a logged four-person builder demo circle that the host must explicitly configure (an intent cannot grant itself this exemption).
 - `post_intent`, `list_matches`, `respond`, `solve_group`, and `building_group_consents` are exposed in `service.py`. A counter makes a new plan version; it does not approve it. `solve_group` confirms only after at least four members approve the same version. Three counter rounds are allowed; a missed response deadline cancels the plan.
+- `list_matches` and `solve_group` require host-supplied identity. Resident-facing plan records use per-plan pseudonyms, hide other members' declines, and return only aggregate acceptance counts; raw IDs remain in coordinator state and host-only lifecycle events.
 - Public wrappers require the host to inject the signed-in actor out-of-band; client-provided `user_id` is ignored and identity is not a manifest tool argument. The owner host must supply authenticated identity and group scope.
 - `route.affected` requires host authentication. A feasible replacement creates a new plan version, clears member responses, and requires each member to approve again. Report-triggered events require both report and verification references.
+- With a host event publisher injected as `Service(event_sink=publish)`, every proposal, response, re-plan, and settlement emits one shared-contract `card.ready` card per participant. Cards use stable per-plan pseudonyms, hide other residents' declines, carry a hash-stamped public plan fact, and reuse a per-recipient dedupe key so the daily brief can replace an older version. Without the host publisher, events remain available in `service.events` for the local replay.
 - The host also supplies `route_departure_limit(plan_id, venue_id, event)`. It checks candidate routes against each member's constraints and returns the earliest latest-departure time as a timezone-aware datetime, or `None` if any required route cannot be verified. The solver rejects unchecked candidates, shortens the meetup if required, and rejects counters that move the validated venue or extend the checked time. Without a feasible route it returns an explicit failure for the host to display and handle. The callback is private and the card only receives the public meetup schedule.
 - Building consent is per member of a host-provisioned invited roster and can be withdrawn. Queries require the host's authorized group scope and return keyed pseudonyms/counts, not source member IDs. Production hosts must inject the same random pseudonym key from their secret store across workers; the local default key is process-local.
 - `venues.json` has 16 New Brunswick **candidate** places. They are intentionally marked unverified because hours, access and venue rules have not been reviewed. The matcher will not recommend them until a curator marks a record verified; tests use isolated verified fixtures. Do not call this a reviewed pilot venue catalog.
@@ -42,7 +44,7 @@ python3 modules/borough-buddy/replay.py --html /tmp/borough-buddy-route-replay.h
 open /tmp/borough-buddy-route-replay.html
 ```
 
-The coordinator confirms version 2, processes a synthetic route report through the replay validator, clears member responses for version 3, then confirms only after all four members explicitly accept. The terminal prints the same stages. The replay uses fictional residents, venues and report references. Shared host integration and a replay of an actual enRoute event still need verification.
+The coordinator confirms version 2, processes a synthetic route report through the replay validator, clears member responses for version 3, then confirms only after all four members explicitly accept. The terminal prints the same stages. The replay uses fictional residents, venues and report references. The owner still needs to connect the durable event bus and render these cards in the shared app; a replay of an actual enRoute event also needs verification.
 
 Generate the 50-item review sheet with:
 
@@ -56,6 +58,6 @@ Each synthetic case records its expected and observed result. For each row, huma
 
 1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.
 2. Run at least one real E2B simulation and one Bedrock-backed copy draft using the hackathon's temporary credentials. Automated tests exercise both adapters with fakes and do not prove cloud credentials or billing setup.
-3. Integrate the module with the owner's host/event bus and demonstrate its group card through the shared app. This module exposes the callable contract but does not ship the owner's web/MCP UI.
+3. Connect the injected `event_sink` to the owner's durable host bus and demonstrate the emitted group cards through the shared app. This module emits the `card.ready` contract but does not ship the owner's bus, web/MCP UI, or app shell.
 
 No model call chooses a match, place, time, plan version, RSVP, or consent result.

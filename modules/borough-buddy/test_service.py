@@ -1,4 +1,5 @@
 import json
+import hashlib
 import unittest
 from datetime import datetime, timezone
 
@@ -51,6 +52,11 @@ class Service15PersonRule(unittest.TestCase):
         text = json.dumps(s.list_matches(user))
         for word in ("home", "blocked", "availability", '"age"'):
             self.assertNotIn(word, text)
+        for member in plans[0]["participants"]:
+            self.assertNotIn(member, text)
+        public_plan = s.list_matches(user)[0]
+        self.assertEqual(public_plan["my_status"], "waiting")
+        self.assertIn(public_plan["my_participant_id"], public_plan["member_status"])
 
     def test_demo_circle_is_exempt_and_logged(self):
         s, _ = setup(4, circle="builders")
@@ -236,6 +242,90 @@ class Service15PersonRule(unittest.TestCase):
         self.assertEqual(s.building_group_consents("heat", "g1")["count"], 0)
         self.assertEqual(s.building_group_consent("other", "heat", "private-user", "joined")["status"], "unauthorized")
 
+    def test_card_ready_is_a_private_shared_card_with_versioned_facts(self):
+        sent = []
+        s, _ = setup(4, circle="builders")
+        s.event_sink = lambda topic, payload: sent.append((topic, payload))
+        plan = s.form_groups()[0]
+        first_cards = [payload for topic, payload in sent if topic == "card.ready"]
+        self.assertEqual({card["user_id"] for card in first_cards}, set(plan["participants"]))
+        self.assertEqual(len(first_cards), len(plan["participants"]))
+
+        required_card_fields = {
+            "card_id", "user_id", "kind", "title", "why_mine", "facts",
+            "action_ids", "priority", "created_at", "dedupe_key", "expires_at",
+        }
+        required_fact_fields = {
+            "kind", "place", "value", "source", "valid_from", "valid_to",
+            "known_at", "fetched_at", "raw_hash",
+        }
+        for card in first_cards:
+            self.assertTrue(required_card_fields.issubset(card))
+            self.assertEqual(card["kind"], "match")
+            self.assertEqual(card["action_ids"], [])
+            self.assertEqual(len(card["facts"]), 1)
+            fact = card["facts"][0]
+            self.assertEqual(set(fact), required_fact_fields)
+            self.assertEqual(fact["source"], "borough-buddy-plan")
+            self.assertEqual(fact["place"]["place_id"], plan["venue_id"])
+            canonical = json.dumps(fact["value"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            self.assertEqual(fact["raw_hash"], "sha256:" + hashlib.sha256(canonical.encode()).hexdigest())
+            self.assertEqual(fact["value"]["my_status"], "waiting")
+            serialized = json.dumps(card)
+            for other in plan["participants"]:
+                if other != card["user_id"]:
+                    self.assertNotIn(other, serialized)
+            self.assertNotIn('"age"', serialized)
+            self.assertNotIn('"home"', serialized)
+            self.assertNotIn('"availability"', serialized)
+
+        original = {card["user_id"]: card for card in first_cards}
+        member = plan["participants"][0]
+        s.respond(plan["plan_id"], member, "accept", plan["version"])
+        updated_cards = [payload for topic, payload in sent if topic == "card.ready"][len(first_cards):]
+        self.assertEqual(len(updated_cards), len(plan["participants"]))
+        updated = {card["user_id"]: card for card in updated_cards}
+        self.assertEqual(updated[member]["facts"][0]["value"]["my_status"], "accepted")
+        self.assertEqual(updated[member]["facts"][0]["value"]["accepted_count"], 1)
+        for user_id, card in updated.items():
+            self.assertEqual(card["dedupe_key"], original[user_id]["dedupe_key"])
+            self.assertNotEqual(card["card_id"], original[user_id]["card_id"])
+        steps = [event for event in s.events if event["name"] == "negotiation.step"]
+        self.assertEqual([event["seq"] for event in steps], [1, 2])
+
+    def test_card_ready_refreshes_after_replan_and_hides_another_members_decline(self):
+        sent = []
+        s, _ = setup(4, circle="builders")
+        s.event_sink = lambda topic, payload: sent.append((topic, payload))
+        plan = s.form_groups()[0]
+        initial = [payload for topic, payload in sent if topic == "card.ready"]
+        s.route_affected({"plan_id": plan["plan_id"], "cause": "city_change", "severity": "high"})
+        replanned = [payload for topic, payload in sent if topic == "card.ready"][len(initial):]
+        self.assertEqual(len(replanned), len(plan["participants"]))
+        self.assertTrue(all(card["kind"] == "replan" for card in replanned))
+        self.assertTrue(all(card["facts"][0]["value"]["version"] == 2 for card in replanned))
+        self.assertTrue(all(card["facts"][0]["value"]["accepted_count"] == 0 for card in replanned))
+        self.assertTrue(all(
+            card["facts"][0]["value"]["update_reason"] == "A checked route change requires a new plan review."
+            for card in replanned
+        ))
+
+        declining = plan["participants"][0]
+        observing = plan["participants"][1]
+        s.respond(plan["plan_id"], declining, "decline", 2)
+        after_decline = [payload for topic, payload in sent if topic == "card.ready"][-len(plan["participants"]):]
+        cards = {card["user_id"]: card for card in after_decline}
+        self.assertEqual(cards[declining]["facts"][0]["value"]["my_status"], "declined")
+        self.assertEqual(cards[observing]["facts"][0]["value"]["my_status"], "waiting")
+        self.assertTrue(all(
+            item["status"] == "waiting"
+            for item in cards[observing]["facts"][0]["value"]["participant_status"]
+        ))
+        public_view = s.list_matches(observing)[0]
+        self.assertNotIn(declining, json.dumps(public_view))
+        self.assertEqual(set(public_view["member_status"].values()), {"waiting"})
+        self.assertEqual(s.solve_group(plan["plan_id"])["accepted_count"], 0)
+
     def test_real_candidate_venues_are_not_used_until_reviewed(self):
         s, _ = setup(4, circle="builders")
         s.venues = load_venues()
@@ -254,6 +344,21 @@ class Service15PersonRule(unittest.TestCase):
             self.assertEqual(s.intents["host-auth"]["user_id"], actor)
             self.assertEqual(module.list_matches()[0:1], [])
             self.assertEqual(module.list_matches(actor_id=actor), [])
+        finally:
+            module.configure_runtime(Service())
+
+    def test_public_solve_group_is_member_scoped_and_returns_no_resident_ids(self):
+        import service as module
+        s, _ = setup(4, circle="builders")
+        plan = s.form_groups()[0]
+        module.configure_runtime(s)
+        try:
+            self.assertEqual(module.solve_group(plan["plan_id"])["status"], "unauthorized")
+            self.assertEqual(module.solve_group(plan["plan_id"], actor_id="outsider")["status"], "unknown")
+            result = module.solve_group(plan["plan_id"], actor_id=plan["participants"][0])
+            self.assertEqual(result["status"], "waiting")
+            for member in plan["participants"]:
+                self.assertNotIn(member, json.dumps(result))
         finally:
             module.configure_runtime(Service())
 
