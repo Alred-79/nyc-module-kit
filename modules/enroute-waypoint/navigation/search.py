@@ -64,6 +64,9 @@ class LiveServices:
     def dohmh_corridor(self, path, cuisine):
         return municipal.fetch_corridor(path, cuisine, http=self.http, fetched_at=_today())
 
+    def dohmh_near(self, points):
+        return municipal.fetch_near(points, http=self.http, fetched_at=_today())
+
 
 class OfflineServices:
     """Fixture-backed stand-ins. Times are straight-line estimates, not real walking routes."""
@@ -111,6 +114,10 @@ class OfflineServices:
         recs = [r for r in self.records if not wanted or r["cuisine"] in wanted]
         return municipal.within_corridor(recs, path)
 
+    def dohmh_near(self, points):
+        return [r for r in self.records
+                if any(geo.haversine_m(pt, (r["lat"], r["lng"])) <= municipal.MATCH_RADIUS_M for pt in points)]
+
 
 def _today():
     import datetime
@@ -132,14 +139,17 @@ def _municipal_fields(rec, status_if_missing):
             "municipal_source": f"{rec['source']}, fetched {rec.get('fetched_at') or 'unknown'}"}
 
 
-def merge(google_places, records, *, category, cuisine, status_if_missing, include_unmatched_records, offline):
+def merge(google_places, records, *, category, cuisine, status_if_missing, include_unmatched_records, offline,
+          match_records=None):
     """One candidate per business. Google places get the DOHMH record they match (name + within
-    100 m); DOHMH-only records are added when the search was for a mapped cuisine."""
+    100 m) from match_records (default: records); DOHMH-only records from `records` are added
+    when the search was for a mapped cuisine."""
+    match_records = records if match_records is None else match_records
     out, seen_ids, used_camis = [], set(), set()
     for p in google_places:
         if p["place_id"] in seen_ids:
             continue
-        rec = municipal.match_record(p["name"], p["lat"], p["lng"], records) if records else None
+        rec = municipal.match_record(p["name"], p["lat"], p["lng"], match_records) if match_records else None
         if rec is not None:
             if rec["camis"] in used_camis:
                 continue   # two Google listings for one restaurant; keep the first
@@ -205,8 +215,21 @@ def find_along_route(origin, destination, searches, *, services, mode, route=Non
                 notes.append(f"NYC inspection data unavailable ({err.status}); grades not shown")
                 status_if_missing = "unavailable"
         google = services.places(text_query(s.get("query"), cuisine, s.get("category")), route.get("polyline"))
+        match_pool = list(records)
+        if status_if_missing == "no_record":
+            # Before calling a Google place "no_record", look right where it is, any cuisine.
+            unmatched = [(p["lat"], p["lng"]) for p in google
+                         if not municipal.match_record(p["name"], p["lat"], p["lng"], records)]
+            if unmatched:
+                try:
+                    known = {r["camis"] for r in records}
+                    match_pool += [r for r in services.dohmh_near(unmatched) if r["camis"] not in known]
+                except HttpError as err:
+                    notes.append(f"NYC inspection data partly unavailable ({err.status})")
+                    status_if_missing = "unavailable"
         pool += merge(google, records, category=category, cuisine=cuisine, status_if_missing=status_if_missing,
-                      include_unmatched_records=bool(municipal.dohmh_cuisines(cuisine)), offline=offline)
+                      include_unmatched_records=bool(municipal.dohmh_cuisines(cuisine)), offline=offline,
+                      match_records=match_pool)
 
     seen, unique = set(), []
     for c in pool:

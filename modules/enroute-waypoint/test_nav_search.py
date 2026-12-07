@@ -11,8 +11,9 @@ FLATIRON, UNION_SQ = (40.7411, -73.9897), (40.7359, -73.9911)
 class FakeServices:
     """Google-like places and fixed walking legs, so detour maths is exact."""
 
-    def __init__(self, places, records=(), legs=None, direct=600, dohmh_error=False):
-        self._places, self._records = places, list(records)
+    def __init__(self, places, records=(), legs=None, direct=600, dohmh_error=False, near=()):
+        self._places, self._records, self._near = places, list(records), list(near)
+        self.near_calls = []
         self._legs, self._direct, self._dohmh_error = legs or {}, direct, dohmh_error
         self.leg_calls = []
 
@@ -28,6 +29,10 @@ class FakeServices:
         if self._dohmh_error:
             raise HttpError(503, "down")
         return list(self._records)
+
+    def dohmh_near(self, points):
+        self.near_calls.append(points)
+        return list(self._near)
 
     def legs(self, origin, destination, stops):
         self.leg_calls.append(stops)
@@ -118,6 +123,20 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(res["notes"])
         [c] = run(FakeServices([gplace("g1", "Lucky Thai")], legs=legs), mode="local")["candidates"]
         self.assertEqual((c["inspection_status"], c["source"]), ("not_applicable", "google-places"))
+
+    def test_off_corridor_record_found_before_saying_no_record(self):
+        villa = record("5", "Thai Villa", "A", lat=40.7390, lng=-73.9901, cuisine="Asian/Asian Fusion")
+        pizza = record("6", "Pizza Next Door", "B", lat=40.7390, lng=-73.9902, cuisine="Pizza")
+        svc = FakeServices([gplace("g1", "Thai Villa")], [], legs={"g1": (300, 300)}, near=[villa, pizza])
+        out = run(svc)["candidates"]
+        self.assertEqual(len(svc.near_calls), 1)
+        self.assertEqual([c["place_id"] for c in out], ["g1"])   # the pizza place is not added
+        self.assertEqual((out[0]["inspection_status"], out[0]["inspection_grade"]), ("graded", "A"))
+
+    def test_no_near_lookup_when_everything_matched(self):
+        svc = FakeServices([gplace("g1", "Lucky Thai")], [record("9", "Lucky Thai")], legs={"g1": (300, 300)})
+        run(svc)
+        self.assertEqual(svc.near_calls, [])
 
     def test_routing_cost_bounded(self):
         ps = [gplace(f"p{i}", f"Place {i}", lng=-73.9900 + i * 1e-5) for i in range(20)]

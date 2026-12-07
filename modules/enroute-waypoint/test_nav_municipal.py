@@ -86,6 +86,21 @@ class Query(unittest.TestCase):
         self.assertIn("'Thai'", http.calls[0]["$where"])
 
 
+class Near(unittest.TestCase):
+    def test_one_query_any_cuisine(self):
+        http = FakeHttp([row("1", "THAI VILLA", "2026-05-01", "A", "2026-05-01", cuisine="Asian/Asian Fusion")])
+        recs = municipal.fetch_near([(40.74, -73.99), (40.73, -73.98)], http=http)
+        self.assertEqual(len(http.calls), 1)
+        self.assertEqual(http.calls[0]["$where"].count("within_circle"), 2)
+        self.assertNotIn("cuisine_description", http.calls[0]["$where"])
+        self.assertEqual(recs[0]["name"], "Thai Villa")
+
+    def test_no_points_no_query(self):
+        http = FakeHttp([])
+        self.assertEqual(municipal.fetch_near([], http=http), [])
+        self.assertEqual(http.calls, [])
+
+
 class Cuisine(unittest.TestCase):
     def test_aliases_and_fallback(self):
         self.assertEqual(municipal.dohmh_cuisines("Pizza"), ["Pizza"])

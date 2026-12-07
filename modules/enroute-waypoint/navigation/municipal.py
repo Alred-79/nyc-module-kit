@@ -183,6 +183,20 @@ def fetch_corridor(path, cuisine=None, http=None, fetched_at=None, half_width_m=
     return within_corridor(parse_records(rows, fetched_at), path, half_width_m)
 
 
+MAX_NEAR_POINTS = 20
+
+
+def fetch_near(points, http=None, fetched_at=None, radius_m=MATCH_RADIUS_M):
+    """Records within radius_m of specific places, any cuisine, in one query. Used before saying
+    "no_record" about a Google place: the corridor search alone can miss a restaurant that sits
+    just off the corridor or is filed under another cuisine."""
+    pts = list(points)[:MAX_NEAR_POINTS]
+    if not pts:
+        return []
+    where = " OR ".join(f"within_circle(location, {lat:.6f}, {lng:.6f}, {radius_m})" for lat, lng in pts)
+    return parse_records(query_rows(where, http), fetched_at)
+
+
 def name_tokens(name):
     words = set(chains.normalize_name(name).split())
     specific = words - _GENERIC_NAME_WORDS
