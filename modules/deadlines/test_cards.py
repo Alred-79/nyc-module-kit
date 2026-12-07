@@ -259,14 +259,23 @@ class ServiceWiringTests(unittest.TestCase):
         if "fastapi" not in sys.modules:
             self.assertIsNone(built)
 
-    def test_build_router_with_mock_fastapi_exposes_all_routes(self):
+    def test_build_router_with_mock_fastapi_uses_authenticated_session(self):
         routes: dict[tuple[str, str], object] = {}
+        auth_deps: list[object] = []
 
         class FakeHTTPException(Exception):
             def __init__(self, status_code: int, detail: str = ""):
                 super().__init__(detail)
                 self.status_code = status_code
                 self.detail = detail
+
+        def fake_depends(dep):
+            auth_deps.append(dep)
+            return dep
+
+        class FakeRequest:
+            def __init__(self, user_id=None):
+                self.state = types.SimpleNamespace(user_id=user_id)
 
         class FakeAPIRouter:
             def get(self, path: str):
@@ -283,7 +292,9 @@ class ServiceWiringTests(unittest.TestCase):
 
         fake_fastapi = types.ModuleType("fastapi")
         fake_fastapi.APIRouter = FakeAPIRouter  # type: ignore[attr-defined]
+        fake_fastapi.Depends = fake_depends  # type: ignore[attr-defined]
         fake_fastapi.HTTPException = FakeHTTPException  # type: ignore[attr-defined]
+        fake_fastapi.Request = FakeRequest  # type: ignore[attr-defined]
 
         local_ledger = ledger.InMemoryLedger()
         with patch.dict(sys.modules, {"fastapi": fake_fastapi}):
@@ -301,16 +312,38 @@ class ServiceWiringTests(unittest.TestCase):
         }
         self.assertEqual(set(routes.keys()), expected_routes)
 
-        # Exercise grant + approval + decide + undo + revoke + pause via route callables
+        # Default auth dependency rejects unauthenticated requests with 401 and reads request.state.user_id
+        self.assertTrue(auth_deps)
+        default_auth = auth_deps[0]
+        with self.assertRaises(FakeHTTPException) as unauth_ctx:
+            default_auth(FakeRequest(user_id=None))
+        self.assertEqual(unauth_ctx.exception.status_code, 401)
+        self.assertEqual(default_auth(FakeRequest(user_id="u_route")), "u_route")
+
+        # Exercise routes using authenticated session_user_id (no caller-supplied user_id needed)
         grant = routes[("POST", "/grants")](
             {
-                "user_id": "u_route",
                 "action_type": "calendar.create_event",
                 "scope": {"kind": "calendar", "id": "hearings"},
-            }
+            },
+            session_user_id="u_route",
         )
-        self.assertEqual(len(routes[("GET", "/grants")]("u_route")), 1)
-        routes[("POST", "/grants/{grant_id}/revoke")](grant["grant_id"])
+        self.assertEqual(grant["user_id"], "u_route")
+        self.assertEqual(len(routes[("GET", "/grants")](session_user_id="u_route")), 1)
+
+        # Spoofed body user_id on POST /grants, /decide, /autonomy/pause -> 403
+        with self.assertRaises(FakeHTTPException) as spoof_grant:
+            routes[("POST", "/grants")](
+                {"user_id": "victim", "action_type": "calendar.create_event", "scope": {}},
+                session_user_id="u_route",
+            )
+        self.assertEqual(spoof_grant.exception.status_code, 403)
+
+        # Revoking another user's grant -> 403; owner -> succeeds
+        with self.assertRaises(FakeHTTPException) as other_revoke:
+            routes[("POST", "/grants/{grant_id}/revoke")](grant["grant_id"], session_user_id="attacker")
+        self.assertEqual(other_revoke.exception.status_code, 403)
+        routes[("POST", "/grants/{grant_id}/revoke")](grant["grant_id"], session_user_id="u_route")
 
         act = local_ledger.propose_action(
             "u_route",
@@ -319,20 +352,90 @@ class ServiceWiringTests(unittest.TestCase):
             payload={"hearing_on": "2027-01-19"},
             preview="Reminder",
         )
-        pending = routes[("GET", "/approvals")]("u_route", False)
+        pending = routes[("GET", "/approvals")](include_card_meta=False, session_user_id="u_route")
         self.assertEqual(len(pending), 1)
+        self.assertEqual(routes[("GET", "/approvals")](include_card_meta=False, session_user_id="attacker"), [])
+
+        with self.assertRaises(FakeHTTPException) as spoof_decide:
+            routes[("POST", "/approvals/{action_id}/decide")](
+                act["action_id"],
+                {"choice": "approve", "plan_hash": act["plan_hash"], "user_id": "victim"},
+                session_user_id="u_route",
+            )
+        self.assertEqual(spoof_decide.exception.status_code, 403)
 
         decided = routes[("POST", "/approvals/{action_id}/decide")](
             act["action_id"],
-            {"choice": "approve", "plan_hash": act["plan_hash"], "user_id": "u_route"},
+            {"choice": "approve", "plan_hash": act["plan_hash"]},
+            session_user_id="u_route",
         )
         self.assertEqual(decided["status"], "executed")
 
-        undone = routes[("POST", "/approvals/{action_id}/undo")](act["action_id"])
+        # Another user cannot undo u_route's action -> 403; owner succeeds
+        with self.assertRaises(FakeHTTPException) as other_undo:
+            routes[("POST", "/approvals/{action_id}/undo")](act["action_id"], session_user_id="attacker")
+        self.assertEqual(other_undo.exception.status_code, 403)
+
+        undone = routes[("POST", "/approvals/{action_id}/undo")](act["action_id"], session_user_id="u_route")
         self.assertEqual(undone["status"], "undone")
 
-        paused = routes[("POST", "/autonomy/pause")]({"user_id": "u_route", "paused": True})
+        with self.assertRaises(FakeHTTPException) as spoof_pause:
+            routes[("POST", "/autonomy/pause")]({"user_id": "victim", "paused": True}, session_user_id="u_route")
+        self.assertEqual(spoof_pause.exception.status_code, 403)
+
+        paused = routes[("POST", "/autonomy/pause")]({"paused": True}, session_user_id="u_route")
         self.assertTrue(paused["paused"])
+        self.assertEqual(paused["user_id"], "u_route")
+
+    def test_pdf_approval_card_displays_material_facts_in_text_and_html(self):
+        pdf_action = {
+            "action_id": "act_pdf_1",
+            "tier": "L",
+            "type": "packet.heat_log",
+            "status": "proposed",
+            "preview": "Build Heat log PDF (2 cited facts). Unofficial summary of public records.",
+            "payload": {
+                "kind": "heat_log",
+                "lang": "en",
+                "fact_count": 2,
+                "pdf_sha256": "0123456789abcdef9999",
+                "facts": [
+                    {
+                        "source": "user_reading",
+                        "fetched_at": "2026-12-06T23:00:00Z",
+                        "respondent_last_name": "PRIVATE_NAME",
+                        "value": {"indoor_f": 58.5, "observed_at": "2026-12-06T23:00:00Z"},
+                    },
+                    {
+                        "source": "KNYC",
+                        "fetched_at": "2026-12-06T23:00:00Z",
+                        "value": {"outdoor_f": 41, "summons_number": "012345678X", "note": "<script>x</script>"},
+                    },
+                ],
+            },
+        }
+        text = cards_render.approval_text_fallback([pdf_action], as_of="2026-12-06T23:05:00Z")
+        self.assertIn("Material facts:", text)
+        self.assertIn("user_reading", text)
+        self.assertIn("58.5", text)
+        self.assertIn("KNYC", text)
+        self.assertIn("41", text)
+        self.assertIn("******678X", text)
+        self.assertIn("0123456789abcdef", text)
+        self.assertNotIn("012345678X", text)
+        self.assertNotIn("PRIVATE_NAME", text)
+        self.assertEqual(cards_render.lint_card_text(text), [])
+
+        html_out = cards_render.render_approval_html([pdf_action], as_of="2026-12-06T23:05:00Z")
+        self.assertIn("Material facts:", html_out)
+        self.assertIn("58.5", html_out)
+        self.assertIn("******678X", html_out)
+        self.assertNotIn("PRIVATE_NAME", html_out)
+        self.assertNotIn("<script>x</script>", html_out)
+        self.assertIn("&lt;script&gt;x&lt;/script&gt;", html_out)
+
+        approval_card_src = (CARDS_DIR / "approval.html").read_text(encoding="utf-8")
+        self.assertIn("Material facts:", approval_card_src)
 
     def test_on_report_verified_proposes_and_auto_executes_under_grant(self):
         local_ledger = ledger.InMemoryLedger()
@@ -391,7 +494,7 @@ class ServiceWiringTests(unittest.TestCase):
         self.assertEqual(executed["status"], "executed")
         self.assertEqual(executed["decided_by"], f"grant:{grant['grant_id']}")
         self.assertIsNotNone(executed["undo_until"])
-        undone = local_ledger.undo(executed["action_id"])
+        undone = local_ledger.undo(executed["action_id"], user_id="u2")
         self.assertEqual(undone["status"], "undone")
 
     def test_on_report_contradicted_emits_card_ready_without_actions(self):

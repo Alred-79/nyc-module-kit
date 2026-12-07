@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 import uuid
 
@@ -323,14 +324,14 @@ class LedgerTests(unittest.TestCase):
         grant = self.ledger.create_grant("u1", "calendar.create_event", {}, {"max_per_day": 5}, now=T0)
         a0 = self._propose(payload={"hearing_on": "2027-01-10"}, now=T0 + timedelta(minutes=1))
         self.assertEqual(a0["status"], "executed")
-        self.ledger.undo(a0["action_id"], now=T0 + timedelta(hours=1))
+        self.ledger.undo(a0["action_id"], user_id="u1", now=T0 + timedelta(hours=1))
         self.assertIsNone(self.ledger.get_grant(grant["grant_id"])["paused_at"])
 
         # An undo more than 7 days later does not combine with the older undo to pause
         day8 = T0 + timedelta(days=8)
         a1 = self._propose(payload={"hearing_on": "2027-01-19"}, now=day8)
         self.assertEqual(a1["status"], "executed")
-        u1 = self.ledger.undo(a1["action_id"], now=day8 + timedelta(hours=1))
+        u1 = self.ledger.undo(a1["action_id"], user_id="u1", now=day8 + timedelta(hours=1))
         self.assertEqual(u1["status"], "undone")
         self.assertIsNone(self.ledger.get_grant(grant["grant_id"])["paused_at"])
 
@@ -338,7 +339,7 @@ class LedgerTests(unittest.TestCase):
         day10 = T0 + timedelta(days=10)
         a2 = self._propose(payload={"hearing_on": "2027-02-01"}, now=day10)
         self.assertEqual(a2["status"], "executed")
-        u2 = self.ledger.undo(a2["action_id"], now=day10 + timedelta(hours=1))
+        u2 = self.ledger.undo(a2["action_id"], user_id="u1", now=day10 + timedelta(hours=1))
         self.assertEqual(u2["status"], "undone")
         paused_grant = self.ledger.get_grant(grant["grant_id"])
         self.assertIsNotNone(paused_grant["paused_at"])
@@ -354,7 +355,7 @@ class LedgerTests(unittest.TestCase):
         proposed = self._propose()
         self.ledger.decide(proposed["action_id"], "approve", plan_hash=proposed["plan_hash"], user_id="u1", now=T0)
         with self.assertRaises(TimeoutError):
-            self.ledger.undo(proposed["action_id"], now=T0 + timedelta(hours=25))
+            self.ledger.undo(proposed["action_id"], user_id="u1", now=T0 + timedelta(hours=25))
 
     def test_pause_autonomy_and_global_kill_switch(self):
         self.ledger.create_grant("u1", "calendar.create_event", {}, {"max_per_day": 5}, now=T0)
@@ -465,7 +466,7 @@ class LedgerTests(unittest.TestCase):
         self.assertNotIn("raw_city_row", registry.calendar_events[id1]["details"])
 
         # Undo a1 deletes ONLY id1, leaving id2 intact
-        undone1 = self.ledger.undo(a1["action_id"], now=T0 + timedelta(minutes=5))
+        undone1 = self.ledger.undo(a1["action_id"], user_id="u1", now=T0 + timedelta(minutes=5))
         self.assertEqual(undone1["status"], "undone")
         self.assertNotIn(id1, registry.calendar_events)
         self.assertIn(id2, registry.calendar_events)
@@ -473,7 +474,7 @@ class LedgerTests(unittest.TestCase):
 
         # Simulate user already deleting id2 before undoing a2 -> graceful already_missing receipt
         del registry.calendar_events[id2]
-        undone2 = self.ledger.undo(a2["action_id"], now=T0 + timedelta(minutes=6))
+        undone2 = self.ledger.undo(a2["action_id"], user_id="u1", now=T0 + timedelta(minutes=6))
         self.assertEqual(undone2["status"], "undone")
         self.assertTrue(undone2["undo_receipt"]["ok"])
         self.assertTrue(undone2["undo_receipt"]["already_missing"])
@@ -553,7 +554,7 @@ class LedgerTests(unittest.TestCase):
 
         draft_id = executed["receipt"]["external_id"]
         self.assertIn(draft_id, self.ledger.executor_registry.drafts)
-        self.ledger.undo(draft_action["action_id"], now=T0 + timedelta(minutes=2))
+        self.ledger.undo(draft_action["action_id"], user_id="u1", now=T0 + timedelta(minutes=2))
         self.assertNotIn(draft_id, self.ledger.executor_registry.drafts)
 
     def test_tier_l_file_and_log_executors(self):
@@ -571,7 +572,7 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(res_file["receipt"]["executor"], "local_file")
         self.assertTrue(res_file["receipt"]["external_id"].startswith("file_"))
         self.assertIn(res_file["receipt"]["external_id"], self.ledger.executor_registry.local_files)
-        self.ledger.undo(file_act["action_id"], now=T0 + timedelta(minutes=1))
+        self.ledger.undo(file_act["action_id"], user_id="u1", now=T0 + timedelta(minutes=1))
         self.assertNotIn(res_file["receipt"]["external_id"], self.ledger.executor_registry.local_files)
 
         log_act = self.ledger.propose_action(
@@ -587,7 +588,7 @@ class LedgerTests(unittest.TestCase):
         )
         self.assertEqual(res_log["receipt"]["executor"], "local_log")
         self.assertEqual(len(self.ledger.executor_registry.logs), 1)
-        self.ledger.undo(log_act["action_id"], now=T0 + timedelta(minutes=1))
+        self.ledger.undo(log_act["action_id"], user_id="u1", now=T0 + timedelta(minutes=1))
         self.assertEqual(len(self.ledger.executor_registry.logs), 0)
 
     def test_mcp_card_nonces_and_card_decide_guards(self):
@@ -840,7 +841,7 @@ class LedgerTests(unittest.TestCase):
         ]
         self.assertEqual(len(done_cards), 1)
 
-        undone1 = service.undo(act1["action_id"])
+        undone1 = service.undo(act1["action_id"], user_id=uid)
         self.assertEqual(undone1["status"], "undone")
         self.assertTrue(undone1["undo_receipt"]["deleted"])
         self.assertNotIn(cal_id_1, DEFAULT_LEDGER.executor_registry.calendar_events)
@@ -862,7 +863,7 @@ class LedgerTests(unittest.TestCase):
         self.assertTrue(cal_id_2.startswith("cal_"))
         self.assertIn(cal_id_2, DEFAULT_LEDGER.executor_registry.calendar_events)
 
-        undone2 = service.undo(act2["action_id"])
+        undone2 = service.undo(act2["action_id"], user_id=uid)
         self.assertEqual(undone2["status"], "undone")
         self.assertNotIn(cal_id_2, DEFAULT_LEDGER.executor_registry.calendar_events)
 
@@ -911,6 +912,191 @@ class LedgerTests(unittest.TestCase):
 
         with self.assertRaises(PermissionError):
             service.card_decide(act3["action_id"], "approve", card_nonce=nonce, user_id=uid)
+
+    # ---- Security audit regression tests ----
+
+    def test_undo_and_revoke_require_server_side_ownership(self):
+        act = self._propose(user_id="u1", now=T0)
+        executed = self.ledger.decide(act["action_id"], "approve", plan_hash=act["plan_hash"], user_id="u1", now=T0)
+        cal_id = executed["receipt"]["external_id"]
+        self.assertIn(cal_id, self.ledger.executor_registry.calendar_events)
+
+        # Missing or empty user_id -> PermissionError
+        with self.assertRaises(PermissionError):
+            self.ledger.undo(act["action_id"], user_id="", now=T0 + timedelta(minutes=1))
+
+        # Wrong user -> PermissionError, action remains executed and calendar event remains intact
+        with self.assertRaises(PermissionError):
+            self.ledger.undo(act["action_id"], user_id="u2", now=T0 + timedelta(minutes=1))
+        self.assertEqual(self.ledger.get_action(act["action_id"])["status"], "executed")
+        self.assertIn(cal_id, self.ledger.executor_registry.calendar_events)
+
+        # Owner succeeds
+        undone = self.ledger.undo(act["action_id"], user_id="u1", now=T0 + timedelta(minutes=2))
+        self.assertEqual(undone["status"], "undone")
+        self.assertNotIn(cal_id, self.ledger.executor_registry.calendar_events)
+
+        # Grant revocation also rejects wrong owner
+        grant = self.ledger.create_grant("u1", "calendar.create_event", {}, {}, now=T0)
+        with self.assertRaises(PermissionError):
+            self.ledger.revoke_grant(grant["grant_id"], user_id="u2", now=T0 + timedelta(minutes=1))
+        self.assertIsNone(self.ledger.get_grant(grant["grant_id"])["revoked_at"])
+        revoked = self.ledger.revoke_grant(grant["grant_id"], user_id="u1", now=T0 + timedelta(minutes=2))
+        self.assertIsNotNone(revoked["revoked_at"])
+
+    def test_expired_identical_proposal_never_reuses_cached_receipt(self):
+        a1 = self._propose(user_id="u1", now=T0)
+        self.ledger.decide(a1["action_id"], "approve", plan_hash=a1["plan_hash"], user_id="u1", now=T0 + timedelta(minutes=1))
+        self.assertIn(a1["plan_hash"], self.ledger.receipts_by_hash)
+
+        # Identical proposal created later with the exact same plan_hash
+        a2 = self._propose(user_id="u1", now=T0 + timedelta(minutes=2))
+        self.assertEqual(a2["plan_hash"], a1["plan_hash"])
+
+        # After a2's 15-minute TTL expires, approving a2 MUST raise TimeoutError (not reuse a1's receipt)
+        with self.assertRaises(TimeoutError):
+            self.ledger.decide(
+                a2["action_id"],
+                "approve",
+                plan_hash=a2["plan_hash"],
+                user_id="u1",
+                now=T0 + timedelta(minutes=20),
+            )
+        self.assertEqual(self.ledger.get_action(a2["action_id"])["status"], "expired")
+
+    def test_undo_invalidates_cached_receipt_so_fresh_proposal_executes(self):
+        a1 = self._propose(user_id="u1", now=T0)
+        ex1 = self.ledger.decide(a1["action_id"], "approve", plan_hash=a1["plan_hash"], user_id="u1", now=T0)
+        cal_id_1 = ex1["receipt"]["external_id"]
+        self.assertIn(a1["plan_hash"], self.ledger.receipts_by_hash)
+
+        # Undo must remove the cached receipt from receipts_by_hash
+        self.ledger.undo(a1["action_id"], user_id="u1", now=T0 + timedelta(minutes=1))
+        self.assertNotIn(a1["plan_hash"], self.ledger.receipts_by_hash)
+        self.assertNotIn(cal_id_1, self.ledger.executor_registry.calendar_events)
+
+        # Re-approving the undone action is rejected
+        with self.assertRaises(ValueError):
+            self.ledger.decide(a1["action_id"], "approve", plan_hash=a1["plan_hash"], user_id="u1", now=T0 + timedelta(minutes=2))
+
+        # A new identical proposal actually runs the executor fresh and creates a new event
+        a2 = self._propose(user_id="u1", now=T0 + timedelta(minutes=2))
+        self.assertEqual(a2["plan_hash"], a1["plan_hash"])
+        ex2 = self.ledger.decide(a2["action_id"], "approve", plan_hash=a2["plan_hash"], user_id="u1", now=T0 + timedelta(minutes=3))
+        cal_id_2 = ex2["receipt"]["external_id"]
+        self.assertNotEqual(cal_id_2, cal_id_1)
+        self.assertIn(cal_id_2, self.ledger.executor_registry.calendar_events)
+
+    def test_concurrent_approvals_never_double_execute(self):
+        entered = threading.Event()
+        release = threading.Event()
+        exec_calls = []
+        exec_lock = threading.Lock()
+
+        def slow_executor(action):
+            with exec_lock:
+                exec_calls.append(action["action_id"])
+            entered.set()
+            release.wait(timeout=5.0)
+            return {"ok": True, "executor": "slow_test", "external_id": f"ext_{len(exec_calls)}"}
+
+        with InMemoryLedger(executor=slow_executor) as race_ledger:
+            # Case 1: Two threads race on the SAME action_id
+            a1 = race_ledger.propose_action(
+                "u1",
+                type="calendar.create_event",
+                tier="A",
+                payload={"hearing_on": "2027-01-19"},
+                preview="Race same action",
+                now=T0,
+            )
+            results: list[dict] = []
+            errors: list[Exception] = []
+
+            def worker(action_id, plan_hash):
+                try:
+                    results.append(
+                        race_ledger.decide(action_id, "approve", plan_hash=plan_hash, user_id="u1", now=T0)
+                    )
+                except Exception as exc:
+                    errors.append(exc)
+
+            t1 = threading.Thread(target=worker, args=(a1["action_id"], a1["plan_hash"]))
+            t1.start()
+            self.assertTrue(entered.wait(timeout=5.0))
+
+            # Second thread arrives while first is mid-execution
+            t2 = threading.Thread(target=worker, args=(a1["action_id"], a1["plan_hash"]))
+            t2.start()
+            t2.join(timeout=5.0)
+
+            # Case 2: Distinct action_id with IDENTICAL plan_hash arriving while first is mid-execution
+            a2 = race_ledger.propose_action(
+                "u1",
+                type="calendar.create_event",
+                tier="A",
+                payload={"hearing_on": "2027-01-19"},
+                preview="Race same action",
+                now=T0,
+            )
+            self.assertEqual(a2["plan_hash"], a1["plan_hash"])
+            t3 = threading.Thread(target=worker, args=(a2["action_id"], a2["plan_hash"]))
+            t3.start()
+            t3.join(timeout=5.0)
+
+            release.set()
+            t1.join(timeout=5.0)
+
+            self.assertEqual(len(exec_calls), 1)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["status"], "executed")
+            self.assertEqual(len(errors), 2)
+            self.assertTrue(all(isinstance(err, ValueError) for err in errors))
+
+    def test_pdf_packet_proposal_includes_material_facts_in_preview_and_card(self):
+        cards = []
+        self.ledger.subscribe("card.ready", cards.append)
+        action = self.ledger.propose_action(
+            "u1",
+            type="packet.hearing_checklist",
+            tier="L",
+            payload={
+                "kind": "hearing_checklist",
+                "lang": "en",
+                "fact_count": 1,
+                "filename": "hearing_checklist.pdf",
+                "format": "pdf",
+                "pdf_sha256": "abcdef0123456789fedcba",
+                "facts": [
+                    {
+                        "source": "jz4z-kudi",
+                        "fetched_at": "2026-12-06T12:00:00Z",
+                        "respondent_last_name": "SHOULD_NOT_LEAK",
+                        "value": {
+                            "hearing_on": "2027-01-19",
+                            "prep_by": "2027-01-12",
+                            "summons_number": "012345678X",
+                        },
+                    }
+                ],
+            },
+            preview="Build Hearing checklist PDF (1 cited facts). Unofficial summary of public records.",
+            now=T0,
+        )
+        self.assertIn("Material facts:", action["preview"])
+        self.assertIn("jz4z-kudi", action["preview"])
+        self.assertIn("2027-01-19", action["preview"])
+        self.assertIn("2027-01-12", action["preview"])
+        self.assertIn("******678X", action["preview"])
+        self.assertIn("abcdef012345", action["preview"])
+        self.assertNotIn("012345678X", action["preview"])
+        self.assertNotIn("SHOULD_NOT_LEAK", action["preview"])
+
+        self.assertTrue(cards)
+        latest_card = cards[-1]
+        self.assertEqual(len(latest_card["facts"]), 1)
+        self.assertNotIn("SHOULD_NOT_LEAK", str(latest_card["facts"]))
+        self.assertNotIn("012345678X", str(latest_card["facts"]))
 
 
 if __name__ == "__main__":

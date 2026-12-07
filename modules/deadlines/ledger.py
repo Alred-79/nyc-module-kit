@@ -38,6 +38,86 @@ AUTO_PAUSE_UNDO_THRESHOLD = 2
 AUTO_PAUSE_WINDOW_DAYS = 7
 
 FORBIDDEN_ACTION_PREFIXES = ("submit.", "pay.", "government.submit", "payment.")
+_DROP_NAME_FIELDS = frozenset({"respondent_last_name", "respondent_name", "applicant_name", "legalname"})
+_MATERIAL_FACTS_SEP = " | Material facts: "
+
+
+def _mask_summons_value(raw: Any) -> str:
+    if raw is None:
+        return "UNKNOWN"
+    s = str(raw).strip()
+    if not s:
+        return "UNKNOWN"
+    if len(s) <= 4:
+        return "*" * len(s)
+    return ("*" * (len(s) - 4)) + s[-4:]
+
+
+def _sanitize_fact_obj(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            kl = str(k).strip().lower()
+            if kl in _DROP_NAME_FIELDS:
+                continue
+            if kl in ("summons_number", "ticket_number"):
+                out[k] = _mask_summons_value(v)
+            else:
+                out[k] = _sanitize_fact_obj(v)
+        return out
+    if isinstance(obj, list):
+        return [_sanitize_fact_obj(item) for item in obj]
+    return obj
+
+
+def _extract_sanitized_card_facts(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    raw_facts = payload.get("facts")
+    if not isinstance(raw_facts, list):
+        return []
+    return [_sanitize_fact_obj(item) for item in raw_facts if isinstance(item, dict)]
+
+
+def _summarize_packet_facts(payload: dict[str, Any], *, max_facts: int = 5) -> str:
+    facts = _extract_sanitized_card_facts(payload)
+    if not facts:
+        return ""
+    parts: list[str] = []
+    for idx, fact in enumerate(facts[:max_facts], start=1):
+        source = str(fact.get("source") or "UNKNOWN")
+        details: list[str] = []
+        val = fact.get("value")
+        if isinstance(val, dict):
+            for k in sorted(val.keys()):
+                v = val[k]
+                if v is None or v == "":
+                    continue
+                if isinstance(v, (dict, list)):
+                    continue
+                details.append(f"{k}={v}")
+        elif val is not None and val != "":
+            details.append(f"value={val}")
+        fetched_at = fact.get("fetched_at")
+        if isinstance(fetched_at, str) and fetched_at.strip():
+            details.append(f"as_of={fetched_at.strip()}")
+        detail_str = f" ({', '.join(details)})" if details else ""
+        parts.append(f"[{idx}] {source}{detail_str}")
+    if len(facts) > max_facts:
+        parts.append(f"(+{len(facts) - max_facts} more)")
+    pdf_sha = payload.get("pdf_sha256")
+    if isinstance(pdf_sha, str) and pdf_sha.strip():
+        parts.append(f"pdf_sha256={pdf_sha.strip()[:12]}")
+    return "; ".join(parts)
+
+
+def _enrich_packet_preview(action_type: str, payload: dict[str, Any], preview: str) -> str:
+    """Include sanitized material facts in packet.* approval previews before hashing."""
+    if not action_type.startswith("packet."):
+        return preview
+    base = preview.split(_MATERIAL_FACTS_SEP, 1)[0]
+    summary = _summarize_packet_facts(payload)
+    if not summary:
+        return base
+    return f"{base}{_MATERIAL_FACTS_SEP}{summary}"
 
 ExecutorFn = Callable[[dict[str, Any]], dict[str, Any]]
 UndoExecutorFn = Callable[[dict[str, Any], dict[str, Any] | None], dict[str, Any]]
@@ -153,7 +233,7 @@ class SQLiteLedger:
         self._listeners: dict[str, list[EventCallback]] = {}
         self._resume_handlers: list[ResumeHandler] = []
         self.set_executor(executor, undo_executor=undo_executor)
-        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._conn = sqlite3.connect(self.db_path, check_same_thread=False, timeout=30.0)
         self._conn.row_factory = sqlite3.Row
         self._closed = False
         self._finalizer = weakref.finalize(self, self._conn.close)
@@ -285,6 +365,12 @@ class SQLiteLedger:
 
                 CREATE INDEX IF NOT EXISTS idx_thread_resumes_thread
                     ON thread_resumes (thread_id);
+
+                CREATE TABLE IF NOT EXISTS execution_locks (
+                    plan_hash TEXT PRIMARY KEY,
+                    action_id TEXT NOT NULL,
+                    claimed_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -501,7 +587,7 @@ class SQLiteLedger:
             "kind": kind,
             "title": action["preview"],
             "why_mine": why_mine,
-            "facts": [],
+            "facts": _extract_sanitized_card_facts(action.get("payload") or {}),
             "action_ids": [action["action_id"]],
             "priority": 1,
             "created_at": _iso(ts),
@@ -590,45 +676,65 @@ class SQLiteLedger:
                 "error": str(exc),
             }
 
-    def _persist_execution(self, action: dict[str, Any], ts: datetime) -> dict[str, Any]:
-        """Execute an approved action, store receipt, update SQLite, and emit events."""
-        receipt = self._run_executor(action, ts)
-        ok = bool(receipt.get("ok", True))
-        if ok:
-            status = "executed"
-            undo_until = _compute_undo_until(ts, action["payload"])
-        else:
-            status = "failed"
-            undo_until = None
-
-        with self._lock, self._conn:
+    def _persist_execution(
+        self,
+        action: dict[str, Any],
+        ts: datetime,
+        *,
+        release_lock: bool = False,
+    ) -> dict[str, Any]:
+        """Execute an approved action, store receipt, update SQLite, release execution lock, and emit events."""
+        try:
+            receipt = self._run_executor(action, ts)
+            ok = bool(receipt.get("ok", True))
             if ok:
+                status = "executed"
+                undo_until = _compute_undo_until(ts, action["payload"])
+            else:
+                status = "failed"
+                undo_until = None
+
+            with self._lock, self._conn:
+                if ok:
+                    self._conn.execute(
+                        """
+                        INSERT INTO receipts_by_hash (plan_hash, receipt_json, created_at)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT(plan_hash) DO UPDATE SET receipt_json = excluded.receipt_json
+                        """,
+                        (action["plan_hash"], json.dumps(receipt, sort_keys=True), _iso(ts)),
+                    )
                 self._conn.execute(
                     """
-                    INSERT INTO receipts_by_hash (plan_hash, receipt_json, created_at)
-                    VALUES (?, ?, ?)
-                    ON CONFLICT(plan_hash) DO UPDATE SET receipt_json = excluded.receipt_json
+                    UPDATE actions
+                    SET status = ?, approved_at = ?, decided_by = ?, grant_id = ?,
+                        receipt_json = ?, undo_until = ?
+                    WHERE action_id = ?
                     """,
-                    (action["plan_hash"], json.dumps(receipt, sort_keys=True), _iso(ts)),
+                    (
+                        status,
+                        action["approved_at"],
+                        action["decided_by"],
+                        action["grant_id"],
+                        json.dumps(receipt, sort_keys=True),
+                        undo_until,
+                        action["action_id"],
+                    ),
                 )
-            self._conn.execute(
-                """
-                UPDATE actions
-                SET status = ?, approved_at = ?, decided_by = ?, grant_id = ?,
-                    receipt_json = ?, undo_until = ?
-                WHERE action_id = ?
-                """,
-                (
-                    status,
-                    action["approved_at"],
-                    action["decided_by"],
-                    action["grant_id"],
-                    json.dumps(receipt, sort_keys=True),
-                    undo_until,
-                    action["action_id"],
-                ),
-            )
-            updated = self._row_to_action(self._get_action_row(action["action_id"]))  # type: ignore[arg-type]
+                if release_lock:
+                    self._conn.execute(
+                        "DELETE FROM execution_locks WHERE plan_hash = ? AND action_id = ?",
+                        (action["plan_hash"], action["action_id"]),
+                    )
+                updated = self._row_to_action(self._get_action_row(action["action_id"]))  # type: ignore[arg-type]
+        except BaseException:
+            if release_lock:
+                with self._lock, self._conn:
+                    self._conn.execute(
+                        "DELETE FROM execution_locks WHERE plan_hash = ? AND action_id = ?",
+                        (action["plan_hash"], action["action_id"]),
+                    )
+            raise
 
         self._emit(f"action.{status}", dict(updated), ts=ts)
         return updated
@@ -730,10 +836,11 @@ class SQLiteLedger:
 
         ts = _utc_now(now)
         action_id = f"act_{uuid.uuid4().hex[:12]}"
-        plan_hash = compute_plan_hash(user_id, type, tier, payload, preview)
-        ttl = _iso(ts + timedelta(seconds=ttl_seconds))
         payload_copy = json.loads(json.dumps(payload))
         scope_copy = json.loads(json.dumps(scope)) if scope is not None else None
+        effective_preview = _enrich_packet_preview(type, payload_copy, preview)
+        plan_hash = compute_plan_hash(user_id, type, tier, payload_copy, effective_preview)
+        ttl = _iso(ts + timedelta(seconds=ttl_seconds))
 
         matching_grant: dict[str, Any] | None = None
         if proposed_by == "module":
@@ -746,7 +853,18 @@ class SQLiteLedger:
                 ts=ts,
             )
 
+        claimed_auto_lock = False
         with self._lock, self._conn:
+            if matching_grant is not None:
+                try:
+                    self._conn.execute(
+                        "INSERT INTO execution_locks (plan_hash, action_id, claimed_at) VALUES (?, ?, ?)",
+                        (plan_hash, action_id, _iso(ts)),
+                    )
+                    claimed_auto_lock = True
+                except sqlite3.IntegrityError:
+                    matching_grant = None
+
             if matching_grant is not None:
                 grant_id = matching_grant["grant_id"]
                 approved_at = _iso(ts)
@@ -777,7 +895,7 @@ class SQLiteLedger:
                     type,
                     json.dumps(payload_copy, sort_keys=True),
                     json.dumps(scope_copy, sort_keys=True) if scope_copy is not None else None,
-                    preview,
+                    effective_preview,
                     initial_status,
                     approved_at,
                     ttl,
@@ -815,7 +933,7 @@ class SQLiteLedger:
             action = self._row_to_action(self._get_action_row(action_id))  # type: ignore[arg-type]
 
         if matching_grant is not None:
-            executed = self._persist_execution(action, ts)
+            executed = self._persist_execution(action, ts, release_lock=claimed_auto_lock)
             if executed["status"] == "executed":
                 self._emit_card_ready(
                     kind="done_for_you",
@@ -1078,7 +1196,7 @@ class SQLiteLedger:
         edits: dict[str, Any] | None = None,
         now: datetime | None = None,
     ) -> dict[str, Any]:
-        """Web-shell-only decision handler. Verifies user, preview hash, and TTL."""
+        """Web-shell-only decision handler. Verifies user, preview hash, TTL, and atomic claim."""
         ts = _utc_now(now)
 
         with self._lock:
@@ -1093,30 +1211,18 @@ class SQLiteLedger:
             if action["plan_hash"] != plan_hash:
                 raise ValueError("Preview hash mismatch; preview again before approving")
 
-            # Idempotent retry: if this hash already ran, return its stored receipt.
-            if choice == "approve" and action["status"] in ("proposed", "approved", "executed"):
-                receipt_row = self._conn.execute(
-                    "SELECT receipt_json FROM receipts_by_hash WHERE plan_hash = ?",
-                    (plan_hash,),
-                ).fetchone()
-                if receipt_row is not None:
-                    stored_receipt = json.loads(receipt_row["receipt_json"])
-                    with self._conn:
-                        self._conn.execute(
-                            "UPDATE actions SET receipt_json = ?, status = 'executed' WHERE action_id = ?",
-                            (receipt_row["receipt_json"], action_id),
-                        )
-                    action["receipt"] = stored_receipt
-                    action["status"] = "executed"
-                    return action
+            # Idempotent retry ONLY when this exact action already executed.
+            if choice == "approve" and action["status"] == "executed":
+                return action
 
             if action["status"] != "proposed":
                 raise ValueError(f"Action is already {action['status']}")
 
+            # Always enforce TTL BEFORE checking cached receipts so expired proposals never bypass expiry.
             if ts > _parse_iso(action["ttl"]):
                 with self._conn:
                     self._conn.execute(
-                        "UPDATE actions SET status = 'expired' WHERE action_id = ?",
+                        "UPDATE actions SET status = 'expired' WHERE action_id = ? AND status = 'proposed'",
                         (action_id,),
                     )
                 action["status"] = "expired"
@@ -1125,10 +1231,13 @@ class SQLiteLedger:
 
             if choice == "reject":
                 with self._conn:
-                    self._conn.execute(
-                        "UPDATE actions SET status = 'rejected', decided_by = 'person' WHERE action_id = ?",
+                    cur = self._conn.execute(
+                        "UPDATE actions SET status = 'rejected', decided_by = 'person' WHERE action_id = ? AND status = 'proposed'",
                         (action_id,),
                     )
+                    if cur.rowcount != 1:
+                        latest = self._row_to_action(self._get_action_row(action_id))  # type: ignore[arg-type]
+                        raise ValueError(f"Action is already {latest['status']}")
                 action["status"] = "rejected"
                 action["decided_by"] = "person"
                 self._emit("action.rejected", dict(action), ts=ts)
@@ -1137,10 +1246,13 @@ class SQLiteLedger:
 
             if choice == "edit":
                 with self._conn:
-                    self._conn.execute(
-                        "UPDATE actions SET status = 'rejected', decided_by = 'person' WHERE action_id = ?",
+                    cur = self._conn.execute(
+                        "UPDATE actions SET status = 'rejected', decided_by = 'person' WHERE action_id = ? AND status = 'proposed'",
                         (action_id,),
                     )
+                    if cur.rowcount != 1:
+                        latest = self._row_to_action(self._get_action_row(action_id))  # type: ignore[arg-type]
+                        raise ValueError(f"Action is already {latest['status']}")
                 action["status"] = "rejected"
                 action["decided_by"] = "person"
                 self._emit("action.rejected", dict(action), ts=ts)
@@ -1163,11 +1275,72 @@ class SQLiteLedger:
             if choice != "approve":
                 raise ValueError(f"Unsupported choice: {choice}")
 
-            action["status"] = "approved"
-            action["approved_at"] = _iso(ts)
-            action["decided_by"] = "person"
+            approved_at = _iso(ts)
+            reused_action: dict[str, Any] | None = None
+            try:
+                with self._conn:
+                    # Re-check active non-undone receipt only after TTL passed.
+                    receipt_row = self._conn.execute(
+                        "SELECT receipt_json FROM receipts_by_hash WHERE plan_hash = ?",
+                        (plan_hash,),
+                    ).fetchone()
+                    if receipt_row is not None:
+                        stored_receipt = json.loads(receipt_row["receipt_json"])
+                        undo_until = _compute_undo_until(ts, action["payload"])
+                        cur = self._conn.execute(
+                            """
+                            UPDATE actions
+                            SET status = 'executed', approved_at = ?, decided_by = 'person',
+                                receipt_json = ?, undo_until = ?
+                            WHERE action_id = ? AND status = 'proposed' AND plan_hash = ?
+                            """,
+                            (approved_at, receipt_row["receipt_json"], undo_until, action_id, plan_hash),
+                        )
+                        if cur.rowcount != 1:
+                            latest = self._row_to_action(self._get_action_row(action_id))  # type: ignore[arg-type]
+                            if latest["status"] == "executed":
+                                return latest
+                            raise ValueError(f"Action is already {latest['status']}")
+                        action["approved_at"] = approved_at
+                        action["decided_by"] = "person"
+                        action["receipt"] = stored_receipt
+                        action["status"] = "executed"
+                        action["undo_until"] = undo_until
+                        reused_action = dict(action)
+                    else:
+                        # Atomic compare-and-swap claim in SQLite BEFORE releasing lock or running executor.
+                        cur = self._conn.execute(
+                            """
+                            UPDATE actions
+                            SET status = 'approved', approved_at = ?, decided_by = 'person'
+                            WHERE action_id = ? AND status = 'proposed' AND plan_hash = ?
+                            """,
+                            (approved_at, action_id, plan_hash),
+                        )
+                        if cur.rowcount != 1:
+                            latest = self._row_to_action(self._get_action_row(action_id))  # type: ignore[arg-type]
+                            if latest["status"] == "executed":
+                                return latest
+                            raise ValueError(f"Action is already {latest['status']}")
 
-        updated = self._persist_execution(action, ts)
+                        # Claim per-plan_hash execution lock so two identical proposals cannot race.
+                        self._conn.execute(
+                            "INSERT INTO execution_locks (plan_hash, action_id, claimed_at) VALUES (?, ?, ?)",
+                            (plan_hash, action_id, approved_at),
+                        )
+            except sqlite3.IntegrityError as exc:
+                raise ValueError("Execution for this preview hash is already in progress") from exc
+
+            if reused_action is None:
+                action["status"] = "approved"
+                action["approved_at"] = approved_at
+                action["decided_by"] = "person"
+
+        if reused_action is not None:
+            self._record_and_notify_thread_resume(reused_action, ts)
+            return reused_action
+
+        updated = self._persist_execution(action, ts, release_lock=True)
         self._record_and_notify_thread_resume(updated, ts)
         return updated
 
@@ -1247,8 +1420,17 @@ class SQLiteLedger:
             "actions": all_actions,
         }
 
-    def undo(self, action_id: str, *, now: datetime | None = None) -> dict[str, Any]:
-        """Undo an executed action within its undo window; auto-pause grant after 2 undos in 7 days."""
+    def undo(
+        self,
+        action_id: str,
+        *,
+        user_id: str,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Undo an executed action owned by user_id within its undo window; invalidate cached receipt."""
+        if not isinstance(user_id, str) or not user_id.strip():
+            raise PermissionError("Authenticated user_id is required to undo an action")
+
         ts = _utc_now(now)
         pause_event_payload: dict[str, Any] | None = None
 
@@ -1257,33 +1439,58 @@ class SQLiteLedger:
             if row is None:
                 raise KeyError(f"Unknown action_id: {action_id}")
             action = self._row_to_action(row)
+            if action["user_id"] != user_id:
+                raise PermissionError("Action belongs to a different user")
             if action["status"] != "executed":
                 raise ValueError("Only executed actions can be undone")
             if action.get("undo_until") and ts > _parse_iso(action["undo_until"]):
                 raise TimeoutError("Undo window has passed")
 
+            # Atomically claim the undo transition so concurrent undo calls cannot double-undo.
+            with self._conn:
+                cur = self._conn.execute(
+                    "UPDATE actions SET status = 'undoing' WHERE action_id = ? AND user_id = ? AND status = 'executed'",
+                    (action_id, user_id),
+                )
+                if cur.rowcount != 1:
+                    raise ValueError("Only executed actions can be undone")
+
+        try:
             exec_undo: dict[str, Any] | None = None
             if self._undo_executor is not None:
                 raw_undo = self._undo_executor(dict(action), action.get("receipt"))
                 exec_undo = dict(raw_undo) if isinstance(raw_undo, dict) else {"result": raw_undo}
+        except BaseException:
+            with self._lock, self._conn:
+                self._conn.execute(
+                    "UPDATE actions SET status = 'executed' WHERE action_id = ? AND status = 'undoing'",
+                    (action_id,),
+                )
+            raise
 
-            undo_id = f"und_{uuid.uuid4().hex[:12]}"
-            undo_receipt: dict[str, Any] = {
-                **(exec_undo or {}),
-                "undo_id": undo_id,
-                "action_id": action_id,
-                "undo_of": action_id,
-                "plan_hash": action["plan_hash"],
-                "undone_at": _iso(ts),
-                "ok": bool(exec_undo.get("ok", True)) if exec_undo is not None else True,
-            }
-            if exec_undo is not None:
-                undo_receipt["executor_undo"] = exec_undo
+        undo_id = f"und_{uuid.uuid4().hex[:12]}"
+        undo_receipt: dict[str, Any] = {
+            **(exec_undo or {}),
+            "undo_id": undo_id,
+            "action_id": action_id,
+            "undo_of": action_id,
+            "plan_hash": action["plan_hash"],
+            "undone_at": _iso(ts),
+            "ok": bool(exec_undo.get("ok", True)) if exec_undo is not None else True,
+        }
+        if exec_undo is not None:
+            undo_receipt["executor_undo"] = exec_undo
 
+        with self._lock:
             with self._conn:
                 self._conn.execute(
                     "UPDATE actions SET status = 'undone' WHERE action_id = ?",
                     (action_id,),
+                )
+                # Invalidate cached receipt so a fresh identical proposal actually executes.
+                self._conn.execute(
+                    "DELETE FROM receipts_by_hash WHERE plan_hash = ?",
+                    (action["plan_hash"],),
                 )
                 self._conn.execute(
                     """
@@ -1410,12 +1617,20 @@ class SQLiteLedger:
             ).fetchall()
             return [self._row_to_grant(r) for r in rows]
 
-    def revoke_grant(self, grant_id: str, *, now: datetime | None = None) -> dict[str, Any]:
+    def revoke_grant(
+        self,
+        grant_id: str,
+        *,
+        user_id: str | None = None,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
         ts = _utc_now(now)
         with self._lock:
             row = self._get_grant_row(grant_id)
             if row is None:
                 raise KeyError(f"Unknown grant_id: {grant_id}")
+            if user_id is not None and row["user_id"] != user_id:
+                raise PermissionError("Grant belongs to a different user")
             with self._conn:
                 self._conn.execute(
                     "UPDATE grants SET revoked_at = ? WHERE grant_id = ?",
