@@ -25,9 +25,13 @@ if str(ROOT) not in sys.path:
 from foundation import facts  # noqa: E402
 
 try:
-    from .verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, _ticket_number, derive_bbl, parse_sane_date, verify_summons
+    from .verify_summons import (MAX_OATH_SNAPSHOT_ROWS, MAX_SNAPSHOT_AGE, OPERATIONAL_TICKET_SCHEME,
+                                 PRIVATE_OPERATIONAL, PROTECTED_TICKET_PATTERN, _parse_instant, _ticket_number,
+                                 derive_bbl, parse_sane_date, verify_summons)
 except ImportError:
-    from verify_summons import MAX_SNAPSHOT_AGE, _parse_instant, _ticket_number, derive_bbl, parse_sane_date, verify_summons
+    from verify_summons import (MAX_OATH_SNAPSHOT_ROWS, MAX_SNAPSHOT_AGE, OPERATIONAL_TICKET_SCHEME,
+                                PRIVATE_OPERATIONAL, PROTECTED_TICKET_PATTERN, _parse_instant, _ticket_number,
+                                derive_bbl, parse_sane_date, verify_summons)
 
 DATASET = "jz4z-kudi"
 NEVER_DEFAULT = "oath-never-default"
@@ -636,6 +640,7 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
     rows = snapshot.get("oath_rows")
     if (
         clock is None or observed is None or not isinstance(rows, list)
+        or len(rows) > MAX_OATH_SNAPSHOT_ROWS
         or (snapshot.get("dataset_id") != DATASET and snapshot.get("origin") != "synthetic")
         or not isinstance(key_secret, bytes) or len(key_secret) < 32
     ):
@@ -655,6 +660,11 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
     with connection:
         connection.execute("BEGIN IMMEDIATE")
         by_bbl = _active_watches(connection, watches, clock)
+        collected_at = _parse_instant(snapshot.get("fetch_started_at"))
+        if collected_at is not None:
+            cutoff = collected_at.isoformat(timespec="microseconds")
+            by_bbl = {bbl: {owner: grant for owner, grant in owners.items() if grant <= cutoff}
+                      for bbl, owners in by_bbl.items()}
         for location, owners in by_bbl.items():
             for owner, consent_at in owners.items():
                 for table in _deadline_tables(location):
@@ -756,6 +766,18 @@ def run_overnight_checks(snapshot, watches, *, now: str, key_secret: bytes, defa
     OATH snapshot rows cannot supply a notice date. Notification flags indicate
     first discovery. Use reserve_missed_hearing_notifications for delivery.
     """
+    rows = snapshot.get("oath_rows") if isinstance(snapshot, dict) else None
+    collected_at = _parse_instant(snapshot.get("fetch_started_at")) if isinstance(snapshot, dict) else None
+    clock = _parse_instant(now)
+    if (
+        not isinstance(rows, list) or len(rows) > MAX_OATH_SNAPSHOT_ROWS
+        or snapshot.get("origin") != "official_nyc_open_data" or snapshot.get("dataset_id") != DATASET
+        or snapshot.get("data_class") != PRIVATE_OPERATIONAL or snapshot.get("identifier_scheme") != OPERATIONAL_TICKET_SCHEME
+        or collected_at is None or clock is None or collected_at > clock
+        or any(not isinstance(row, dict) or not PROTECTED_TICKET_PATTERN.fullmatch(_ticket_number(row.get("ticket_number")))
+               or derive_bbl(row) is None for row in rows)
+    ):
+        raise ValueError("Operational checks require a private OATH snapshot with protected ticket identifiers.")
     if default_notices is not None and not isinstance(default_notices, Mapping):
         raise ValueError("Trusted default notices must be supplied as a keyed mapping.")
     with closing(_open_deadlines()) as connection:

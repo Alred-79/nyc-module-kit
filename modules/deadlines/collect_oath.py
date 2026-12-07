@@ -30,10 +30,12 @@ from urllib.request import Request, urlopen
 
 try:
     from .playbooks import _consented_bbls
-    from .verify_summons import BOROUGH_CODES, derive_bbl, parse_sane_date
+    from .verify_summons import (BOROUGH_CODES, MAX_OATH_SNAPSHOT_ROWS, OPERATIONAL_TICKET_SCHEME,
+                                 PRIVATE_OPERATIONAL, _parse_instant, derive_bbl, parse_sane_date)
 except ImportError:
     from playbooks import _consented_bbls
-    from verify_summons import BOROUGH_CODES, derive_bbl, parse_sane_date
+    from verify_summons import (BOROUGH_CODES, MAX_OATH_SNAPSHOT_ROWS, OPERATIONAL_TICKET_SCHEME,
+                                PRIVATE_OPERATIONAL, _parse_instant, derive_bbl, parse_sane_date)
 
 DATASET = "jz4z-kudi"
 HOST = "https://data.cityofnewyork.us"
@@ -46,10 +48,11 @@ LOCATION_FIELDS = (
 )
 OPERATIONAL_FIELDS = (*FIELDS, *LOCATION_FIELDS)
 PUBLIC_REPLAY = "public_replay"
-PRIVATE_OPERATIONAL = "private_operational"
 PUBLIC_TICKET_SCHEME = "oath-snapshot-alias-v1"
-OPERATIONAL_TICKET_SCHEME = "oath-operational-hmac-sha256-v1"
 MAX_WATCH_ROWS = 10_000
+MAX_WATCH_LOTS = 100
+MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+PUBLIC_NOTE = "Sanitized real observations. Ticket values are per-snapshot aliases. This sample has no evaluation labels."
 STRATA = {
     "issued_or_rescheduled": "hearing_status IN ('NEW ISSUANCE', 'RESCHEDULED')",
     "defaulted": "hearing_status = 'DEFAULTED'",
@@ -83,7 +86,10 @@ def _fetch_json(url):
         try:
             request = Request(url, headers={"Accept": "application/json", "User-Agent": "nyc-module-kit"})
             with urlopen(request, timeout=30) as response:
-                return json.load(response)
+                body = response.read(MAX_RESPONSE_BYTES + 1)
+                if len(body) > MAX_RESPONSE_BYTES:
+                    raise ValueError("NYC Open Data response exceeded the byte limit.")
+                return json.loads(body)
         except HTTPError as problem:
             retry_after = problem.headers.get("Retry-After")
             if attempt or problem.code not in TRANSIENT or (
@@ -225,7 +231,7 @@ def collect(fetch=_fetch_json):
         "origin": "official_nyc_open_data",
         "data_class": PUBLIC_REPLAY,
         "identifier_scheme": PUBLIC_TICKET_SCHEME,
-        "note": "Sanitized real observations. Ticket values are per-snapshot aliases. This sample has no evaluation labels.",
+        "note": PUBLIC_NOTE,
         "dataset_id": DATASET,
         "api_url": API,
         "metadata_url": CATALOG,
@@ -262,21 +268,27 @@ def _utc_now():
 def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=_utc_now):
     """Return an in-memory snapshot for currently consented building watches.
 
-    Supply trusted, individually resolved subscriptions and a secret held
+    Supply trusted, individually resolved subscriptions (or a host lookup
+    callable evaluated before and after collection) and a secret held
     outside the repository. Use the same secret across snapshots and convert
     consented report tickets using operational_ticket_alias before verification.
     The returned snapshot is private even though the source dataset is public.
     """
     _validate_key(key_secret)
-    watches = tuple(watches)
+    lookup_watches = watches if callable(watches) else None
+    watches = () if lookup_watches else tuple(watches)
     started_at = clock()
-    authorized = set(_consented_bbls(watches, started_at))
+    initial = _consented_bbls(lookup_watches() if lookup_watches else watches, started_at)
+    authorized = set(initial)
     if not authorized:
         raise ValueError("Operational OATH collection requires an active consented building watch.")
+    if len(authorized) > MAX_WATCH_LOTS:
+        raise ValueError("Operational OATH collection exceeded the building limit.")
     metadata = fetch(CATALOG)
     as_of = _source_time(metadata, clock())
     pages = []
     complete_bbls = set()
+    total_rows = 0
     for bbl in sorted(authorized):
         coverage_ok = True
         for offset in range(0, MAX_WATCH_ROWS, PAGE_SIZE):
@@ -288,6 +300,9 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
             page = fetch(f"{API}?{urlencode(params)}")
             if not isinstance(page, list) or len(page) > limit:
                 raise ValueError("NYC Open Data returned an unexpected row response.")
+            total_rows += len(page)
+            if total_rows > MAX_OATH_SNAPSHOT_ROWS:
+                raise ValueError("Operational OATH collection exceeded the snapshot row limit.")
             # Check each page against the specific building requested, even if another watch is active.
             coverage_ok &= all(isinstance(row, dict) and derive_bbl(row) == bbl and _valid_ticket(row.get("ticket_number")) for row in page)
             pages.append([row for row in page if not isinstance(row, dict) or derive_bbl(row) == bbl])
@@ -302,7 +317,8 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     finished_at = clock()
     if _source_time(confirmed_metadata, finished_at) != as_of:
         raise ValueError("The publisher updated OATH during collection; no partial snapshot returned.")
-    authorized &= _consented_bbls(watches, finished_at).keys()
+    current = _consented_bbls(lookup_watches() if lookup_watches else watches, finished_at)
+    authorized = {bbl for bbl in authorized if initial[bbl].items() & current.get(bbl, {}).items()}
     rows, quality = _sanitize(pages, as_of, key_secret, authorized_bbls=authorized)
     return {
         "origin": "official_nyc_open_data", "data_class": PRIVATE_OPERATIONAL,
@@ -315,16 +331,14 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
 
 
 def _write_fixture(path, snapshot):
+    fixed = {"origin": "official_nyc_open_data", "data_class": PUBLIC_REPLAY, "identifier_scheme": PUBLIC_TICKET_SCHEME,
+             "note": PUBLIC_NOTE, "dataset_id": DATASET, "api_url": API, "metadata_url": CATALOG,
+             "selected_fields": list(FIELDS)}
+    envelope = {*fixed, "as_of", "fetch_started_at", "fetched_at", "queries", "quality", "inventory", "oath_rows"}
     if (
-        snapshot.get("data_class") != PUBLIC_REPLAY
-        or snapshot.get("identifier_scheme") != PUBLIC_TICKET_SCHEME
-        or snapshot.get("selected_fields") != list(FIELDS)
-        or any(
-            not isinstance(row, dict) or set(row) != set(FIELDS)
-            or not isinstance(row["ticket_number"], str)
-            or not re.fullmatch(r"[0-9a-f]{64}", row["ticket_number"])
-            for row in snapshot["oath_rows"]
-        )
+        not isinstance(snapshot, dict) or set(snapshot) != envelope
+        or any(snapshot[key] != value for key, value in fixed.items())
+        or not _valid_public_data(snapshot)
     ):
         raise ValueError("Only the public replay format may be written as a fixture.")
     temporary_path = None
@@ -337,6 +351,60 @@ def _write_fixture(path, snapshot):
     finally:
         if temporary_path is not None and temporary_path.exists():
             temporary_path.unlink()
+
+
+def _valid_public_data(snapshot):
+    as_of, started, fetched = (_parse_instant(snapshot[key]) for key in ("as_of", "fetch_started_at", "fetched_at"))
+    if as_of is None or started is None or fetched is None or not as_of <= started <= fetched:
+        return False
+    rows, quality, inventory, queries = (snapshot[key] for key in ("oath_rows", "quality", "inventory", "queries"))
+    allowed_quality = {"invalid_ticket_rows_skipped", "missing_hearing_date", "invalid_hearing_date",
+                       "equivalent_duplicate_rows", "conflicting_tickets_excluded", *(f"unreviewed_{field}_values_omitted" for field in CODES)}
+
+    def count(value):
+        return type(value) is int and 0 <= value <= MAX_OATH_SNAPSHOT_ROWS
+
+    if not isinstance(rows, list) or not MIN_ROWS <= len(rows) <= PAGE_SIZE * len(STRATA):
+        return False
+    aliases = set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != set(FIELDS):
+            return False
+        alias, raw_date = row["ticket_number"], row["hearing_date"]
+        if not isinstance(alias, str) or not re.fullmatch(r"[0-9a-f]{64}", alias) or alias in aliases:
+            return False
+        if raw_date is not None and (day := parse_sane_date(raw_date, today=as_of.date())) is None:
+            return False
+        if raw_date is not None and raw_date != day.isoformat():
+            return False
+        if any(row[field] is not None and (not isinstance(row[field], str) or row[field] not in codes | {"UNKNOWN"})
+               for field, codes in CODES.items()):
+            return False
+        aliases.add(alias)
+    if not isinstance(quality, dict) or set(quality) - allowed_quality or not all(map(count, quality.values())):
+        return False
+    if not isinstance(queries, list) or len(queries) != len(STRATA):
+        return False
+    for query, (stratum, where) in zip(queries, STRATA.items()):
+        if (not isinstance(query, dict) or set(query) != {"stratum", "where", "limit", "received"}
+            or (query["stratum"], query["where"], query["limit"]) != (stratum, where, PAGE_SIZE)
+            or not count(query["received"]) or query["received"] > PAGE_SIZE):
+            return False
+    if not isinstance(inventory, dict) or set(inventory) != set(CODES):
+        return False
+    for field, codes in CODES.items():
+        profile = inventory[field]
+        if not isinstance(profile, dict) or set(profile) != {"sample_value_counts", "sample_missing_or_omitted",
+                                                           "catalog_distinct_non_null_count", "catalog_reviewed_top_values"}:
+            return False
+        counts, top = profile["sample_value_counts"], profile["catalog_reviewed_top_values"]
+        cardinality = profile["catalog_distinct_non_null_count"]
+        if (not isinstance(counts, dict) or set(counts) - codes or not all(map(count, counts.values()))
+            or not count(profile["sample_missing_or_omitted"])
+            or (cardinality is not None and (type(cardinality) is not int or cardinality < 0))
+            or not isinstance(top, list) or len(top) > len(codes) or any(not isinstance(code, str) or code not in codes for code in top)):
+            return False
+    return True
 
 
 def main():

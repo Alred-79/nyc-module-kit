@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import date, datetime, timezone
 from email.message import Message
 from hashlib import sha256
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -162,7 +163,7 @@ class VerifySummonsTests(unittest.TestCase):
                 result = verify_summons.verify_summons({**self.report, "claim": claim}, self.inputs)
                 self.assertEqual(result["result"], expected)
 
-    def test_unrecognized_ticket_shape_is_fully_masked_in_citation(self):
+    def test_unrecognized_ticket_shape_is_unverifiable_and_omitted_from_citation(self):
         ticket = "SYNTHETIC_PRIVATE_TEXT"
         claim = {**self.report["claim"], "summons_number": ticket}
         row = {**self.inputs["oath_rows"][0], "ticket_number": ticket}
@@ -170,7 +171,20 @@ class VerifySummonsTests(unittest.TestCase):
             {**self.report, "claim": claim},
             {**self.inputs, "oath_rows": [row]},
         )
-        self.assertEqual(result["sources"][0]["row_ref"], "****")
+        self.assertEqual(result["result"], "unverifiable")
+        self.assertEqual(result["sources"], [])
+
+    def test_only_complete_location_evidence_can_verify_a_bbl_subject(self):
+        row = self.inputs["oath_rows"][0]
+        missing = {**row, "violation_location_lot_no": None}
+        bbl = verify_summons.derive_bbl(row)
+        place_report = {**self.report, "subject_key": {"type": "bbl", "value": bbl}}
+        for rows in ([missing], [row, missing]):
+            self.assertEqual(verify_summons.verify_summons(place_report, {**self.inputs, "oath_rows": rows})["result"], "unverifiable")
+        exact_report = {**self.report, "subject_key": {"type": "summons_number", "value": row["ticket_number"]}}
+        verified = verify_summons.verify_summons(exact_report, {**self.inputs, "oath_rows": [missing]})
+        self.assertEqual(verified["result"], "verified")
+        self.assertIn("only the date", verified["explanation"])
 
     def test_replay_clock_sets_date_bounds_and_run_timestamp(self):
         claim = {**self.report["claim"], "hearing_date": "2029-12-08"}
@@ -197,6 +211,12 @@ class VerifySummonsTests(unittest.TestCase):
                 self.assertEqual(result["sources"][0]["as_of"], as_of)
                 if expected == "unverifiable":
                     self.assertIn("older than 48 hours", result["explanation"])
+
+    def test_verifier_rejects_oversized_batches_before_matching(self):
+        with patch.object(verify_summons, "MAX_OATH_SNAPSHOT_ROWS", 1):
+            result = verify_summons.verify_summons(self.report, self.inputs)
+        self.assertEqual((result["result"], result["sources"]), ("unverifiable", []))
+        self.assertIn("limit", result["explanation"])
 
     def test_stale_disagreement_does_not_contradict(self):
         report = self.fixture["cases"][1]["report"]
@@ -403,6 +423,12 @@ class OathCollectionTests(unittest.TestCase):
             raw_row = {**snapshot["oath_rows"][0], "ticket_number": "0000000000"}
             with self.assertRaisesRegex(ValueError, "public replay"):
                 collect_oath._write_fixture(path, {**snapshot, "oath_rows": [raw_row]})
+            modified = deepcopy(snapshot)
+            modified["oath_rows"][0]["hearing_result"] = "SYNTHETIC_PRIVATE_VALUE"
+            for invalid in (modified, {**snapshot, "secret_key": "SYNTHETIC_SECRET"},
+                            {**snapshot, "quality": {"SYNTHETIC_PRIVATE_VALUE": 1}}):
+                with self.assertRaisesRegex(ValueError, "public replay"):
+                    collect_oath._write_fixture(path, invalid)
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), snapshot)
 
     def test_duplicate_conflict_and_invalid_rows(self):
@@ -441,6 +467,14 @@ class OathCollectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "HTTP 429"):
                 collect_oath._fetch_json(collect_oath.API)
             request.assert_called_once()
+
+    def test_transport_rejects_an_oversized_body_without_retrying(self):
+        with patch.object(collect_oath, "MAX_RESPONSE_BYTES", 4), patch.object(
+            collect_oath, "urlopen", return_value=BytesIO(b"[1,2,3]")
+        ) as request:
+            with self.assertRaisesRegex(ValueError, "byte limit"):
+                collect_oath._fetch_json(collect_oath.API)
+        request.assert_called_once()
 
 
 class OperationalOathCollectionTests(unittest.TestCase):
@@ -503,7 +537,9 @@ class OperationalOathCollectionTests(unittest.TestCase):
         report = {"subject_key": {"type": "summons_number", "value": alias}, "claim": {"hearing_date": "2027-01-09"}}
         checked = verify_summons.verify_summons(report, {**original, "now": first})
         self.assertEqual(checked["result"], "verified")
-        self.assertEqual(checked["sources"][0]["row_ref"], "****")
+        self.assertEqual(checked["sources"][0]["row_ref"], f"alias:{alias[:12]}")
+        self.assertEqual(original["complete_bbls"], [])
+        self.assertEqual(revised["complete_bbls"], [self.watch["key_value"]])
         initial, = playbooks.run_overnight_checks(original, [self.watch], now=first, key_secret=self.runner_secret)["changes"]
         change, = playbooks.run_overnight_checks(revised, [self.watch], now=second, key_secret=self.runner_secret)["changes"]
         self.assertEqual((initial["change"], change["change"]), ("new", "rescheduled"))
@@ -544,6 +580,16 @@ class OperationalOathCollectionTests(unittest.TestCase):
 
         snapshot = collect_oath.collect_operational([watch], key_secret=self.secret, fetch=fetch, clock=lambda: next(times))
         self.assertEqual(snapshot["oath_rows"], [])
+
+    def test_authoritative_watch_lookup_catches_withdrawal_during_collection(self):
+        at = datetime.fromisoformat("2027-01-01T12:00:00Z")
+        watches = iter([[self.watch], []])
+
+        def fetch(url):
+            return {"rowsUpdatedAt": int(at.timestamp())} if url == collect_oath.CATALOG else [self.row]
+
+        snapshot = collect_oath.collect_operational(lambda: next(watches), key_secret=self.secret, fetch=fetch, clock=lambda: at)
+        self.assertEqual((snapshot["oath_rows"], snapshot["complete_bbls"]), ([], []))
 
 
 class OfflinePlaybookTests(unittest.TestCase):
@@ -748,10 +794,16 @@ class OvernightNeverDefaultTests(unittest.TestCase):
     def snapshot(self, *rows, now=now):
         return {"origin": "synthetic", "as_of": now, "oath_rows": list(rows)}
 
+    def replay(self, snapshot, watches, *, now, notices=None):
+        # The temporary test database is isolated from the operational entry point.
+        with closing(playbooks._open_deadlines()) as connection:
+            return playbooks._overnight(connection, snapshot, watches, now, self.secret, notices,
+                                        SYNTHETIC_SPRING_FILING_CALENDAR)
+
     def run_checks(self, *rows, now=now, watches=None):
-        return playbooks.run_overnight_checks(
+        return self.replay(
             self.snapshot(*rows, now=now), [self.watch] if watches is None else watches,
-            now=now, key_secret=self.secret,
+            now=now,
         )["changes"]
 
     def reserve(self, now=now, watches=None):
@@ -973,7 +1025,7 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         owner = self.watch["owner"]
         self.assertEqual(len(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"]), 1)
         complete = {**self.snapshot(now=later), "complete_bbls": [self.watch["key_value"]]}
-        playbooks.run_overnight_checks(complete, [self.watch], now=later, key_secret=self.secret)
+        self.replay(complete, [self.watch], now=later)
         self.assertEqual(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"], [])
         self.assertFalse(playbooks.dispatch_deadline_event(event, [self.watch], now=later, accept=self.fail))
 
@@ -986,8 +1038,8 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         ):
             self.assertEqual(self.run_checks(self.row, watches=[watch]), [])
         self.assertEqual(self.run_checks(self.row, {**self.row, "hearing_status": "DEFAULTED"}), [])
-        result = playbooks.run_overnight_checks(
-            self.snapshot(self.row, now="2026-12-29T12:00:00Z"), [self.watch], now=self.now, key_secret=self.secret
+        result = self.replay(
+            self.snapshot(self.row, now="2026-12-29T12:00:00Z"), [self.watch], now=self.now
         )
         self.assertEqual(result["status"], "unusable_snapshot")
         revised = "2027-01-02T06:00:00Z"
@@ -1006,11 +1058,19 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         }}
 
     def run_default(self, row, notices=None, *, now=now, watches=None):
-        return playbooks.run_overnight_checks(
+        return self.replay(
             self.snapshot(row, now=now), [self.watch] if watches is None else watches,
-            now=now, key_secret=self.secret, default_notices=notices,
-            holiday_calendar=SYNTHETIC_SPRING_FILING_CALENDAR,
+            now=now, notices=notices,
         )
+
+    def test_operational_runner_rejects_replay_snapshots_before_opening_storage(self):
+        synthetic = self.snapshot(self.row)
+        public_replay = {**synthetic, "origin": "official_nyc_open_data", "dataset_id": playbooks.DATASET,
+                         "data_class": collect_oath.PUBLIC_REPLAY, "identifier_scheme": collect_oath.PUBLIC_TICKET_SCHEME}
+        for snapshot in (synthetic, public_replay):
+            with self.assertRaisesRegex(ValueError, "private OATH snapshot"):
+                playbooks.run_overnight_checks(snapshot, [self.watch], now=self.now, key_secret=self.secret)
+        self.assertFalse(Path(os.environ["NYC_DEADLINES_DB"]).exists())
 
     def test_confirmed_default_with_trusted_notice_persists_cited_deadline_and_deduplicates(self):
         row, notices = self.default_inputs()

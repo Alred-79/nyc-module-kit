@@ -27,6 +27,10 @@ TIME_PATTERN = r"T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
 HEARING_DATE_PATTERN = re.compile(rf"{DATE_PATTERN}(?:{TIME_PATTERN})?")
 INSTANT_PATTERN = re.compile(rf"{DATE_PATTERN}{TIME_PATTERN}(?:Z|[+-][0-9]{{2}}:[0-5][0-9])")
 MASKABLE_TICKET_PATTERN = re.compile(r"[0-9]{9}[0-9A-Za-z]")
+PROTECTED_TICKET_PATTERN = re.compile(r"[0-9a-f]{64}")
+MAX_OATH_SNAPSHOT_ROWS = 50_000
+PRIVATE_OPERATIONAL = "private_operational"
+OPERATIONAL_TICKET_SCHEME = "oath-operational-hmac-sha256-v1"
 
 
 def strip_names(row: dict[str, Any]) -> dict[str, Any]:
@@ -77,7 +81,10 @@ def _parse_instant(value: Any) -> datetime | None:
 
 
 def _ticket_number(value: Any) -> str:
-    return value.strip() if isinstance(value, str) else ""
+    if not isinstance(value, str) or len(value) > 80:
+        return ""
+    ticket = value.strip()
+    return ticket if MASKABLE_TICKET_PATTERN.fullmatch(ticket) or PROTECTED_TICKET_PATTERN.fullmatch(ticket) else ""
 
 
 def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
@@ -88,9 +95,13 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     Matching requires comparable ticket text in the report and snapshot. The
     caller owns consent and any resolution of stored keyed hashes before matching.
     """
+    report = report if isinstance(report, dict) else {}
+    inputs = inputs if isinstance(inputs, dict) else {"now": None}
     now = _parse_instant(inputs["now"]) if "now" in inputs else datetime.now(timezone.utc)
     ran_at = (now or datetime.now(timezone.utc)).isoformat().replace("+00:00", "Z")
-    report_id = str(report.get("report_id", "unknown"))
+    report_id = report.get("report_id")
+    if not isinstance(report_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", report_id):
+        report_id = "unknown"
     verification = {
         "verification_id": f"ver_{report_id}",
         "report_id": report_id,
@@ -108,13 +119,15 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
         return {**verification, "explanation": "The OATH snapshot time is missing, invalid, or in the future."}
 
     subject = report.get("subject_key")
+    if subject is not None and (not isinstance(subject, dict) or subject.get("type") not in ("summons_number", "bbl")):
+        return {**verification, "explanation": "The report has an unsupported subject key."}
     subject = subject if isinstance(subject, dict) else {}
     claim = report.get("claim")
     claim = claim if isinstance(claim, dict) else {}
     raw_claim_number = claim.get("summons_number")
     claim_number = _ticket_number(raw_claim_number)
-    if raw_claim_number is not None and not isinstance(raw_claim_number, str):
-        return {**verification, "explanation": "The claimed summons number must be text."}
+    if raw_claim_number is not None and not claim_number:
+        return {**verification, "explanation": "The claimed summons number is invalid."}
 
     if subject.get("type") == "summons_number":
         subject_number = _ticket_number(subject.get("value"))
@@ -131,13 +144,16 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
     raw_rows = inputs.get("oath_rows")
     if not isinstance(raw_rows, (list, tuple)):
         raw_rows = ()
+    if len(raw_rows) > MAX_OATH_SNAPSHOT_ROWS:
+        return {**verification, "explanation": "The snapshot exceeds the offline verification limit."}
     rows = (strip_names(row) for row in raw_rows if isinstance(row, dict))
     matches = [row for row in rows if _ticket_number(row.get("ticket_number")) == claim_number]
     if matches:
         verification["sources"] = [{
             "name": "OATH Hearings Division Case Status",
             "dataset_id": "jz4z-kudi",
-            "row_ref": f"****{claim_number[-4:]}" if MASKABLE_TICKET_PATTERN.fullmatch(claim_number) else "****",
+            "row_ref": (f"****{claim_number[-4:]}" if MASKABLE_TICKET_PATTERN.fullmatch(claim_number)
+                        else f"alias:{claim_number[:12]}"),
             "as_of": inputs["as_of"],
         }]
 
@@ -154,7 +170,8 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
 
     # Duplicate rows can agree on the normalized day even when their date formats differ.
     official_dates = {parse_sane_date(row.get("hearing_date"), today=now.date()) for row in matches}
-    official_bbls = {derive_bbl(row) for row in matches} - {None}
+    locations = {derive_bbl(row) for row in matches}
+    official_bbls = locations - {None}
     if len(official_dates) > 1 or len(official_bbls) > 1:
         return {**verification, "explanation": "OATH rows for the same summons conflict on hearing date or BBL."}
     if subject.get("type") == "bbl":
@@ -168,6 +185,8 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
             return {**verification, "explanation": "The report's BBL is invalid."}
         if official_bbls and subject_bbl not in official_bbls:
             return {**verification, "explanation": "The exact OATH summons match has a different BBL from the report."}
+        if None in locations:
+            return {**verification, "explanation": "The hearing-date evidence cannot establish the reported BBL."}
 
     official_date = next(iter(official_dates))
     claimed_date = parse_sane_date(claim.get("hearing_date"), today=now.date())
@@ -182,11 +201,13 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
         return {**verification, "explanation": "The OATH or reported hearing date is missing or invalid (UNKNOWN)."}
 
     if official_date == claimed_date:
+        scope = (" The violation location matches the reported BBL." if subject.get("type") == "bbl"
+                 else " This decision verifies only the date.")
         return {
             **verification,
             "result": "verified",
             "official_status": "agrees",
-            "explanation": f"OATH agrees: hearing date is {official_date.isoformat()} (unofficial summary of public records).",
+            "explanation": f"OATH agrees: hearing date is {official_date.isoformat()} (unofficial summary of public records)." + scope,
         }
 
     return {

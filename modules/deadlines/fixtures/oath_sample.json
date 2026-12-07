@@ -199,7 +199,7 @@
     },
     {
       "fixture_id": "exact_ticket_without_official_bbl",
-      "expected_result": "verified",
+      "expected_result": "unverifiable",
       "report": {
         "report_id": "rep_011",
         "kind": "summons",
