@@ -20,6 +20,7 @@ from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import hmac
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -102,13 +103,17 @@ def _fetch_json(url):
                     raise ValueError("NYC Open Data response exceeded the byte limit.")
                 return json.loads(body)
         except HTTPError as problem:
-            retry_after = problem.headers.get("Retry-After")
-            if attempt or problem.code not in TRANSIENT or (
+            try:
+                retry_after = problem.headers.get("Retry-After")
+                code = problem.code
+            finally:
+                problem.close()
+            if attempt or code not in TRANSIENT or (
                 retry_after is not None and (not retry_after.isdecimal() or int(retry_after) > 5)
             ):
-                raise ValueError(f"NYC Open Data returned HTTP {problem.code}.") from None
+                raise ValueError(f"NYC Open Data returned HTTP {code}.") from None
             sleep(int(retry_after) if retry_after is not None else 2)
-        except OSError:
+        except (OSError, HTTPException):
             if attempt:
                 raise ValueError("NYC Open Data was unreachable or timed out.") from None
             sleep(2)
@@ -138,16 +143,24 @@ def _validate_key(key_secret):
         raise ValueError("Operational OATH collection requires a stable key of at least 32 bytes.")
 
 
+def _normalize_ticket(ticket):
+    if not isinstance(ticket, str) or len(ticket) > 80:
+        return None
+    compact = re.sub(r"[\s-]+", "", ticket.strip()).upper()
+    return compact if re.fullmatch(r"[0-9]{9}[0-9A-Z]", compact) else None
+
+
 def _valid_ticket(ticket):
-    return isinstance(ticket, str) and re.fullmatch(r"[0-9]{9}[0-9A-Za-z]", ticket.strip()) is not None
+    return _normalize_ticket(ticket) is not None
 
 
 def operational_ticket_alias(ticket: str, *, key_secret: bytes) -> str:
     """Convert a consented ticket in memory to the exact key used by the verifier."""
     _validate_key(key_secret)
-    if not _valid_ticket(ticket):
+    normalized = _normalize_ticket(ticket)
+    if normalized is None:
         raise ValueError("Unsupported OATH ticket format.")
-    message = OPERATIONAL_TICKET_SCHEME.encode("ascii") + b":" + ticket.strip().encode("ascii")
+    message = OPERATIONAL_TICKET_SCHEME.encode("ascii") + b":" + normalized.encode("ascii")
     return hmac.new(key_secret, message, hashlib.sha256).hexdigest()
 
 
@@ -156,12 +169,13 @@ def _sanitize(pages, as_of, secret, *, authorized_bbls=None):
     quality = Counter()
     for page in pages:
         for raw in page:
-            ticket = raw.get("ticket_number") if isinstance(raw, dict) else None
-            if not _valid_ticket(ticket):
+            raw_ticket = raw.get("ticket_number") if isinstance(raw, dict) else None
+            ticket = _normalize_ticket(raw_ticket)
+            if ticket is None:
                 quality["invalid_ticket_rows_skipped"] += 1
                 continue
             if authorized_bbls is None:
-                alias = hmac.new(secret, ticket.strip().encode("ascii"), hashlib.sha256).hexdigest()
+                alias = hmac.new(secret, ticket.encode("ascii"), hashlib.sha256).hexdigest()
                 location = {}
             else:
                 bbl = derive_bbl(raw)
@@ -286,7 +300,7 @@ def _utc_now():
     return datetime.now(timezone.utc)
 
 
-def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=_utc_now):
+def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=_utc_now, page_size=None):
     """Return an in-memory snapshot for currently consented building watches.
 
     Supply trusted, individually resolved subscriptions (or a host lookup
@@ -296,6 +310,9 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     The returned snapshot is private even though the source dataset is public.
     """
     _validate_key(key_secret)
+    resolved_page_size = PAGE_SIZE if page_size is None else page_size
+    if type(resolved_page_size) is not int or not 1 <= resolved_page_size <= MAX_WATCH_ROWS:
+        raise ValueError(f"Operational page size must be between 1 and {MAX_WATCH_ROWS}.")
     lookup_watches = watches if callable(watches) else None
     watches = () if lookup_watches else tuple(watches)
     started_at = clock()
@@ -309,11 +326,12 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     as_of = _source_time(metadata, clock())
     pages = []
     complete_bbls = set()
+    row_limit_bbls = set()
     total_rows = 0
     for bbl in sorted(authorized):
         coverage_ok = True
-        for offset in range(0, MAX_WATCH_ROWS, PAGE_SIZE):
-            limit = min(PAGE_SIZE, MAX_WATCH_ROWS - offset)
+        for offset in range(0, MAX_WATCH_ROWS, resolved_page_size):
+            limit = min(resolved_page_size, MAX_WATCH_ROWS - offset)
             params = {
                 "$select": ",".join(OPERATIONAL_FIELDS), "$where": _lot_query(bbl),
                 "$order": "ticket_number, :id", "$limit": limit, "$offset": offset,
@@ -332,7 +350,8 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
                     complete_bbls.add(bbl)
                 break
         else:
-            raise ValueError("OATH building selection reached the row limit; no partial snapshot returned.")
+            # Leave this building out of complete_bbls rather than aborting other buildings.
+            row_limit_bbls.add(bbl)
     retrieved_at = clock()
     confirmed_metadata = fetch(CATALOG)
     finished_at = clock()
@@ -341,6 +360,8 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     current = _consented_bbls(lookup_watches() if lookup_watches else watches, finished_at)
     authorized = {bbl for bbl in authorized if initial[bbl].items() & current.get(bbl, {}).items()}
     rows, quality = _sanitize(pages, as_of, key_secret, authorized_bbls=authorized)
+    if row_limit_bbls & authorized:
+        quality["building_row_limit_reached"] = len(row_limit_bbls & authorized)
     return {
         "origin": "official_nyc_open_data", "data_class": PRIVATE_OPERATIONAL,
         "identifier_scheme": OPERATIONAL_TICKET_SCHEME, "dataset_id": DATASET,

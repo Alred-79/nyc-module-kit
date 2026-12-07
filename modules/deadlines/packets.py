@@ -74,10 +74,12 @@ def _timestamp(value: Any) -> str:
 
 def _summons(value: Any) -> str:
     if isinstance(value, str):
-        if re.fullmatch(r"[0-9]{9}[0-9A-Za-z]", value):
-            return mask_summons_number(value)
-        if re.fullmatch(r"\*{4,6}[0-9]{3}[0-9A-Za-z]", value):
-            return value
+        stripped = value.strip()
+        compact = re.sub(r"[\s-]+", "", stripped).upper()
+        if re.fullmatch(r"[0-9]{9}[0-9A-Z]", compact):
+            return mask_summons_number(compact)
+        if re.fullmatch(r"\*{4,6}[0-9]{3}[0-9A-Za-z]", stripped):
+            return stripped[:-1] + stripped[-1].upper()
     return UNKNOWN
 
 
@@ -194,9 +196,12 @@ def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
         lines = [
             "Confirm the hearing date and how to respond with OATH.",
             "Gather your summons and supporting records. Use OATH's official instructions.",
-            f"Official hearing guidance: {OATH_HEARINGS}",
-            f"Rescheduling: {OATH_RESCHEDULE}",
-            f"Missed hearings: {OATH_MISSED_HEARING_CITE['url']}",
+            "Official hearing guidance:",
+            OATH_HEARINGS,
+            "Rescheduling:",
+            OATH_RESCHEDULE,
+            "Missed hearings:",
+            OATH_MISSED_HEARING_CITE["url"],
             "OATH decides whether to grant a new hearing. This checklist is not legal advice.",
         ]
         fields = HEARING_FIELDS
@@ -204,7 +209,8 @@ def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
         lines = [
             "Readings are recorded observations. HPD determines whether heat requirements were met.",
             "Use the official agency instructions to seek help. This log is not a legal finding.",
-            f"Official heat and hot water guidance: {HPD_GUIDANCE}",
+            "Official heat and hot water guidance:",
+            HPD_GUIDANCE,
         ]
         fields = HEAT_FIELDS
     lines.append("")
@@ -219,7 +225,7 @@ def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
             lines.append("The prepare-by date is a planning recommendation.")
         if fact["value"].get("request_by", UNKNOWN) != UNKNOWN:
             lines.append("This date applies only if this is your first request.")
-            lines.append(f"First-request rule: {FIRST_REQUEST_CITE['url']}")
+            lines.extend(("First-request rule:", FIRST_REQUEST_CITE["url"]))
             lines.extend(("Time computation rule:", COMPUTATION_CITE["url"]))
         lines.append("")
     if any(phrase in "\n".join(lines).lower() for phrase in BANNED_PHRASES):
@@ -229,7 +235,10 @@ def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
 
 def _pdf_document(title: str, lines: list[str]) -> bytes:
     """Build a PDF 1.4 document with standard Courier and a byte-offset xref."""
-    wrapped = [item for line in lines for item in (wrap(line, width=90) or [""])]
+    wrapped = [
+        item for line in lines
+        for item in (wrap(line, width=90, break_long_words=False, break_on_hyphens=False) or [""])
+    ]
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"]
     page_refs = []
     for start in range(0, len(wrapped), 46):
@@ -271,12 +280,16 @@ def render_packet(
     goal_id: str | None = None,
     ledger: SQLiteLedger | None = None,
     resolve_hearing_evidence=None,
+    resolve_heat_evidence=None,
 ) -> dict[str, Any]:
-    """Propose a packet. The host injects a resolver for authorized hearing evidence.
+    """Propose a packet. The host injects resolvers for authorized official evidence.
 
-    The resolver receives (user_id, requested_facts) and returns authoritative
-    facts and a reviewed holiday calendar, or None for the calendar. Report or
-    tool arguments alone cannot assert a hearing date or legal deadline.
+    resolve_hearing_evidence receives (user_id, requested_facts) and returns
+    (authoritative_facts, holiday_calendar_or_None). resolve_heat_evidence
+    receives (user_id, requested_facts) and returns authoritative heat-log
+    facts. Without a resolver, report or tool arguments alone cannot assert an
+    official OATH hearing date/deadline, NWS/KNYC temperature, or HPD complaint
+    count.
     """
     if not isinstance(kind, str) or kind not in SUPPORTED_KINDS:
         raise ValueError("Unsupported packet kind.")
@@ -284,18 +297,25 @@ def render_packet(
         raise ValueError("Only the reviewed English packet templates are available.")
     if not isinstance(user_id, str) or not user_id.strip():
         raise ValueError("A packet requires a user.")
+    if not isinstance(facts_list, list) or not 1 <= len(facts_list) <= MAX_FACTS or not all(
+        isinstance(fact, dict) for fact in facts_list
+    ):
+        raise ValueError(f"A packet requires 1 to {MAX_FACTS} fact objects.")
     calendar = None
     if kind == "hearing_checklist":
-        if not isinstance(facts_list, list) or not 1 <= len(facts_list) <= MAX_FACTS or not all(
-            isinstance(fact, dict) for fact in facts_list
-        ):
-            raise ValueError("A packet requires 1 to 100 fact objects.")
         if resolve_hearing_evidence is None:
             facts_list = [{"source": OATH_SOURCE}]
         else:
             facts_list, calendar = resolve_hearing_evidence(user_id, facts_list)
             if facts_list == []:
                 facts_list = [{"source": OATH_SOURCE}]
+    elif kind == "heat_log":
+        if resolve_heat_evidence is None:
+            facts_list = [fact for fact in facts_list if fact.get("source") == f"user:{user_id}"]
+            if not facts_list:
+                raise ValueError("Official heat-log sources require a trusted evidence resolver.")
+        else:
+            facts_list = resolve_heat_evidence(user_id, facts_list)
     facts = _project_facts(kind, facts_list, user_id, holiday_calendar=calendar)
     pdf_hash = sha256(_pdf_document(TITLES[kind], _packet_lines(kind, facts))).hexdigest()
     target_ledger = ledger if ledger is not None else DEFAULT_LEDGER

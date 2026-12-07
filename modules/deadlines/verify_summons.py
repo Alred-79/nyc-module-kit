@@ -26,7 +26,7 @@ DATE_PATTERN = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
 TIME_PATTERN = r"T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
 HEARING_DATE_PATTERN = re.compile(rf"{DATE_PATTERN}(?:{TIME_PATTERN})?")
 INSTANT_PATTERN = re.compile(rf"{DATE_PATTERN}{TIME_PATTERN}(?:Z|[+-][0-9]{{2}}:[0-5][0-9])")
-MASKABLE_TICKET_PATTERN = re.compile(r"[0-9]{9}[0-9A-Za-z]")
+MASKABLE_TICKET_PATTERN = re.compile(r"[0-9]{9}[0-9A-Z]")
 PROTECTED_TICKET_PATTERN = re.compile(r"[0-9a-f]{64}")
 MAX_OATH_SNAPSHOT_ROWS = 50_000
 PRIVATE_OPERATIONAL = "private_operational"
@@ -83,8 +83,11 @@ def _parse_instant(value: Any) -> datetime | None:
 def _ticket_number(value: Any) -> str:
     if not isinstance(value, str) or len(value) > 80:
         return ""
-    ticket = value.strip()
-    return ticket if MASKABLE_TICKET_PATTERN.fullmatch(ticket) or PROTECTED_TICKET_PATTERN.fullmatch(ticket) else ""
+    stripped = value.strip()
+    if PROTECTED_TICKET_PATTERN.fullmatch(stripped.lower()):
+        return stripped.lower()
+    compact = re.sub(r"[\s-]+", "", stripped).upper()
+    return compact if MASKABLE_TICKET_PATTERN.fullmatch(compact) else ""
 
 
 def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any]:
@@ -146,8 +149,9 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
         raw_rows = ()
     if len(raw_rows) > MAX_OATH_SNAPSHOT_ROWS:
         return {**verification, "explanation": "The snapshot exceeds the offline verification limit."}
-    rows = (strip_names(row) for row in raw_rows if isinstance(row, dict))
-    matches = [row for row in rows if _ticket_number(row.get("ticket_number")) == claim_number]
+    rows = [strip_names(row) for row in raw_rows if isinstance(row, dict)]
+    row_tickets = [_ticket_number(row.get("ticket_number")) for row in rows]
+    matches = [row for row, ticket in zip(rows, row_tickets) if ticket == claim_number]
     if matches:
         verification["sources"] = [{
             "name": "OATH Hearings Division Case Status",
@@ -163,6 +167,24 @@ def verify_summons(report: dict[str, Any], inputs: dict[str, Any]) -> dict[str, 
             "explanation": "The OATH snapshot is stale (older than 48 hours). The hearing may have changed.",
         }
     if not matches:
+        claim_is_protected = PROTECTED_TICKET_PATTERN.fullmatch(claim_number) is not None
+        scheme = inputs.get("identifier_scheme")
+        non_empty_tickets = [ticket for ticket in row_tickets if ticket]
+        rows_all_protected = bool(non_empty_tickets) and all(
+            PROTECTED_TICKET_PATTERN.fullmatch(ticket) is not None for ticket in non_empty_tickets
+        )
+        rows_all_maskable = bool(non_empty_tickets) and all(
+            MASKABLE_TICKET_PATTERN.fullmatch(ticket) is not None for ticket in non_empty_tickets
+        )
+        if (
+            (scheme == OPERATIONAL_TICKET_SCHEME and not claim_is_protected)
+            or (rows_all_protected and not claim_is_protected)
+            or (rows_all_maskable and claim_is_protected)
+        ):
+            return {
+                **verification,
+                "explanation": "The report summons identifier format does not match the OATH snapshot identifier scheme.",
+            }
         return {
             **verification,
             "explanation": "No exact summons number matched in the OATH snapshot. New summonses can take days to appear.",

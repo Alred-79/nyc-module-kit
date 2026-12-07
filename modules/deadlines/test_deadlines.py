@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import date, datetime, timezone
 from email.message import Message
 from hashlib import sha256
+from http.client import IncompleteRead
 from io import BytesIO
 import json
 import os
@@ -299,6 +300,39 @@ class VerifySummonsTests(unittest.TestCase):
                         verify_summons.verify_summons(clean, self.inputs),
                     )
 
+    def test_ticket_normalization_handles_case_spaces_and_dashes(self):
+        for variant in ("012345678x", "0123-45678X", " 0123 4567 8x "):
+            with self.subTest(variant=variant):
+                report = {
+                    **self.report,
+                    "subject_key": {"type": "summons_number", "value": variant},
+                    "claim": {"hearing_date": "2027-01-19"},
+                }
+                result = verify_summons.verify_summons(report, self.inputs)
+                self.assertEqual(result["result"], "verified")
+                self.assertEqual(result["sources"][0]["row_ref"], "****678X")
+
+    def test_identifier_scheme_mismatch_reports_explicit_explanation(self):
+        alias = "ab" * 32
+        aliased_row = {**self.inputs["oath_rows"][0], "ticket_number": alias}
+        raw_vs_alias = verify_summons.verify_summons(
+            self.report,
+            {**self.inputs, "oath_rows": [aliased_row], "identifier_scheme": verify_summons.OPERATIONAL_TICKET_SCHEME},
+        )
+        self.assertEqual(raw_vs_alias["result"], "unverifiable")
+        self.assertIn("identifier scheme", raw_vs_alias["explanation"])
+        self.assertNotIn("days to appear", raw_vs_alias["explanation"])
+        alias_report = {
+            **self.report,
+            "subject_key": {"type": "summons_number", "value": alias.upper()},
+            "claim": {"hearing_date": "2027-01-19"},
+        }
+        alias_vs_raw = verify_summons.verify_summons(alias_report, self.inputs)
+        self.assertEqual(alias_vs_raw["result"], "unverifiable")
+        self.assertIn("identifier scheme", alias_vs_raw["explanation"])
+        matched_upper = verify_summons.verify_summons(alias_report, {**self.inputs, "oath_rows": [aliased_row]})
+        self.assertEqual(matched_upper["result"], "verified")
+
 
 class ReplayEvaluationTests(unittest.TestCase):
     def setUp(self):
@@ -484,9 +518,12 @@ class OathCollectionTests(unittest.TestCase):
                 collect_oath.collect(fetch)
 
     def test_transport_retries_timeouts_and_honors_rate_limits(self):
-        with patch.object(collect_oath, "urlopen", side_effect=TimeoutError), patch.object(collect_oath, "sleep"):
-            with self.assertRaisesRegex(ValueError, "timed out"):
-                collect_oath._fetch_json(collect_oath.API)
+        for failure in (TimeoutError(), IncompleteRead(b"partial")):
+            with self.subTest(failure=type(failure).__name__), patch.object(
+                collect_oath, "urlopen", side_effect=failure
+            ), patch.object(collect_oath, "sleep"):
+                with self.assertRaisesRegex(ValueError, "timed out"):
+                    collect_oath._fetch_json(collect_oath.API)
         headers = Message()
         headers["Retry-After"] = "60"
         limited = HTTPError(collect_oath.API, 429, "rate limited", headers, None)
@@ -698,6 +735,35 @@ class OperationalOathCollectionTests(unittest.TestCase):
         snapshot = collect_oath.collect_operational(lambda: next(watches), key_secret=self.secret, fetch=fetch, clock=lambda: at)
         self.assertEqual((snapshot["oath_rows"], snapshot["complete_bbls"]), ([], []))
 
+    def test_operational_alias_normalizes_case_and_separators(self):
+        canonical = collect_oath.operational_ticket_alias("000000041B", key_secret=self.secret)
+        self.assertEqual(collect_oath.operational_ticket_alias("0000-00041b", key_secret=self.secret), canonical)
+        self.assertEqual(collect_oath.operational_ticket_alias(" 0000 0004 1b ", key_secret=self.secret), canonical)
+
+    def test_operational_collection_marks_oversized_building_incomplete_without_aborting_others(self):
+        at = datetime.fromisoformat("2027-01-01T12:00:00Z")
+        other_watch = {**self.watch, "key_value": "3012340002"}
+        other_row = {**self.row, "ticket_number": "000000042B", "violation_location_lot_no": "2"}
+        crowded_rows = [
+            {**self.row, "ticket_number": f"00000000{index}B"} for index in range(3)
+        ]
+
+        def fetch(url):
+            if url == collect_oath.CATALOG:
+                return {"rowsUpdatedAt": int(at.timestamp())}
+            params = parse_qs(urlsplit(url).query)
+            offset, limit = int(params["$offset"][0]), int(params["$limit"][0])
+            source = crowded_rows if "'1'" in params["$where"][0] else [other_row]
+            return source[offset:offset + limit]
+
+        with patch.object(collect_oath, "MAX_WATCH_ROWS", 2):
+            snapshot = collect_oath.collect_operational(
+                [self.watch, other_watch], key_secret=self.secret, fetch=fetch, clock=lambda: at, page_size=2
+            )
+        self.assertEqual(snapshot["complete_bbls"], [other_watch["key_value"]])
+        self.assertEqual(snapshot["quality"]["building_row_limit_reached"], 1)
+        self.assertEqual(len(snapshot["oath_rows"]), 3)
+
 
 class OfflinePlaybookTests(unittest.TestCase):
     now = "2027-04-06T12:00:00-04:00"
@@ -734,17 +800,24 @@ class OfflinePlaybookTests(unittest.TestCase):
                 self.assertEqual((plan["prep_by"], plan["missed_window_ends"]), (prep, estimate))
 
     def test_upcoming_requires_supported_status_and_has_preparation_deadline(self):
-        for code in ("NEW ISSUANCE", "RESCHEDULED"):
-            reply = self.run_plan(
-                playbooks.NEVER_DEFAULT, hearing_status=code, hearing_result=None, hearing_date="2027-04-13"
-            )
-            answer = reply["answer"]
-            self.assertEqual(answer["dates"]["prepare_by"], "2027-04-06")
-            self.assertEqual(answer["deadlines"][0]["status"], "due")
-            self.assertEqual(answer["deadlines"][0]["cite"], playbooks.PREP_CITE)
-            self.assertIn(playbooks.OATH_RESCHEDULE, answer["handoff_urls"])
-            self.assertEqual(answer["action_ids"], [])
-            self.assertEqual(reply["evidence"][0]["fetched_at"], self.trigger["as_of"])
+        for code, prior_result in (("NEW ISSUANCE", None), ("RESCHEDULED", None), ("RESCHEDULED", "DEFAULTED")):
+            with self.subTest(code=code, prior_result=prior_result):
+                reply = self.run_plan(
+                    playbooks.NEVER_DEFAULT, hearing_status=code, hearing_result=prior_result, hearing_date="2027-04-13"
+                )
+                answer = reply["answer"]
+                self.assertEqual(answer["dates"]["prepare_by"], "2027-04-06")
+                self.assertEqual(answer["deadlines"][0]["status"], "due")
+                self.assertEqual(answer["deadlines"][0]["cite"], playbooks.PREP_CITE)
+                self.assertIn(playbooks.OATH_RESCHEDULE, answer["handoff_urls"])
+                self.assertEqual(answer["action_ids"], [])
+                self.assertEqual(reply["evidence"][0]["fetched_at"], self.trigger["as_of"])
+        same_day = self.run_plan(
+            playbooks.NEVER_DEFAULT, hearing_status="NEW ISSUANCE", hearing_result=None,
+            hearing_date="2027-04-06", key_hash="b" * 64,
+        )
+        self.assertEqual(same_day["answer"]["dates"]["hearing_on"], "2027-04-06")
+        self.assertEqual(same_day["answer"]["deadlines"][0]["status"], "passed")
 
     def test_missing_conflicting_and_stale_evidence_is_unknown(self):
         for changes in (
@@ -779,7 +852,13 @@ class OfflinePlaybookTests(unittest.TestCase):
                 self.assertEqual(deadline["cite"], playbooks.FIRST_REQUEST_CITE)
                 self.assertEqual(answer["dates"]["days_remaining"], days)
                 self.assertEqual(answer["dates"]["planning_estimate"]["due_on"], "2027-04-04")
+                self.assertEqual(answer["dates"]["reasonable_excuse_cite"], playbooks.LATE_REQUEST_CITE)
                 self.assertEqual(answer["handoff_urls"], [playbooks.OATH_REOPEN])
+        expired_reply = self.run_plan(
+            playbooks.MISSED_HEARING, dry_run=True, default_notice_delivered_on="2027-01-20"
+        )
+        self.assertIn("within one year", expired_reply["reason"])
+        self.assertIn("reasonable excuse", expired_reply["reason"])
 
     def test_missed_hearing_rolls_weekend_and_confirmed_holiday_forward(self):
         for notice, holidays, expected in (
@@ -1123,6 +1202,42 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         self.assertEqual(stored["source_fact"]["value"]["hearing_on"], "2027-01-09")
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], horizon_days=5, **arguments)["answer"], [])
         self.assertEqual(self.reserve(later), [])
+        event, = playbooks.reserve_deadline_events([self.watch], now=later, horizon_days=7)
+        self.assertEqual(event["payload"]["source_fact"]["value"]["hearing_on"], "2027-01-09")
+        self.assertTrue(playbooks.dispatch_deadline_event(event, [self.watch], now=later, accept=lambda _: True))
+
+    def test_late_discovered_same_day_and_rescheduled_after_default_hearings_reserve_events(self):
+        late = {**self.row, "ticket_number": "000000002X", "hearing_date": "2027-01-04"}
+        same_day = {**self.row, "ticket_number": "000000003X", "hearing_date": "2027-01-01"}
+        reopened = {
+            **self.row, "ticket_number": "000000004X", "hearing_date": "2027-01-09",
+            "hearing_status": "RESCHEDULED", "hearing_result": "DEFAULTED",
+        }
+        changes = self.run_checks(late, same_day, reopened)
+        self.assertEqual(len(changes), 3)
+        urgent = playbooks.reserve_deadline_events([self.watch], now=self.now, horizon_days=3)
+        self.assertEqual(
+            {item["payload"]["source_fact"]["value"]["hearing_on"] for item in urgent},
+            {"2027-01-01", "2027-01-04", "2027-01-09"},
+        )
+        for event in urgent:
+            self.assertTrue(playbooks.dispatch_deadline_event(event, [self.watch], now=self.now, accept=lambda _: True))
+        self.assertEqual(playbooks.reserve_deadline_events([self.watch], now=self.now, horizon_days=7), [])
+
+    def test_stale_inactive_watch_does_not_override_newer_active_consent(self):
+        older_inactive = {**self.watch, "active": False, "consent_at": "2026-01-01T00:00:00Z"}
+        newer_active = {**self.watch, "consent_at": "2026-12-01T00:00:00Z"}
+        clock = playbooks._parse_instant(self.now)
+        self.assertEqual(
+            playbooks._consented_bbls([older_inactive, newer_active], clock),
+            {self.watch["key_value"]: {self.watch["owner"]: "2026-12-01T00:00:00.000000+00:00"}},
+        )
+        same_ts_revoked = {**newer_active, "active": False}
+        self.assertEqual(playbooks._consented_bbls([newer_active, same_ts_revoked], clock), {})
+        with self.assertRaisesRegex(ValueError, "consented"):
+            collect_oath.collect_operational(
+                [newer_active, same_ts_revoked], key_secret=self.secret, clock=lambda: clock
+            )
 
     def test_newer_complete_snapshot_withholds_missing_summons_and_invalidates_lease(self):
         self.run_checks(self.row)
@@ -1132,9 +1247,25 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         owner = self.watch["owner"]
         self.assertEqual(len(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"]), 1)
         complete = {**self.snapshot(now=later), "complete_bbls": [self.watch["key_value"]]}
-        self.replay(complete, [self.watch], now=later)
+        outcome = self.replay(complete, [self.watch], now=later)
+        self.assertEqual(len(outcome["withheld"]), 1)
+        self.assertEqual(outcome["withheld"][0]["reason"], "missing_from_complete_snapshot")
         self.assertEqual(playbooks.deadlines_for(owner, now=later, watches=[self.watch])["answer"], [])
         self.assertFalse(playbooks.dispatch_deadline_event(event, [self.watch], now=later, accept=self.fail))
+
+    def test_conflicting_and_completed_rows_report_withheld_deadlines(self):
+        self.run_checks(self.row)
+        conflict = self.replay(
+            self.snapshot(self.row, {**self.row, "hearing_date": "2027-01-10"}), [self.watch], now=self.now
+        )
+        self.assertEqual(conflict["changes"], [])
+        self.assertEqual(conflict["withheld"][0]["reason"], "conflicting_oath_evidence")
+        later = "2027-01-02T06:00:00Z"
+        self.run_checks(self.row, now="2027-01-01T13:00:00Z")
+        completed = self.replay(
+            self.snapshot({**self.row, "hearing_status": "HEARING COMPLETED"}, now=later), [self.watch], now=later
+        )
+        self.assertEqual(completed["withheld"][0]["reason"], "status_no_longer_active")
 
     def test_consent_freshness_and_conflicting_evidence(self):
         for watch in (
@@ -1215,6 +1346,8 @@ class OvernightNeverDefaultTests(unittest.TestCase):
             unknown, = result["unknown_defaults"]
             self.assertEqual(unknown["deadline"], "UNKNOWN")
             self.assertFalse(unknown["notification_due"])
+            self.assertTrue(unknown["notice_date_needed"])
+            self.assertEqual(unknown["handoff_urls"], [playbooks.OATH_REOPEN])
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now)["answer"], [])
         item, = self.run_default(row, notices)["changes"]
         self.assertTrue(item["notification_due"])
@@ -1243,6 +1376,7 @@ class OvernightNeverDefaultTests(unittest.TestCase):
         unknown, = result["unknown_defaults"]
         self.assertEqual(unknown["deadline"], "UNKNOWN")
         self.assertFalse(unknown["notification_due"])
+        self.assertFalse(unknown["notice_date_needed"])
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])["answer"], [])
 
     def test_reschedule_replaces_missed_deadline_and_old_notice_cannot_trigger_second_notice(self):
@@ -1298,6 +1432,8 @@ class OfflinePdfPacketTests(unittest.TestCase):
         calendar = options.pop("holiday_calendar", None)
         if kind == "hearing_checklist":
             options.setdefault("resolve_hearing_evidence", lambda user_id, requested: (facts, calendar))
+        elif kind == "heat_log":
+            options.setdefault("resolve_heat_evidence", lambda user_id, requested: facts)
         return packets.render_packet(kind, facts, user_id="u1", ledger=self.ledger, **options)
 
     def decide(self, action, choice="approve", **options):
@@ -1428,6 +1564,37 @@ class OfflinePdfPacketTests(unittest.TestCase):
         pdf = self.download(action)
         self.assertIn(b"Hearing date: UNKNOWN", pdf)
         self.assertNotIn(b"2027-01-19", pdf)
+
+    def test_report_supplied_readings_cannot_pose_as_official_heat_sources(self):
+        spoofed = [
+            {"source": "NWS", "fetched_at": self.fetched_at, "value": {"observed_at": self.fetched_at, "outdoor_f": -40}},
+            {"source": "ygpa-z7cr", "fetched_at": self.fetched_at, "value": {"observed_at": self.fetched_at, "complaint_count": 999}},
+        ]
+        with self.assertRaisesRegex(ValueError, "trusted evidence resolver"):
+            self.propose("heat_log", spoofed, resolve_heat_evidence=None)
+        user_reading = {
+            "source": "user:u1", "fetched_at": self.fetched_at,
+            "value": {"observed_at": self.fetched_at, "indoor_f": 58.0},
+        }
+        action = self.propose("heat_log", [user_reading, *spoofed], resolve_heat_evidence=None)
+        self.decide(action)
+        pdf = self.download(action)
+        self.assertIn(b"58.0 [1]", pdf)
+        self.assertNotIn(b"National Weather Service", pdf)
+        self.assertNotIn(b"-40", pdf)
+        self.assertNotIn(b"999", pdf)
+
+    def test_pdf_urls_are_not_broken_across_lines(self):
+        fact = {
+            "source": "jz4z-kudi", "fetched_at": self.fetched_at,
+            "value": {"hearing_date": "2027-01-19", "summons_number": "0123-45678x"},
+        }
+        action = self.propose("hearing_checklist", [fact])
+        self.decide(action)
+        pdf = self.download(action)
+        self.assertIn(b"******678X", pdf)
+        for url in (playbooks.OATH_HEARINGS, playbooks.OATH_RESCHEDULE, playbooks.OATH_MISSED_HEARING_CITE["url"]):
+            self.assertIn(f"({url}) Tj".encode("ascii"), pdf)
 
     def test_rejected_or_edited_pdf_cannot_be_delivered(self):
         fact = {"source": "KNYC", "fetched_at": self.fetched_at, "value": {"temperature_f": 41}}
