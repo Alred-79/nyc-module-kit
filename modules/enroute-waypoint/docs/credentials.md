@@ -4,7 +4,7 @@ Keys live only in `modules/enroute-waypoint/.env` (git-ignored) or your shell. N
 
 | Variable | Needed for | Notes |
 |---|---|---|
-| `AWS_REGION`, `BEDROCK_MODEL_ID` | Ask, See | A Bedrock model with tool use and images. Newer Claude models need the inference-profile ID (`us.anthropic...`). |
+| `AWS_REGION`, `BEDROCK_MODEL_ID` | Ask, See | A Bedrock model with tool use and images. Tested with Amazon Nova 2 Lite: `us.amazon.nova-2-lite-v1:0` in `us-east-2`. Newer Claude models need the inference-profile ID (`us.anthropic...`), and AWS may block them on some accounts. |
 | AWS credentials | Ask, See | An AWS profile (`AWS_PROFILE`) or access keys, allowed to call `bedrock:InvokeModel`. |
 | `BEDROCK_MAX_TOKENS` | optional | Default 4000. It includes the model's thinking, so small values cut answers off. |
 | `BEDROCK_VISION_MODEL_ID` | optional | A different model for photos. |
