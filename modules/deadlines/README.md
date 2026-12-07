@@ -80,3 +80,7 @@ Tests cover persistence through approval/restart/Undo, per-user calendar visibil
 Added a SQLite outbox committed atomically with ledger state. `pending_events()` returns stable IDs and events until the host successfully publishes each event and calls `ack_event(id)`; delivery is at least once, so host handlers must deduplicate by event ID. Action status transitions and grant creation/revocation are recorded. Outside-AI proposals now also produce `action.proposed`; provenance still prevents grant execution.
 
 Validation: 62 deadlines tests (61 passed, one optional PDF test skipped); repository suite passed. Two-stage review confirmed the outbox transaction and caught the outside-AI visibility gap, which is fixed. Still incomplete: grant expiry scheduler and `grant.changed: expired`, a host dispatcher, persistent pause status surfaced to users, separate Undo Action, and full auth/UI integration. The product is still not complete.
+
+### Scheduler expiry hook (in progress, 2026-12-07)
+
+Added `DurableLedger.expire_due()` as a host scheduler hook. It marks timed-out pending actions expired and due grants expired, persisting those transitions with `action.expired` and `grant.changed: expired` outbox records in the same SQLite transaction. This is not yet registered in `service.py` jobs because the owner host scheduler contract must invoke it. Two-stage review of this iteration is pending; add clock-advance/restart tests before relying on it.

@@ -88,8 +88,16 @@ class DurableLedger:
             elif method == 'set_autonomy_enabled':
                 ledger.autonomy_enabled = args[0]
                 result = {'enabled': args[0]}
+            elif method == 'expire_due':
+                for action in ledger._actions.values():
+                    ledger._expire(action)
+                result = {'expired_actions': 0}
             else:
                 result = getattr(ledger, method)(*args, **kwargs)
+            if method == 'expire_due':
+                for grant in ledger._grants.values():
+                    if not grant.get('revoked_at') and not grant.get('expired_at') and datetime.fromisoformat(grant['expires_at']) <= self.clock():
+                        grant['expired_at'] = self.clock().isoformat()
             events = []
             for action_id, action in ledger._actions.items():
                 old = old_actions.get(action_id)
@@ -103,6 +111,8 @@ class DurableLedger:
                     change = 'revoked'
                 elif old.get('paused_at') != grant.get('paused_at'):
                     change = 'paused'
+                elif old.get('expired_at') != grant.get('expired_at'):
+                    change = 'expired'
                 elif old.get('uses') != grant.get('uses'):
                     continue
                 else:
@@ -171,6 +181,10 @@ class DurableLedger:
 
     def calendar_events(self, user_id):
         return self._call('calendar_events', user_id)
+
+    def expire_due(self):
+        """Scheduler hook: expire unanswered actions and grants, enqueue events."""
+        return self._call('expire_due')
 
     def pending_events(self, limit=100):
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
