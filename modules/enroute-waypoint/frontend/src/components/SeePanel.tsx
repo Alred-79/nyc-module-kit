@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { LatLng, Route, SeeResponse } from "../api/types";
 import { api } from "../api/client";
-import { compressPhoto } from "../lib/image";
+import { preparePhoto } from "../lib/image";
+import { FaceCheckError, warmUpFaceCheck } from "../lib/faceBlur";
 import { formatDistance, maneuverRotation } from "../lib/format";
 
 type Props = {
@@ -57,6 +58,8 @@ export function SeePanel({ route, stepIndex, position, demoPhotoKey = 0, connect
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<SeeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [faces, setFaces] = useState<number | null>(null);
+  useEffect(() => warmUpFaceCheck(), []);
   const answerRef = useRef<HTMLDivElement>(null);
 
   // Bring the answer into view on small screens, where the photo pushes it down.
@@ -75,13 +78,22 @@ export function SeePanel({ route, stepIndex, position, demoPhotoKey = 0, connect
     if (!file || !route) return;
     setError(null);
     setAnswer(null);
+    setFaces(null);
     setBusy(true);
     try {
-      const photo = await compressPhoto(file);
-      setPreview(photo);
-      setAnswer(await api.see({ route_id: route.route_id, step_index: stepIndex, photo, location: position, heading: null }));
+      // Faces are pixelated here, on the phone. If that check can't run, the photo is not sent.
+      const { dataUrl, facesBlurred } = await preparePhoto(file);
+      setPreview(dataUrl);
+      setFaces(facesBlurred);
+      setAnswer(await api.see({ route_id: route.route_id, step_index: stepIndex, photo: dataUrl, location: position, heading: null }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't read that photo.");
+      setError(
+        e instanceof FaceCheckError
+          ? "Couldn't check this photo for faces, so it wasn't sent. Try again, or follow the map."
+          : e instanceof Error
+            ? e.message
+            : "Couldn't read that photo.",
+      );
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -104,10 +116,7 @@ export function SeePanel({ route, stepIndex, position, demoPhotoKey = 0, connect
       </div>
 
       {!connected ? (
-        <p className="gu-notice">
-          ℹ Photo help isn't connected to the backend yet. Person 3's vision check exists but has no endpoint. The step and arrow
-          above come from your route.
-        </p>
+        <p className="gu-notice">ℹ Photo help isn't available here. The step and arrow above come from your route.</p>
       ) : null}
       <input
         ref={input}
@@ -123,15 +132,18 @@ export function SeePanel({ route, stepIndex, position, demoPhotoKey = 0, connect
         {busy ? "Reading your photo…" : "📷 Take a photo of where you are"}
       </label>
       <p className="fine">
-        The photo is shrunk and its hidden location data removed on your phone before it is sent. It is not stored.
+        Before anything is sent, your phone shrinks the photo, blurs any faces and removes its hidden location data. It is used
+        once and not stored.
       </p>
 
-      {preview ? <img src={preview} alt="Your photo" className="see-preview" /> : null}
+      {preview ? <img src={preview} alt="Your photo, as sent" className="see-preview" /> : null}
+      {faces ? <p className="fine">{faces === 1 ? "1 face was" : `${faces} faces were`} blurred before sending.</p> : null}
       {error ? <p className="bubble error" role="alert">{error}</p> : null}
 
       {answer && !fellBack ? (
         <div className="see-answer">
           <p>{answer.guidance}</p>
+          {answer.description ? <p>{answer.description}</p> : null}
           {answer.evidence.length ? (
             <p className="muted">Seen in your photo: {answer.evidence.join(", ")}</p>
           ) : null}
@@ -140,6 +152,7 @@ export function SeePanel({ route, stepIndex, position, demoPhotoKey = 0, connect
       {fellBack ? (
         <div className="see-answer warn" role="status">
           <p>I can't match this photo to your route with confidence. Follow the map and the step above.</p>
+          {answer?.description ? <p className="muted">{answer.description} That doesn't confirm your step.</p> : null}
         </div>
       ) : null}
       <div ref={answerRef} />

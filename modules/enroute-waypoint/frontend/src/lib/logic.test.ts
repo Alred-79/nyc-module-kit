@@ -161,3 +161,72 @@ describe("3D helpers", () => {
     expect(cols.find((c) => c.properties?.kind === "dest")).toBeTruthy();
   });
 });
+
+import { blockSize, expandBox, fromTile, mergeBoxes, tiles } from "./faceBlur";
+describe("face blur geometry", () => {
+  it("grows a detection to cover hair and chin, inside the image", () => {
+    const b = expandBox({ xCenter: 0.5, yCenter: 0.5, width: 0.1, height: 0.1 }, 1000, 800);
+    expect(b.w).toBeGreaterThan(100);
+    expect(b.h).toBeGreaterThan(80);
+    const edge = expandBox({ xCenter: 0.02, yCenter: 0.98, width: 0.2, height: 0.2 }, 1000, 800);
+    expect(edge.x).toBe(0);
+    expect(edge.y + edge.h).toBeLessThanOrEqual(800);
+  });
+  it("tiles overlap and cover the photo", () => {
+    const t = tiles(1000, 800);
+    expect(t).toHaveLength(4);
+    expect(t[3].x + t[3].w).toBe(1000);
+    expect(t[0].w).toBeGreaterThan(500); // overlap
+    expect(fromTile({ x: 10, y: 10, w: 5, h: 5 }, t[3])).toEqual({ x: t[3].x + 10, y: t[3].y + 10, w: 5, h: 5 });
+  });
+  it("counts a face found twice once, and keeps separate faces apart", () => {
+    const same = mergeBoxes([{ x: 100, y: 100, w: 50, h: 60 }, { x: 105, y: 98, w: 52, h: 58 }]);
+    expect(same).toHaveLength(1);
+    expect(same[0]).toEqual({ x: 100, y: 98, w: 57, h: 62 });
+    expect(mergeBoxes([{ x: 0, y: 0, w: 50, h: 50 }, { x: 300, y: 0, w: 50, h: 50 }])).toHaveLength(2);
+  });
+  it("uses blocks coarse enough that a face can't be read back", () => {
+    expect(blockSize({ x: 0, y: 0, w: 140, h: 140 })).toBe(20);
+    expect(blockSize({ x: 0, y: 0, w: 10, h: 10 })).toBe(6);
+  });
+});
+
+import { decodePolyline } from "./polyline";
+import { fromRoute, DISCOVER_REASONS } from "../api/live";
+describe("backend route conversion", () => {
+  it("decodes Google's documented example polyline", () => {
+    expect(decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@")).toEqual([
+      { lat: 38.5, lng: -120.2 },
+      { lat: 40.7, lng: -120.95 },
+      { lat: 43.252, lng: -126.453 },
+    ]);
+  });
+  it("turns a backend route into the app's, with step positions and labels", () => {
+    const r = fromRoute(
+      {
+        origin: { lat: 40.7359, lng: -73.9911 },
+        destination: { lat: 40.742, lng: -73.9877 },
+        stops: [],
+        duration_seconds: 709,
+        distance_meters: 957,
+        polyline: "kfswFjkrbMce@gT",
+        steps: ["Head north on Broadway", "Arrive"],
+        step_details: [
+          { instruction: "Head north on Broadway", distance_meters: 957, start: { lat: 40.7359, lng: -73.9911 }, end: null },
+          { instruction: "Turn right on E 23rd St", distance_meters: 0, start: { lat: 40.742, lng: -73.9877 }, end: null },
+        ],
+        source: "simulated",
+      },
+      { route_id: "t1", origin: "Union Square", destination: "Madison Square Park" },
+    );
+    expect(r.polyline).toHaveLength(2);
+    expect(r.duration_s).toBe(709);
+    expect(r.steps.map((s) => s.maneuver)).toEqual(["depart", "right"]);
+    expect(r.simulated).toBe(true);
+  });
+  it("has plain words for every Discover reason in the API contract", () => {
+    for (const code of ["not_opted_in", "navigation_inactive", "invalid_gps", "baseline_required", "insufficient_movement", "cooldown_active", "no_related_categories", "no_eligible_candidates", "search_unavailable", "busy"]) {
+      expect(DISCOVER_REASONS[code]).toBeTruthy();
+    }
+  });
+});
