@@ -57,7 +57,7 @@ Each synthetic case records its expected and observed result. For each row, huma
 ## Still required before the hackathon demo is complete
 
 1. Curator review of 15–25 New Brunswick venues, including current hours, free/public access, rules, coordinates and accessibility. Until then the verified-only gate yields no real recommendations.
-2. Run at least one real E2B simulation and one Bedrock-backed copy draft using the hackathon's temporary credentials. Automated tests exercise both adapters with fakes and do not prove cloud credentials or billing setup.
+2. Run at least one live E2B simulation and one Bedrock-backed Deep Agents copy draft. The separate activity suggestion was verified through the AWS SDK with Amazon Nova Lite and a synthetic coordinator proposal. The live test still required four explicit approvals before the plan confirmed.
 3. Connect the injected `event_sink` to the owner's durable host bus and demonstrate the emitted group cards through the shared app. This module emits the `card.ready` contract but does not ship the owner's bus, web/MCP UI, or app shell.
 
 No model call chooses a match, place, time, plan version, RSVP, or consent result.
@@ -83,7 +83,11 @@ deliver card changes to authenticated clients, with reads scoped to the recipien
 
 Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the host environment.
 The restricted PostgreSQL login publishes cards through a narrowly granted function. Set `BOROUGH_BUDDY_BEDROCK_MODEL` and configure AWS credentials
-to enable suggestions. Install `boto3` for the suggestion adapter.
+to enable suggestions. Install `boto3` for the suggestion adapter. For a
+short-lived local check, the SDK can read `AWS_BEARER_TOKEN_BEDROCK` from the
+server environment. Set `AWS_DEFAULT_REGION` to the key's region and use an
+available model or inference profile. The verified check used `us-east-2` and
+`us.amazon.nova-lite-v1:0`.
 
 Install the PostgreSQL driver with `python3 -m pip install -r requirements-cloud.txt`.
 Provision a dedicated PostgreSQL login that inherits `borough_buddy_runtime`, then
@@ -120,6 +124,6 @@ magic-link template and validates callback sessions. The hosted project
 allowlists the standalone callback. Supabase's default mail sender only reaches project-team
 addresses and is limited to two messages per hour, so custom SMTP and the
 Borough Buddy HTTP host are still needed for a resident pilot. Credentialed
-Bedrock and E2B runs and curator venue reviews also remain acceptance gates.
+Deep Agents and E2B runs and curator venue reviews also remain acceptance gates.
 See [`supabase/DEPLOYMENT.md`](supabase/DEPLOYMENT.md) for the verified setup and
 remaining steps.
