@@ -40,6 +40,8 @@ UPCOMING_STATUSES = {"NEW ISSUANCE", "RESCHEDULED"}
 DEFAULT_RESULTS = {"DEFAULT", "DEFAULTED", "DEFAULT/NO APPEARNCE", "DEFAULT/ NO APPEARANCE"}
 NO_RESULT = {"", "NONE"}
 EVENT_LEASE_DURATION = timedelta(minutes=5)
+DEADLINES_SCHEMA_VERSION = 1
+PREP_DAYS = 7
 OATH_HEARINGS = "https://www.nyc.gov/site/oath/hearings/hearings-frequently-asked-questions.page"
 OATH_RESCHEDULE = "https://www.nyc.gov/site/oath/hearings/reschedule-upcoming-hearing.page"
 OATH_REOPEN = "https://www.nyc.gov/site/oath/hearings/reopen-a-missed-hearing-default-online.page"
@@ -79,11 +81,17 @@ except ZoneInfoNotFoundError:
 
 
 def _ny_day(clock: datetime) -> date | None:
+    if clock.utcoffset() is None:
+        return None
     if NEW_YORK is not None:
         try:
             return clock.astimezone(NEW_YORK).date()
         except OverflowError:
             return None
+    try:
+        clock = clock.astimezone(timezone.utc)
+    except OverflowError:
+        return None
     if clock.year < 2007:
         return None
     # Minimal fallback for hosts without IANA data. Under 15 USC 260a, NYC
@@ -133,7 +141,24 @@ def _open_deadlines() -> sqlite3.Connection:
 
 
 def _initialize_deadlines(connection: sqlite3.Connection) -> None:
-    connection.executescript("""
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version == DEADLINES_SCHEMA_VERSION:
+        return
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        # Another process may have initialized the store while we waited.
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version == DEADLINES_SCHEMA_VERSION:
+            return
+        if version != 0:
+            raise sqlite3.DatabaseError("Unsupported deadlines database schema version.")
+        for statement in _DEADLINES_SCHEMA_V1.split(";"):
+            if statement.strip():
+                connection.execute(statement)
+        connection.execute(f"PRAGMA user_version = {DEADLINES_SCHEMA_VERSION}")
+
+
+_DEADLINES_SCHEMA_V1 = """
             CREATE TABLE IF NOT EXISTS deadlines (
                 user_id TEXT NOT NULL, key_hash TEXT NOT NULL, observed_at TEXT NOT NULL,
                 due_on TEXT NOT NULL, payload TEXT NOT NULL,
@@ -170,7 +195,6 @@ def _initialize_deadlines(connection: sqlite3.Connection) -> None:
                 observed_at TEXT NOT NULL, consent_at TEXT NOT NULL, hearing_on TEXT,
                 PRIMARY KEY (user_id, key_hash, bbl)
             );
-            BEGIN IMMEDIATE;
             INSERT OR IGNORE INTO watch_deadlines
                 SELECT user_id, key_hash, json_extract(payload, '$.source_fact.place.bbl'),
                        observed_at, due_on, payload, ''
@@ -184,12 +208,11 @@ def _initialize_deadlines(connection: sqlite3.Connection) -> None:
                 WHERE json_extract(payload, '$.source_fact.place.bbl') IS NOT NULL
             );
             DELETE FROM deadlines WHERE json_extract(payload, '$.source_fact.place.bbl') IS NOT NULL;
-            COMMIT;
-        """)
+        """
 
 
 def hearing_plan(
-    hearing_date_str: str | None, *, prep_days_before: int = 7, today: date | None = None
+    hearing_date_str: str | None, *, prep_days_before: int = PREP_DAYS, today: date | None = None
 ) -> dict[str, Any]:
     """Compute planning dates independently of hearing status or eligibility."""
     today = today or _ny_day(datetime.now(timezone.utc))
@@ -232,7 +255,15 @@ def _deadline_status(due_on: date, today: date) -> str:
 def _store_deadline(
     connection: sqlite3.Connection, deadline: dict[str, Any], snapshot_at: datetime, *, bbl=None, consent_at=None, changes=None
 ) -> tuple[str | None, bool]:
-    """Update a deadline inside the caller's transaction."""
+    """Update one scoped deadline in the caller's transaction.
+
+    New observations create or revise the run. An older publication cannot
+    replace a newer row or clear a withholding fence. Same-publication hearing
+    conflicts withhold the watched row; a later trusted notice revision can
+    correct a missed-hearing deadline without changing the OATH publication.
+    A restore clears the fence. Revisions retire undelivered leases and keep
+    the delivered event IDs needed for deduplication.
+    """
     key = (deadline["user_id"], deadline["key_hash"])
     table, withheld_table = _deadline_tables(bbl)
     scope = "user_id = ? AND key_hash = ?"
@@ -292,9 +323,10 @@ def _store_deadline(
         values = (*row_key, observed_at, deadline["due_on"], json.dumps(deadline))
         if bbl is not None:
             values += (consent_at,)
+        conflict_columns = "user_id, key_hash" if bbl is None else "user_id, key_hash, bbl"
         connection.execute(
             f"""INSERT INTO {table} VALUES ({', '.join('?' for _ in values)})
-               ON CONFLICT DO UPDATE SET
+               ON CONFLICT({conflict_columns}) DO UPDATE SET
                observed_at = excluded.observed_at, due_on = excluded.due_on, payload = excluded.payload""",
             values,
         )
@@ -384,7 +416,7 @@ def run_playbook(
     if playbook_id == NEVER_DEFAULT:
         if not _confirms_upcoming(status, result) or hearing_on < today:
             return facts.reply(None, "OATH evidence does not establish an upcoming hearing.", [], as_of=run_at)
-        due_on = hearing_on - timedelta(days=7)
+        due_on = hearing_on - timedelta(days=PREP_DAYS)
         cite = PREP_CITE
         kind = "hearing_preparation"
         urls = [OATH_HEARINGS, OATH_RESCHEDULE]
@@ -609,7 +641,7 @@ def withdraw_watch_consent(user_id: str, bbl: str, *, now: str) -> int:
         connection.execute("BEGIN IMMEDIATE")
         changed = connection.execute(
             """INSERT INTO watch_withdrawals VALUES (?, ?, ?)
-               ON CONFLICT DO UPDATE SET withdrawn_at = excluded.withdrawn_at
+               ON CONFLICT(user_id, bbl) DO UPDATE SET withdrawn_at = excluded.withdrawn_at
                WHERE excluded.withdrawn_at > watch_withdrawals.withdrawn_at""",
             (user_id, bbl, stamp),
         )
@@ -658,7 +690,7 @@ def _set_default_notice_alert(connection, key, stamp, consent_at, hearing_on, *,
         )
     connection.execute(
         """INSERT INTO watch_default_notice_alerts VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT DO UPDATE SET observed_at = excluded.observed_at,
+           ON CONFLICT(user_id, key_hash, bbl) DO UPDATE SET observed_at = excluded.observed_at,
            consent_at = excluded.consent_at, hearing_on = excluded.hearing_on""",
         (*key, stamp, consent_at, hearing_on),
     )
@@ -686,7 +718,7 @@ def _withhold_deadline(connection, user_id, key_hash, observed, *, bbl, consent_
            SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (
                SELECT 1 FROM watch_deadlines WHERE user_id = ? AND key_hash = ? AND bbl = ? AND observed_at > ?
            )
-           ON CONFLICT DO UPDATE SET observed_at = excluded.observed_at, consent_at = excluded.consent_at
+           ON CONFLICT(user_id, key_hash, bbl) DO UPDATE SET observed_at = excluded.observed_at, consent_at = excluded.consent_at
            WHERE excluded.observed_at >= withheld_watch_deadlines.observed_at""",
         (*key, stamp, consent_at, *key, stamp),
     )
@@ -746,6 +778,9 @@ def _overnight(connection, snapshot, watches, now, key_secret, default_notices=N
         # in a partial selection is no evidence that its hearing changed.
         complete = snapshot.get("complete_bbls")
         complete = set(complete) if isinstance(complete, list) and all(isinstance(bbl, str) for bbl in complete) else set()
+        incomplete = snapshot.get("incomplete_bbls")
+        if isinstance(incomplete, dict):
+            complete.difference_update(incomplete)
         if complete:
             seen = {(derive_bbl(row), _summons_hash(key_secret, ticket)) for ticket, matches in by_ticket.items() for row in matches}
             if snapshot.get("origin") != "synthetic":

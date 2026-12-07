@@ -19,6 +19,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import HTTPRedirectHandler
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import cards_render
 import collect_oath
@@ -616,6 +617,40 @@ class OperationalOathCollectionTests(unittest.TestCase):
     def test_ambiguous_empty_lot_is_not_attested_complete(self):
         snapshot = self.collect("2027-01-01T12:00:00Z")
         self.assertEqual(snapshot["complete_bbls"], [])
+        self.assertEqual(snapshot["incomplete_bbls"], {self.watch["key_value"]: "unconfirmed_empty"})
+
+    def test_capped_lot_is_isolated_and_cannot_withdraw_an_existing_deadline(self):
+        now, later = "2027-01-01T12:00:00Z", "2027-01-01T12:01:00Z"
+        first = self.watch["key_value"]
+        second = "3012340002"
+        watches = [self.watch, {**self.watch, "key_value": second}]
+        original, = playbooks.run_overnight_checks(self.collect(now, self.row), watches, now=now,
+                                                  key_secret=self.runner_secret)["changes"]
+        at = datetime.fromisoformat(later)
+        second_row = {**self.row, "ticket_number": "000000043B", "violation_location_lot_no": "2"}
+
+        def fetch(url):
+            if url == collect_oath.CATALOG:
+                return {"rowsUpdatedAt": int(at.timestamp())}
+            params = parse_qs(urlsplit(url).query)
+            self.assertEqual(params["$limit"], ["2"])
+            if params["$where"] == [collect_oath._lot_query(first)]:
+                return [self.row, {**self.row, "ticket_number": "000000042B"}]
+            return [second_row]
+
+        with patch.object(collect_oath, "MAX_WATCH_ROWS", 2):
+            snapshot = collect_oath.collect_operational(watches, key_secret=self.secret, fetch=fetch, clock=lambda: at, page_size=2)
+        self.assertEqual(snapshot["incomplete_bbls"], {first: "lot_row_limit"})
+        self.assertEqual(snapshot["complete_bbls"], [second])
+        self.assertEqual(len(snapshot["oath_rows"]), 1)
+        changes = playbooks.run_overnight_checks(snapshot, watches, now=later, key_secret=self.runner_secret)["changes"]
+        self.assertEqual([change["change"] for change in changes], ["new"])
+        visible = playbooks.deadlines_for(self.watch["owner"], watches=watches, now=later)["answer"]
+        self.assertIn(original["deadline"]["deadline_id"], {deadline["deadline_id"] for deadline in visible})
+        with patch.object(collect_oath, "MAX_WATCH_REQUESTS", 1):
+            limited = collect_oath.collect_operational(watches, key_secret=self.secret, fetch=fetch, clock=lambda: at, page_size=2)
+        self.assertEqual(limited["incomplete_bbls"], {first: "request_limit", second: "request_limit"})
+        self.assertEqual((limited["oath_rows"], limited["complete_bbls"]), ([], []))
 
     def test_staten_island_alias_is_consistent_between_filter_and_row_validation(self):
         row = {**self.row, "violation_location_borough": " Staten Island "}
@@ -650,7 +685,10 @@ class OperationalOathCollectionTests(unittest.TestCase):
         second = "2027-01-02T12:00:00Z"
         outside = {**self.row, "violation_location_lot_no": "02", "ticket_number": "000000042B"}
         with patch.object(collect_oath, "PAGE_SIZE", 1):
-            original = self.collect(first, outside, self.row)
+            incomplete = self.collect(first, self.row, outside)
+            original = self.collect(first, self.row)
+        self.assertEqual(incomplete["incomplete_bbls"], {self.watch["key_value"]: "invalid_page"})
+        self.assertEqual(incomplete["oath_rows"], [])
         revised = self.collect(second, {**self.row, "hearing_date": "2027-01-10", "hearing_status": "RESCHEDULED"})
         alias = collect_oath.operational_ticket_alias(self.row["ticket_number"], key_secret=self.secret)
         self.assertEqual(original["data_class"], collect_oath.PRIVATE_OPERATIONAL)
@@ -670,7 +708,7 @@ class OperationalOathCollectionTests(unittest.TestCase):
         checked = verify_summons.verify_summons(report, {**original, "now": first})
         self.assertEqual(checked["result"], "verified")
         self.assertEqual(checked["sources"][0]["row_ref"], f"alias:{alias[:12]}")
-        self.assertEqual(original["complete_bbls"], [])
+        self.assertEqual(original["complete_bbls"], [self.watch["key_value"]])
         self.assertEqual(revised["complete_bbls"], [self.watch["key_value"]])
         initial, = playbooks.run_overnight_checks(original, [self.watch], now=first, key_secret=self.runner_secret)["changes"]
         change, = playbooks.run_overnight_checks(revised, [self.watch], now=second, key_secret=self.runner_secret)["changes"]
@@ -894,6 +932,13 @@ class OfflinePlaybookTests(unittest.TestCase):
             )
             self.assertEqual(reply["answer"], "UNKNOWN")
 
+    def test_holiday_coverage_must_span_the_entire_extension(self):
+        notice = date(2027, 1, 4)  # Day 75 is Saturday, March 20.
+        calendar = {"valid_from": "2027-03-20", "valid_through": "2027-03-22", "holidays": ["2027-03-22"]}
+        self.assertIsNone(playbooks._first_request_due(notice, calendar))
+        self.assertEqual(playbooks._first_request_due(notice, {**calendar, "valid_through": "2027-03-23"}),
+                         date(2027, 3, 23))
+
     def test_legal_date_is_new_york_day_under_utc_scheduler(self):
         trigger = {
             **self.trigger, "as_of": "2027-04-06T20:00:00Z",
@@ -910,9 +955,33 @@ class OfflinePlaybookTests(unittest.TestCase):
             ("2027-07-02T04:30:00Z", date(2027, 7, 2)),
             ("2027-03-15T04:15:00Z", date(2027, 3, 15)),
             ("2027-11-08T04:15:00Z", date(2027, 11, 7)),
+            ("2027-03-15T13:00:00+09:00", date(2027, 3, 15)),
+            ("2027-11-08T13:59:59+09:00", date(2027, 11, 7)),
         ):
             with self.subTest(instant=instant), patch.object(playbooks, "NEW_YORK", None):
                 self.assertEqual(playbooks._ny_day(datetime.fromisoformat(instant)), expected)
+
+    def test_new_york_fallback_matches_iana_at_midnight_around_dst_changes(self):
+        try:
+            reference = ZoneInfo("America/New_York")
+        except ZoneInfoNotFoundError:
+            self.skipTest("IANA time zone data is unavailable")
+        starts = (datetime.fromisoformat("2027-03-12T00:00:00Z"), datetime.fromisoformat("2027-11-05T00:00:00Z"))
+        with patch.object(playbooks, "NEW_YORK", None):
+            for start in starts:
+                for hour in range(120):
+                    instant = start + timedelta(hours=hour)
+                    self.assertEqual(playbooks._ny_day(instant), instant.astimezone(reference).date())
+
+    def test_initialized_database_does_not_take_a_migration_write_lock(self):
+        with closing(playbooks._open_deadlines()) as writer:
+            self.assertEqual(writer.execute("PRAGMA user_version").fetchone()[0], playbooks.DEADLINES_SCHEMA_VERSION)
+            writer.execute("BEGIN IMMEDIATE")
+            # A competing write would fail immediately. The versioned
+            # initialization and reads must work while this writer is open.
+            with closing(sqlite3.connect(self.database, timeout=0)) as reader:
+                playbooks._initialize_deadlines(reader)
+                self.assertEqual(reader.execute("SELECT COUNT(*) FROM watch_deadlines").fetchone()[0], 0)
 
     def test_first_request_guidance_is_conditional_without_reopening_history(self):
         report = self.run_plan(
@@ -1127,6 +1196,7 @@ class OvernightNeverDefaultTests(unittest.TestCase):
                 deadline["due_on"], json.dumps(deadline),
             ))
             connection.execute("DROP TABLE watch_deadlines")
+            connection.execute("PRAGMA user_version = 0")
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])["answer"], [])
         self.run_checks(self.row)
         self.assertEqual(playbooks.deadlines_for(self.watch["owner"], now=self.now, watches=[self.watch])["answer"], [deadline])
@@ -1588,6 +1658,16 @@ class OfflinePdfPacketTests(unittest.TestCase):
         for stream in re.finditer(rb"/Length ([0-9]+) >>\nstream\n", content):
             end = stream.end() + int(stream[1])
             self.assertTrue(content[end:].startswith(b"endstream"))
+
+    def test_long_pdf_url_is_a_single_clickable_destination_inside_the_page(self):
+        url = "https://www.nyc.gov/" + "oath-guidance/" * 12
+        content = packets._pdf_document("Reference", ["Source: " + url] * 48)
+        self.assert_pdf_structure(content)
+        self.assertEqual(content.count(f"/S /URI /URI ({url})".encode()), 48)
+        self.assertIn(b"(open link", content)
+        for _, bottom, right, top in re.findall(rb"/Rect \[([0-9.]+) ([0-9.]+) ([0-9.]+) ([0-9.]+)\]", content):
+            self.assertTrue(36 <= float(bottom) < float(top) <= 756)
+            self.assertLessEqual(float(right), 576)
 
     def test_approved_hearing_checklist_has_citations_and_masks_identifying_data(self):
         fact = {

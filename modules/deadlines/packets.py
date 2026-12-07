@@ -232,24 +232,48 @@ def _packet_lines(kind: str, facts: list[dict[str, Any]]) -> list[str]:
 
 def _pdf_document(title: str, lines: list[str]) -> bytes:
     """Build a PDF 1.4 document with standard Courier and a byte-offset xref."""
-    wrapped = [item for line in lines for item in (wrap(line, width=90) or [""])]
+    width = 90
+    wrapped = []
+    for line in lines:
+        # Give destinations their own physical lines. Keep the complete URI
+        # in a link annotation even when its visible label has to be shortened.
+        parts = re.split(r"(https://[^\s]+)", line)
+        for index, part in enumerate(parts):
+            if index % 2:
+                label = part if len(part) <= width else part[:width - 15] + "... (open link)"
+                wrapped.append((label, part))
+            else:
+                wrapped.extend((text, None) for text in wrap(part, width=width))
+        if not line.strip():
+            wrapped.append(("", None))
+
+    def pdf_string(value):
+        return value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"]
     page_refs = []
     for start in range(0, len(wrapped), 46):
         page_number = len(objects) + 1
         page_refs.append(f"{page_number} 0 R")
+        text_lines = [(title, None), (UNOFFICIAL_NOTICE, None), ("", None), *wrapped[start:start + 46]]
+        commands = ["BT", "/F1 9 Tf", "38 750 Td", "14 TL"]
+        annotations = []
+        for index, (line, uri) in enumerate(text_lines):
+            commands.append(f"({pdf_string(line)}) Tj T*")
+            if uri is not None:
+                y = 750 - 14 * index
+                right = 38 + len(line) * 5.4  # Courier glyph width at 9 pt.
+                annotations.append((f"<< /Type /Annot /Subtype /Link /Rect [38 {y - 2} {right:.1f} {y + 9}] "
+                                    f"/Border [0 0 0] /A << /S /URI /URI ({pdf_string(uri)}) >> >>").encode("ascii"))
+        commands.append("ET")
+        refs = " ".join(f"{page_number + 2 + i} 0 R" for i in range(len(annotations)))
         objects.append(
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {page_number + 1} 0 R >>".encode("ascii")
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {page_number + 1} 0 R /Annots [{refs}] >>".encode("ascii")
         )
-        text_lines = [title, UNOFFICIAL_NOTICE, "", *wrapped[start:start + 46]]
-        commands = ["BT", "/F1 9 Tf", "38 750 Td", "14 TL"]
-        for line in text_lines:
-            escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-            commands.append(f"({escaped}) Tj T*")
-        commands.append("ET")
         stream = "\n".join(commands).encode("ascii") + b"\n"
         objects.append(f"<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"endstream")
+        objects.extend(annotations)
     objects[1] = f"<< /Type /Pages /Kids [{' '.join(page_refs)}] /Count {len(page_refs)} >>".encode("ascii")
 
     document = bytearray(b"%PDF-1.4\n")

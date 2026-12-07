@@ -54,6 +54,8 @@ OPERATIONAL_FIELDS = (*FIELDS, *LOCATION_FIELDS)
 PUBLIC_REPLAY = "public_replay"
 MAX_WATCH_ROWS = 10_000
 MAX_WATCH_LOTS = 100
+MAX_WATCH_PAGE_SIZE = 200
+MAX_WATCH_REQUESTS = 1_000
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 PUBLIC_NOTE = "Sanitized real observations. Ticket values are per-snapshot aliases. This sample has no evaluation labels."
 STRATA = {
@@ -294,7 +296,7 @@ def _utc_now():
     return datetime.now(timezone.utc)
 
 
-def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=_utc_now):
+def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=_utc_now, page_size=None):
     """Return an in-memory snapshot for currently consented building watches.
 
     Supply trusted, individually resolved subscriptions (or a host lookup
@@ -302,8 +304,12 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     outside the repository. Use the same secret across snapshots and convert
     consented report tickets using operational_ticket_alias before verification.
     The returned snapshot is private even though the source dataset is public.
+    Incomplete lots carry only a coverage reason. Their rows are discarded.
     """
     _validate_key(key_secret)
+    page_size = PAGE_SIZE if page_size is None else page_size
+    if type(page_size) is not int or not 1 <= page_size <= MAX_WATCH_PAGE_SIZE:
+        raise ValueError(f"Operational OATH page size must be between 1 and {MAX_WATCH_PAGE_SIZE}.")
     lookup_watches = watches if callable(watches) else None
     watches = () if lookup_watches else tuple(watches)
     started_at = clock()
@@ -317,32 +323,45 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
     as_of = _source_time(metadata, clock())
     pages = []
     complete_bbls = set()
+    incomplete_bbls = {}
     total_rows = 0
+    requests = 0
     for bbl in sorted(authorized):
-        coverage_ok = True
-        for offset in range(0, MAX_WATCH_ROWS, PAGE_SIZE):
-            limit = min(PAGE_SIZE, MAX_WATCH_ROWS - offset)
+        lot_rows = []
+        for offset in range(0, MAX_WATCH_ROWS, page_size):
+            if requests >= MAX_WATCH_REQUESTS:
+                incomplete_bbls[bbl] = "request_limit"
+                break
+            limit = min(page_size, MAX_WATCH_ROWS - offset)
             params = {
                 "$select": ",".join(OPERATIONAL_FIELDS), "$where": _lot_query(bbl),
                 "$order": "ticket_number, :id", "$limit": limit, "$offset": offset,
             }
+            requests += 1
             page = fetch(f"{API}?{urlencode(params)}")
-            if not isinstance(page, list) or len(page) > limit:
-                raise ValueError("NYC Open Data returned an unexpected row response.")
+            if not isinstance(page, list):
+                incomplete_bbls[bbl] = "invalid_page"
+                break
             total_rows += len(page)
             if total_rows > MAX_OATH_SNAPSHOT_ROWS:
                 raise ValueError("Operational OATH collection exceeded the snapshot row limit.")
-            # Check each page against the specific building requested, even if another watch is active.
-            coverage_ok &= all(isinstance(row, dict) and derive_bbl(row) == bbl and _valid_ticket(row.get("ticket_number")) for row in page)
-            pages.append([row for row in page if not isinstance(row, dict) or derive_bbl(row) == bbl])
+            if len(page) > limit or not all(
+                isinstance(row, dict) and derive_bbl(row) == bbl and _valid_ticket(row.get("ticket_number")) for row in page
+            ):
+                incomplete_bbls[bbl] = "invalid_page"
+                break
+            lot_rows.extend(page)
             if len(page) < limit:
                 # An empty first response cannot distinguish an empty lot from
                 # an unrecognized source location spelling or format.
-                if coverage_ok and (offset or page):
+                if lot_rows:
                     complete_bbls.add(bbl)
+                    pages.append(lot_rows)
+                else:
+                    incomplete_bbls[bbl] = "unconfirmed_empty"
                 break
         else:
-            raise ValueError("OATH building selection reached the row limit; no partial snapshot returned.")
+            incomplete_bbls[bbl] = "lot_row_limit"
     retrieved_at = clock()
     confirmed_metadata = fetch(CATALOG)
     finished_at = clock()
@@ -358,6 +377,7 @@ def collect_operational(watches, *, key_secret: bytes, fetch=_fetch_json, clock=
         "as_of": _iso(as_of), "fetch_started_at": _iso(started_at), "fetched_at": _iso(retrieved_at),
         "selected_fields": list(OPERATIONAL_FIELDS), "quality": quality, "oath_rows": rows,
         "complete_bbls": sorted(complete_bbls & authorized),
+        "incomplete_bbls": {bbl: reason for bbl, reason in incomplete_bbls.items() if bbl in authorized},
     }
 
 
