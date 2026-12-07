@@ -1,6 +1,6 @@
 # Proposal: who owns what between the resident API and the Python coordinator
 
-Status: **proposal for the team to agree on** (section 2 of the launch plan). Nothing here is wired to the hosted resident API yet.
+Status: **ownership of plan state decided Dec 7, 2026** (Rashida: the Python coordinator owns it). The rest is still a proposal for the team (section 2 of the launch plan). Nothing here is wired to the hosted resident API yet.
 
 ## The split
 
@@ -40,12 +40,15 @@ Status: **proposal for the team to agree on** (section 2 of the launch plan). No
 
 Budget is fixed at 0 because every meetup is free.
 
+## Decided
+
+- **The Python coordinator is the single owner of plan state** (decided Dec 7, 2026). It owns plan versions, responses, approvals, quorum and confirmation. The resident API only authenticates, stores onboarding and renders cards. The resident app's own planner and `events`/`event_invites` tables must not keep a second copy of plan versions or approvals, because two owners would let approvals drift.
+
 ## Open questions for the team
 
-1. **Is the Python coordinator the single owner of plan state?** The resident app currently has its own planner and `events`/`event_invites` tables. Proposal: for the capstone, the coordinator owns plan versions and approvals, and the resident API only authenticates, stores onboarding, and renders cards. If the team prefers the resident database, the version rule below must move there instead. Two owners would let approvals drift.
-2. **Consent version string.** `2026-12-01` is a placeholder. Use whatever the resident API stores.
-3. **Accessibility needs other than step-free.** No venue has been reviewed for `low-sensory`, `hearing-support` or `nearby-restroom`, so residents who need them get no proposal until a curator adds those to the venue record. This is deliberate (hard rule), but the curator needs to know.
-4. **Minimum pool size.** Kept at 15 opted-in residents per activity/time bucket. The only exemption is the host-configured four-person demo circle, which is logged every time it is used.
+1. **Consent version string.** `2026-12-01` is a placeholder. Use whatever the resident API stores.
+2. **Accessibility needs other than step-free.** No venue has been reviewed for `low-sensory`, `hearing-support` or `nearby-restroom`, so residents who need them get no proposal until a curator adds those to the venue record. This is deliberate (hard rule), but the curator needs to know.
+3. **Minimum pool size.** Kept at 15 opted-in residents per activity/time bucket. The only exemption is the host-configured four-person demo circle, which is logged every time it is used.
 
 ## Version rule (done)
 
