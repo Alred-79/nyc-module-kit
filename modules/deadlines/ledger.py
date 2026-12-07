@@ -22,6 +22,7 @@ import sqlite3
 import threading
 from typing import Any, Callable, Iterable
 import uuid
+import weakref
 
 try:
     from .ledger_executors import LedgerExecutorRegistry
@@ -155,6 +156,7 @@ class SQLiteLedger:
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._closed = False
+        self._finalizer = weakref.finalize(self, self._conn.close)
         self._init_schema()
 
     def _init_schema(self) -> None:
@@ -290,7 +292,7 @@ class SQLiteLedger:
         """Close the underlying SQLite connection."""
         with self._lock:
             if not self._closed:
-                self._conn.close()
+                self._finalizer()
                 self._closed = True
 
     def __enter__(self) -> SQLiteLedger:

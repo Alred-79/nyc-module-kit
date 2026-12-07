@@ -1,10 +1,15 @@
 """Tests for the SQLite approval ledger, standing permissions, and outbox (Track A). Runs offline."""
-from datetime import datetime, timedelta, timezone
+import ast
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+import uuid
 
+from cards_render import approval_text_fallback
 from ledger import (
+    DEFAULT_LEDGER,
     InMemoryLedger,
     SQLiteLedger,
     _iso,
@@ -715,6 +720,197 @@ class LedgerTests(unittest.TestCase):
         self.assertTrue(decided["receipt"]["ok"])
         with self.assertRaises(PermissionError):
             service.card_decide(action["action_id"], "approve", card_nonce=nonce, user_id=uid)
+
+    # ---- Milestone 4: CI architectural invariants & end-to-end Track A v1 flow ----
+
+    def test_only_ledger_imports_ledger_executors(self):
+        deadlines_dir = Path(__file__).resolve().parent
+        excluded = {"ledger.py", "ledger_executors.py"}
+        scanned: list[str] = []
+        violations: list[str] = []
+
+        def _targets_ledger_executors(name: str | None) -> bool:
+            if not name:
+                return False
+            parts = name.split(".")
+            return "ledger_executors" in parts
+
+        for py_path in sorted(deadlines_dir.rglob("*.py")):
+            if py_path.name in excluded or py_path.name.startswith("test_"):
+                continue
+            scanned.append(py_path.name)
+            tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if _targets_ledger_executors(alias.name):
+                            violations.append(f"{py_path.name}:{node.lineno} imports {alias.name}")
+                elif isinstance(node, ast.ImportFrom):
+                    if _targets_ledger_executors(node.module) or any(
+                        _targets_ledger_executors(alias.name) for alias in node.names
+                    ):
+                        violations.append(f"{py_path.name}:{node.lineno} imports from {node.module}")
+
+        self.assertIn("service.py", scanned)
+        self.assertIn("cards_render.py", scanned)
+        self.assertEqual(violations, [])
+
+    def test_track_a_modules_require_no_third_party_packages(self):
+        deadlines_dir = Path(__file__).resolve().parent
+        stdlib_names = getattr(sys, "stdlib_module_names", frozenset()) | {"__future__"}
+        sibling_names = {p.stem for p in deadlines_dir.glob("*.py")}
+        track_a_files = ("ledger.py", "ledger_executors.py", "cards_render.py", "service.py")
+
+        def _walk_top_level(stmts: list[ast.stmt]) -> list[ast.stmt]:
+            found: list[ast.stmt] = []
+            for stmt in stmts:
+                if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    continue
+                found.append(stmt)
+                for attr in ("body", "orelse", "finalbody"):
+                    child = getattr(stmt, attr, None)
+                    if isinstance(child, list):
+                        found.extend(_walk_top_level(child))
+                for handler in getattr(stmt, "handlers", []) or []:
+                    found.extend(_walk_top_level(handler.body))
+            return found
+
+        violations: list[str] = []
+        for filename in track_a_files:
+            py_path = deadlines_dir / filename
+            tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+            for stmt in _walk_top_level(tree.body):
+                if isinstance(stmt, ast.Import):
+                    for alias in stmt.names:
+                        top = alias.name.split(".")[0]
+                        is_deadlines = alias.name == "modules.deadlines" or alias.name.startswith("modules.deadlines.")
+                        if top not in stdlib_names and top not in sibling_names and top != "foundation" and not is_deadlines:
+                            violations.append(f"{filename}:{stmt.lineno} import {alias.name}")
+                elif isinstance(stmt, ast.ImportFrom):
+                    if stmt.level > 0:
+                        if stmt.level != 1:
+                            violations.append(f"{filename}:{stmt.lineno} unexpected relative level {stmt.level}")
+                        continue
+                    mod = stmt.module or ""
+                    top = mod.split(".")[0]
+                    is_deadlines = mod == "modules.deadlines" or mod.startswith("modules.deadlines.")
+                    if top not in stdlib_names and top not in sibling_names and top != "foundation" and not is_deadlines:
+                        violations.append(f"{filename}:{stmt.lineno} from {mod} import ...")
+
+        self.assertEqual(violations, [])
+
+    def test_end_to_end_summons_verified_grant_undo_autopause_and_card_decide(self):
+        uid = f"e2e_user_{uuid.uuid4().hex[:8]}"
+        hearing_1 = (date.today() + timedelta(days=20)).isoformat()
+        hearing_2 = (date.today() + timedelta(days=25)).isoformat()
+        hearing_3 = (date.today() + timedelta(days=30)).isoformat()
+
+        # 1. User creates standing permission for calendar.create_event in hearings scope
+        grant = service.create_grant(
+            uid,
+            "calendar.create_event",
+            {"kind": "calendar", "id": "hearings"},
+        )
+        self.assertEqual(grant["action_type"], "calendar.create_event")
+        self.assertEqual(grant["scope"], {"kind": "calendar", "id": "hearings"})
+
+        # 2. First verified summons -> auto-executes -> real cal_ event + done_for_you card -> undo deletes it
+        act1 = service.on_report_verified(
+            {
+                "kind": "summons",
+                "user_id": uid,
+                "report_id": f"rep_{uid}_1",
+                "verification_id": f"ver_{uid}_1",
+                "summons_number": "012345678X",
+                "hearing_date": hearing_1,
+            }
+        )
+        self.assertIsNotNone(act1)
+        self.assertEqual(act1["status"], "executed")
+        self.assertEqual(act1["grant_id"], grant["grant_id"])
+        cal_id_1 = act1["receipt"]["external_id"]
+        self.assertTrue(cal_id_1.startswith("cal_"))
+        self.assertIn(cal_id_1, DEFAULT_LEDGER.executor_registry.calendar_events)
+
+        done_cards = [
+            e["payload"]
+            for e in DEFAULT_LEDGER.list_events("card.ready")
+            if e["payload"].get("kind") == "done_for_you"
+            and act1["action_id"] in e["payload"].get("action_ids", [])
+        ]
+        self.assertEqual(len(done_cards), 1)
+
+        undone1 = service.undo(act1["action_id"])
+        self.assertEqual(undone1["status"], "undone")
+        self.assertTrue(undone1["undo_receipt"]["deleted"])
+        self.assertNotIn(cal_id_1, DEFAULT_LEDGER.executor_registry.calendar_events)
+
+        # 3. Second verified summons -> auto-executes -> undo triggers 2-undos-in-7-days auto-pause
+        act2 = service.on_report_verified(
+            {
+                "kind": "summons",
+                "user_id": uid,
+                "report_id": f"rep_{uid}_2",
+                "verification_id": f"ver_{uid}_2",
+                "summons_number": "012345678X",
+                "hearing_date": hearing_2,
+            }
+        )
+        self.assertIsNotNone(act2)
+        self.assertEqual(act2["status"], "executed")
+        cal_id_2 = act2["receipt"]["external_id"]
+        self.assertTrue(cal_id_2.startswith("cal_"))
+        self.assertIn(cal_id_2, DEFAULT_LEDGER.executor_registry.calendar_events)
+
+        undone2 = service.undo(act2["action_id"])
+        self.assertEqual(undone2["status"], "undone")
+        self.assertNotIn(cal_id_2, DEFAULT_LEDGER.executor_registry.calendar_events)
+
+        grants = service.list_grants(uid)
+        self.assertEqual(len(grants), 1)
+        self.assertIsNotNone(grants[0]["paused_at"])
+        paused_events = [
+            e["payload"]
+            for e in DEFAULT_LEDGER.list_events("grant.changed")
+            if e["payload"].get("grant_id") == grant["grant_id"] and e["payload"].get("change") == "paused"
+        ]
+        self.assertEqual(len(paused_events), 1)
+
+        # 4. Third verified summons -> falls back to proposed -> card nonce + fallback + card_decide + replay guard
+        act3 = service.on_report_verified(
+            {
+                "kind": "summons",
+                "user_id": uid,
+                "report_id": f"rep_{uid}_3",
+                "verification_id": f"ver_{uid}_3",
+                "summons_number": "012345678X",
+                "hearing_date": hearing_3,
+            }
+        )
+        self.assertIsNotNone(act3)
+        self.assertEqual(act3["status"], "proposed")
+
+        pending_meta = service.list_pending_approvals(uid, include_card_meta=True)
+        self.assertEqual([a["action_id"] for a in pending_meta["actions"]], [act3["action_id"]])
+        nonce = pending_meta["_meta"]["card_nonces"][act3["action_id"]]
+
+        fallback = approval_text_fallback(pending_meta, as_of="2026-12-06T12:00:00Z")
+        self.assertIn("Unofficial summary of public records", fallback)
+        self.assertIn(act3["action_id"], fallback)
+        self.assertIn("******678X", fallback)
+        self.assertNotIn("012345678X", fallback)
+        self.assertNotIn(nonce, fallback)
+        self.assertNotIn("_meta", fallback)
+
+        decided = service.card_decide(act3["action_id"], "approve", card_nonce=nonce, user_id=uid)
+        self.assertEqual(decided["status"], "executed")
+        self.assertTrue(decided["receipt"]["ok"])
+        cal_id_3 = decided["receipt"]["external_id"]
+        self.assertTrue(cal_id_3.startswith("cal_"))
+        self.assertIn(cal_id_3, DEFAULT_LEDGER.executor_registry.calendar_events)
+
+        with self.assertRaises(PermissionError):
+            service.card_decide(act3["action_id"], "approve", card_nonce=nonce, user_id=uid)
 
 
 if __name__ == "__main__":
