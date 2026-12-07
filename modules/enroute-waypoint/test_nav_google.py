@@ -93,6 +93,21 @@ class Routes(unittest.TestCase):
                 os.environ["GOOGLE_MAPS_API_KEY"] = saved
 
 
+class Errors(unittest.TestCase):
+    def test_google_error_names_the_service(self):
+        from navigation.http import summarize_error
+        body = ('{"error": {"code": 403, "message": "Permission denied on the service.", '
+                '"status": "PERMISSION_DENIED", "details": [{"reason": "ACCESS_DENIED", '
+                '"metadata": {"service": "places.googleapis.com", "consumer": "projects/1"}}]}}')
+        out = summarize_error(body)
+        self.assertIn("PERMISSION_DENIED", out)
+        self.assertIn("service=places.googleapis.com", out)
+
+    def test_plain_text_error(self):
+        from navigation.http import summarize_error
+        self.assertEqual(summarize_error("Service  down\n"), "Service down")
+
+
 class Places(unittest.TestCase):
     def test_request_along_route(self):
         body = places.search_request("thai restaurant", encoded_polyline="xyz")

@@ -7,6 +7,7 @@
     GOOGLE_MAPS_API_KEY=... python3 -m navigation.demo --from 42.3601,-71.0589 --to 42.3554,-71.0605 --query cafe
 """
 import argparse
+import logging
 
 from .tools import NavigationTools
 
@@ -40,6 +41,7 @@ def main():
     ap.add_argument("--chains", action="store_true", help="include known chains")
     ap.add_argument("--discover", nargs="*", help="Discover categories instead of an Ask search")
     args = ap.parse_args()
+    logging.basicConfig(level=logging.ERROR)  # errors are printed once below
 
     nav = NavigationTools(lambda: (args.origin, args.destination), get_position=lambda: args.origin)
     route = nav.get_route(*args.origin, *args.destination)

@@ -28,14 +28,34 @@ class Http:
         return self._send(urllib.request.Request(url, data=data, headers=hdrs, method="POST"))
 
     def _send(self, request, retry=True):
+        where = urllib.parse.urlsplit(request.full_url)
+        endpoint = where.netloc + where.path  # never the query string: it could hold a token
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
-            detail = err.read().decode("utf-8", "replace")[:300]
+            body = err.read().decode("utf-8", "replace")
             if retry and err.code in RETRY_STATUSES:
                 time.sleep(RETRY_DELAY_SECONDS)
                 return self._send(request, retry=False)
-            raise HttpError(err.code, detail) from None
+            raise HttpError(err.code, f"{endpoint}: {summarize_error(body)}") from None
         except urllib.error.URLError as err:
-            raise HttpError(0, str(err.reason)) from None
+            raise HttpError(0, f"{endpoint}: {err.reason}") from None
+
+
+def summarize_error(body):
+    """One line from a Google or Socrata error body: status, reason and the service named."""
+    try:
+        err = json.loads(body)
+    except ValueError:
+        return " ".join(body.split())[:200]
+    if not isinstance(err, dict):
+        return str(err)[:200]
+    inner = err.get("error") if isinstance(err.get("error"), dict) else err
+    parts = [str(inner.get(k)) for k in ("status", "message") if inner.get(k)]
+    for d in inner.get("details") or []:
+        if isinstance(d, dict) and d.get("reason"):
+            meta = d.get("metadata") or {}
+            parts.append(f"reason={d['reason']}")
+            parts += [f"{k}={meta[k]}" for k in ("service", "consumer") if k in meta]
+    return "; ".join(parts)[:400] or body[:200]
