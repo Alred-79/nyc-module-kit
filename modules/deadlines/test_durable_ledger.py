@@ -28,8 +28,13 @@ class DurableLedgerTests(unittest.TestCase):
         restarted = DurableLedger(self.path, self.clock)
         self.assertEqual(len(restarted.calendar_events('u1')), 1)
         undone = restarted.undo(action['action_id'], user_id='u1')
-        self.assertEqual(undone['status'], 'undone')
+        self.assertEqual(undone['status'], 'executed')
+        self.assertEqual(undone['undo_of'], action['action_id'])
+        self.assertEqual(undone['type'], 'undo_hearing_reminder')
         self.assertEqual(restarted.calendar_events('u1'), [])
+        statuses = [event['topic'] for event in restarted.pending_events()]
+        self.assertEqual(statuses.count('action.undone'), 1)
+        self.assertEqual(statuses.count('action.executed'), 2)
 
     def test_rejection_and_expiry_persist(self):
         ledger = DurableLedger(self.path, self.clock)
@@ -115,3 +120,19 @@ class DurableLedgerTests(unittest.TestCase):
         ledger._call('pause_autonomy', 'u1', False)
         changes = [e['payload']['change'] for e in ledger.pending_events() if e['topic'] == 'grant.changed']
         self.assertEqual(changes, ['created', 'created', 'paused', 'paused', 'resumed', 'resumed'])
+
+    def test_undo_retry_returns_same_action_without_duplicate_event(self):
+        ledger = DurableLedger(self.path, self.clock)
+        action = self.proposal(ledger)
+        ledger.decide(action['action_id'], 'approve', plan_hash=action['plan_hash'], user_id='u1')
+        first = ledger.undo(action['action_id'], user_id='u1')
+        restarted = DurableLedger(self.path, self.clock)
+        retry = restarted.undo(action['action_id'], user_id='u1')
+        self.assertEqual(retry['action_id'], first['action_id'])
+        topics = [event['topic'] for event in restarted.pending_events()]
+        self.assertEqual(topics.count('action.undone'), 1)
+        self.assertEqual(topics.count('action.executed'), 2)
+        with self.assertRaises(ValueError):
+            restarted.undo(first['action_id'], user_id='u1')
+        topics_after_retry = [event['topic'] for event in restarted.pending_events()]
+        self.assertEqual(topics_after_retry.count('action.undone'), 1)

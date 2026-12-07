@@ -38,9 +38,32 @@ class _CalendarLedger(_base.Ledger):
         }
 
     def undo(self, action_id, *, user_id):
-        result = super().undo(action_id, user_id=user_id)
+        original = self._actions[action_id]
+        if original['user_id'] != user_id:
+            raise PermissionError('action belongs to another user')
+        if original['type'] == 'undo_hearing_reminder':
+            raise ValueError('undo actions cannot themselves be undone')
+        if original['status'] == 'undone':
+            prior = next((action for action in self._actions.values()
+                          if action.get('undo_of') == action_id), None)
+            if prior is None:
+                raise RuntimeError('undone action is missing its undo record')
+            return deepcopy(prior)
+        super().undo(action_id, user_id=user_id)
         self.calendar.pop(action_id, None)
-        return result
+        undo_id = str(uuid4())
+        undo = dict(action_id=undo_id, user_id=user_id, goal_id=original.get('goal_id'),
+                    plan_id=original.get('plan_id'), type='undo_hearing_reminder', tier='A',
+                    payload={'calendar_id': original['payload']['calendar_id'],
+                             'removed_event_id': action_id},
+                    preview='Remove the hearing reminder from the app calendar',
+                    ttl=original['undo_until'], undo_of=action_id, status='executed',
+                    approved_at=self.clock().isoformat(), decided_by='person',
+                    receipt={'id': undo_id, 'removed_event_id': action_id,
+                             'executed_at': self.clock().isoformat(), 'simulated': False})
+        undo['plan_hash'] = _base.Ledger._hash(undo)
+        self._actions[undo_id] = undo
+        return deepcopy(undo)
 
 
 class DurableLedger:
