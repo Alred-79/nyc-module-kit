@@ -22,6 +22,37 @@ MAX_COUNTER_ROUNDS = 3
 LOCAL_TIMEZONE = ZoneInfo("America/New_York")
 
 
+REPORT_KIND_WORDS = {"elevator_out": "elevator report", "flood": "flood report"}
+OFFICIAL_STANCE = {
+    "agrees": "agrees with the report",
+    "disagrees": "disagrees with the report",
+    "silent": "has no record either way",
+}
+_SOURCE_NAME_UNSAFE = re.compile(r"[^A-Za-z0-9 .,&()/'-]")
+
+
+def _clean_source_name(name):
+    """A short official source label; anything unusual is dropped, never echoed."""
+    if not isinstance(name, str) or _SOURCE_NAME_UNSAFE.search(name):
+        return None
+    cleaned = " ".join(name.split())
+    return cleaned if 0 < len(cleaned) <= 40 else None
+
+
+def _as_of_label(value):
+    """'22:38 ET on Dec 12' in New York time; None unless timezone-aware ISO."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.utcoffset() is None:
+        return None
+    local = moment.astimezone(LOCAL_TIMEZONE)
+    return f"{local:%H:%M} ET on {local:%b} {local.day}"
+
+
 def _local_window_start(window):
     start = datetime.fromisoformat(window[0])
     return start.astimezone(LOCAL_TIMEZONE) if start.tzinfo else start
@@ -37,8 +68,12 @@ def window_slot(window):
 class Service:
     def __init__(self, venues=None, demo_circle_id=None, event_validator=None, event_sink=None,
                  clock=None, pseudonym_key=None, route_departure_limit=None, counter_writer=None,
-                 venue_loader=None, activity_planner=None, store=None):
+                 venue_loader=None, activity_planner=None, store=None, report_lookup=None):
         self.store = store
+        # Host-wired to the owner's report_query: (report_id, verification_id) ->
+        # {"report": Report, "verification": Verification}. Display-only; see
+        # _report_source_line.
+        self.report_lookup = report_lookup
         self.profiles = {}
         self.intents = {}
         self.plans = {}
@@ -118,6 +153,7 @@ class Service:
             if checked_route_change
             else "A member counterproposal requires a new plan review."
         ) if plan["version"] > 1 else None
+        update_source = plan.get("_update_source") if checked_route_change else None
 
         value = {
             "plan_id": plan["plan_id"],
@@ -127,6 +163,7 @@ class Service:
             "activity": plan.get("activity"),
             "suggested_activity": plan.get("suggested_activity"),
             "update_reason": update_reason,
+            "update_source": update_source,
             "venue": {
                 key: venue[key]
                 for key in ("venue_id", "name", "kind", "lat", "lon")
@@ -609,6 +646,8 @@ class Service:
         plan["checks"] = [{"type": "route_affected", "severity": severity,
             "change_id": change_id, "report_id": report_id,
             "verification_id": verification_id}]
+        plan["_update_source"] = (self._report_source_line(report_id, verification_id)
+                                  if cause == "report" else None)
         plan["change_summary"] = "A route change requires a new plan review."
         self._emit("negotiation.step", {"plan_id": plan_id, "version": plan["version"],
             "round": plan["round"], "seq": self._next_negotiation_seq(plan_id), "actor": "city",
@@ -616,6 +655,49 @@ class Service:
             "reason": "Re-planned after a route update.", "ts": self._timestamp()})
         self._publish_plan_cards(plan)
         return {"status": "changed", "version": plan["version"], "reason": "fresh approvals required"}
+
+    def _report_source_line(self, report_id, verification_id):
+        """One careful, display-only sentence about the checked report behind a re-plan.
+
+        Built only from fixed templates and enumerated fields of the owner's record:
+        the report's origin label, its kind, the verification result, the official
+        source name (sanitised) and its as-of time. Free text such as the
+        verification explanation, the claim or the reporter is never used. Any
+        mismatch or failure returns None and the card keeps its generic reason.
+        """
+        if not self.report_lookup:
+            return None
+        try:
+            found = self.report_lookup(report_id, verification_id)
+        except Exception:
+            return None
+        if not isinstance(found, dict):
+            return None
+        report, check = found.get("report"), found.get("verification")
+        if not isinstance(report, dict) or not isinstance(check, dict):
+            return None
+        if (report.get("report_id") != report_id or check.get("verification_id") != verification_id
+                or check.get("report_id") != report_id):
+            return None
+        if report.get("state") != "verified" or check.get("result") != "verified":
+            return None
+        origin = report.get("origin")
+        if report.get("replayed") is True:
+            origin = "replayed"
+        if origin not in ("replayed", "builder", "live"):
+            return None
+        kind = REPORT_KIND_WORDS.get(report.get("kind"), "report")
+        line = f"Re-planned after a {origin} {kind}, checked as verified."
+        stance = OFFICIAL_STANCE.get(check.get("official_status"))
+        for source in check.get("sources") or ():
+            if not isinstance(source, dict):
+                continue
+            name = _clean_source_name(source.get("name"))
+            as_of = _as_of_label(source.get("as_of"))
+            if name and as_of and stance:
+                line += f" {name}, as of {as_of}: {stance}."
+                break
+        return line
 
     @persisted(write=True)
     def register_building_group(self, group_id, bin_name, members):
@@ -684,6 +766,7 @@ class Service:
         public["member_status"] = statuses
         public["my_participant_id"] = self._plan_pseudonym(plan["plan_id"], user_id)
         public["my_status"] = my_status
+        public["update_source"] = plan.get("_update_source")
         return public
 
 

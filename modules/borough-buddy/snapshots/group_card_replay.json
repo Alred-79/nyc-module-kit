@@ -33,7 +33,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "raw_hash": "sha256:fa73bbb35e873eb65dc1a3b6869c7db9d372e32b12a250f14742d77487d6699f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:00:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -67,6 +67,7 @@
           "status": "proposed",
           "suggested_activity": null,
           "update_reason": null,
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -118,7 +119,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "raw_hash": "sha256:fa73bbb35e873eb65dc1a3b6869c7db9d372e32b12a250f14742d77487d6699f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:00:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -152,6 +153,7 @@
           "status": "proposed",
           "suggested_activity": null,
           "update_reason": null,
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -203,7 +205,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "raw_hash": "sha256:fa73bbb35e873eb65dc1a3b6869c7db9d372e32b12a250f14742d77487d6699f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:00:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -237,6 +239,7 @@
           "status": "proposed",
           "suggested_activity": null,
           "update_reason": null,
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -288,7 +291,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:996c02e0d807ecb162088c82d57703d2199893d4ddd918c58bf83da860a11b1a",
+        "raw_hash": "sha256:fa73bbb35e873eb65dc1a3b6869c7db9d372e32b12a250f14742d77487d6699f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:00:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -322,6 +325,7 @@
           "status": "proposed",
           "suggested_activity": null,
           "update_reason": null,
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -373,7 +377,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:0d3dfd2d33a622217e27088ae85df8325318d9ffe1a32366f724806b50e6a791",
+        "raw_hash": "sha256:669cade733e925ccd10f0a92778a0190c0e0350c13e1372b281b6a19b6438178",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -407,6 +411,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -458,7 +463,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:a4d2e2d12be827eec364472d739c377e7c2d7bf59988ec0a9bf4461eb8aeb6cc",
+        "raw_hash": "sha256:02304a1e6855c641b9696125f896baa2d1eb3940558fa8a1eff6b5262400e09d",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -492,6 +497,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -543,7 +549,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:a4d2e2d12be827eec364472d739c377e7c2d7bf59988ec0a9bf4461eb8aeb6cc",
+        "raw_hash": "sha256:02304a1e6855c641b9696125f896baa2d1eb3940558fa8a1eff6b5262400e09d",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -577,6 +583,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -628,7 +635,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:a4d2e2d12be827eec364472d739c377e7c2d7bf59988ec0a9bf4461eb8aeb6cc",
+        "raw_hash": "sha256:02304a1e6855c641b9696125f896baa2d1eb3940558fa8a1eff6b5262400e09d",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -662,6 +669,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -713,7 +721,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:ff7205f4757459559542b9a09eeeacceaf5747af9890d575b31cc8f70e0a2d02",
+        "raw_hash": "sha256:ced94e928972f3328ab35144021550ce8c9490023bbb71c782ded88381cf5832",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -747,6 +755,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -798,7 +807,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:cbcc10c0b654684ad0db066199cd0d44d72c3ab636175995d0b420207258e0c1",
+        "raw_hash": "sha256:3e791c10c0aa947b60803c46b4065b361bbd46937a0ba2ec8ed535d21d6a1822",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -832,6 +841,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -883,7 +893,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:cbcc10c0b654684ad0db066199cd0d44d72c3ab636175995d0b420207258e0c1",
+        "raw_hash": "sha256:3e791c10c0aa947b60803c46b4065b361bbd46937a0ba2ec8ed535d21d6a1822",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -917,6 +927,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -968,7 +979,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:cbcc10c0b654684ad0db066199cd0d44d72c3ab636175995d0b420207258e0c1",
+        "raw_hash": "sha256:3e791c10c0aa947b60803c46b4065b361bbd46937a0ba2ec8ed535d21d6a1822",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1002,6 +1013,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1053,7 +1065,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:f035df525a6f20f5232cb19eb28908e73326e85367c9f60dc9bad06d9ea372c7",
+        "raw_hash": "sha256:e11c1fc3c77e964a9e9fd2dfd1deeb312d3048e7fcba663ae836ce0d370dbbd8",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1087,6 +1099,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1138,7 +1151,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:f035df525a6f20f5232cb19eb28908e73326e85367c9f60dc9bad06d9ea372c7",
+        "raw_hash": "sha256:e11c1fc3c77e964a9e9fd2dfd1deeb312d3048e7fcba663ae836ce0d370dbbd8",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1172,6 +1185,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1223,7 +1237,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:56ce5c60187f60edb86ab12a071e7afcc5389f91d997efdcad259066d7dd64b4",
+        "raw_hash": "sha256:241230bc3aa88fc2e7f4d315903091c2bffd2677d4c1f90ce78b084757e67720",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1257,6 +1271,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1308,7 +1323,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:56ce5c60187f60edb86ab12a071e7afcc5389f91d997efdcad259066d7dd64b4",
+        "raw_hash": "sha256:241230bc3aa88fc2e7f4d315903091c2bffd2677d4c1f90ce78b084757e67720",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1342,6 +1357,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1393,7 +1409,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:1b5f8663dee9fc9f1ce86c2109de7156ddf43c693ea4a0d3c1466afe88478760",
+        "raw_hash": "sha256:c69db52f55b940a7a06b823da3764c61d8a7f8fe81e96ba24088628274ce2b13",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1427,6 +1443,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1478,7 +1495,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:1b5f8663dee9fc9f1ce86c2109de7156ddf43c693ea4a0d3c1466afe88478760",
+        "raw_hash": "sha256:c69db52f55b940a7a06b823da3764c61d8a7f8fe81e96ba24088628274ce2b13",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1512,6 +1529,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1563,7 +1581,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:1b5f8663dee9fc9f1ce86c2109de7156ddf43c693ea4a0d3c1466afe88478760",
+        "raw_hash": "sha256:c69db52f55b940a7a06b823da3764c61d8a7f8fe81e96ba24088628274ce2b13",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1597,6 +1615,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1648,7 +1667,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:88b5adb7e9916b6707254c68b5b0f4f22888ddee2f4707563d104678acdefb85",
+        "raw_hash": "sha256:adfc9b96daf18bf256d78779a3f1d44ff0db1bb7d98abc2d00901fad18f21ebc",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1682,6 +1701,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1733,7 +1753,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "raw_hash": "sha256:e1f77e0328e5d0977953257fb0a86bfce680d2dafeedd24d7c8cf841e9b1f2ac",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1767,6 +1787,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1818,7 +1839,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "raw_hash": "sha256:e1f77e0328e5d0977953257fb0a86bfce680d2dafeedd24d7c8cf841e9b1f2ac",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1852,6 +1873,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1903,7 +1925,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "raw_hash": "sha256:e1f77e0328e5d0977953257fb0a86bfce680d2dafeedd24d7c8cf841e9b1f2ac",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -1937,6 +1959,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -1988,7 +2011,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3280543f096c67c054ae65ada2bed9898a742a1a25ce816b5b8d481c3c3b11a9",
+        "raw_hash": "sha256:e1f77e0328e5d0977953257fb0a86bfce680d2dafeedd24d7c8cf841e9b1f2ac",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -2022,6 +2045,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -2073,7 +2097,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "raw_hash": "sha256:e850bd49eabe38db113bf04514054526374a31cd91cab4ac9395d22982fbf17f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -2107,6 +2131,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -2158,7 +2183,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "raw_hash": "sha256:e850bd49eabe38db113bf04514054526374a31cd91cab4ac9395d22982fbf17f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -2192,6 +2217,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -2243,7 +2269,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "raw_hash": "sha256:e850bd49eabe38db113bf04514054526374a31cd91cab4ac9395d22982fbf17f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -2277,6 +2303,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -2328,7 +2355,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:f05fd9131497da9cdb04ec18d0c90e5bd9fbd5d3a45994ac1c38294e5839a2c1",
+        "raw_hash": "sha256:e850bd49eabe38db113bf04514054526374a31cd91cab4ac9395d22982fbf17f",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T16:00:00-05:00",
@@ -2362,6 +2389,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A member counterproposal requires a new plan review.",
+          "update_source": null,
           "venue": {
             "kind": "plaza",
             "lat": 40.495,
@@ -2413,7 +2441,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "raw_hash": "sha256:a186eca4ea1e1cb2c3b730870ff1a9a67330851d6cb3d4d9b60feebb87b16756",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -2447,6 +2475,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -2498,7 +2527,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "raw_hash": "sha256:a186eca4ea1e1cb2c3b730870ff1a9a67330851d6cb3d4d9b60feebb87b16756",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -2532,6 +2561,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -2583,7 +2613,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "raw_hash": "sha256:a186eca4ea1e1cb2c3b730870ff1a9a67330851d6cb3d4d9b60feebb87b16756",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -2617,6 +2647,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -2668,7 +2699,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:3c54fe9b316adf18514077babcb891e0cd225ff476b4a78660734a4f1fc90e05",
+        "raw_hash": "sha256:a186eca4ea1e1cb2c3b730870ff1a9a67330851d6cb3d4d9b60feebb87b16756",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -2702,6 +2733,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -2753,7 +2785,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:cd2fc9fe41c1007c25ea32b7e1a9e88ae97ce3349be3b61be9e3a20affcd4268",
+        "raw_hash": "sha256:397d983bcc33daebf43d7b1fc0b85fbe05a1f4df41682b59d97991e0b1fc4922",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -2787,6 +2819,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -2838,7 +2871,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:dd705fffaa696f169ed66676aa9cf1157ae4ff64dda48f16557ef7f7cc003034",
+        "raw_hash": "sha256:7f9f0e088eab5b9f3c233bf03c37997a5906c238b8e947f89d46b109618c3052",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -2872,6 +2905,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -2923,7 +2957,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:dd705fffaa696f169ed66676aa9cf1157ae4ff64dda48f16557ef7f7cc003034",
+        "raw_hash": "sha256:7f9f0e088eab5b9f3c233bf03c37997a5906c238b8e947f89d46b109618c3052",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -2957,6 +2991,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3008,7 +3043,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:dd705fffaa696f169ed66676aa9cf1157ae4ff64dda48f16557ef7f7cc003034",
+        "raw_hash": "sha256:7f9f0e088eab5b9f3c233bf03c37997a5906c238b8e947f89d46b109618c3052",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3042,6 +3077,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3093,7 +3129,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:8d95f84fbb52982f966abd07d97023a4e1801e52e675604c9412987a220dc58a",
+        "raw_hash": "sha256:e294124cbd1b178a49625d27ace554c91a6d8218c513b6e036c287106120ddd7",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3127,6 +3163,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3178,7 +3215,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:8d95f84fbb52982f966abd07d97023a4e1801e52e675604c9412987a220dc58a",
+        "raw_hash": "sha256:e294124cbd1b178a49625d27ace554c91a6d8218c513b6e036c287106120ddd7",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3212,6 +3249,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3263,7 +3301,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:10150cefbfa3660fe4cbc5f0232118bd2a6fda987c99a29862003f9473111e8e",
+        "raw_hash": "sha256:bcdfc363c5a10c365a0f79bb8c0384eb3e06e4ee3a82b9ef2c355e446c01f598",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3297,6 +3335,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3348,7 +3387,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:10150cefbfa3660fe4cbc5f0232118bd2a6fda987c99a29862003f9473111e8e",
+        "raw_hash": "sha256:bcdfc363c5a10c365a0f79bb8c0384eb3e06e4ee3a82b9ef2c355e446c01f598",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3382,6 +3421,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3433,7 +3473,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:221bc47f33436224dcfe845a6a482f96ed65e8a039acf62daba1a8a893d11c61",
+        "raw_hash": "sha256:42e1357a2c4b653a672ebfa82909ea4aea96bb2011e095695f7a1a6e72fdefe0",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3467,6 +3507,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3518,7 +3559,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:221bc47f33436224dcfe845a6a482f96ed65e8a039acf62daba1a8a893d11c61",
+        "raw_hash": "sha256:42e1357a2c4b653a672ebfa82909ea4aea96bb2011e095695f7a1a6e72fdefe0",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3552,6 +3593,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3603,7 +3645,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:221bc47f33436224dcfe845a6a482f96ed65e8a039acf62daba1a8a893d11c61",
+        "raw_hash": "sha256:42e1357a2c4b653a672ebfa82909ea4aea96bb2011e095695f7a1a6e72fdefe0",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3637,6 +3679,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3688,7 +3731,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:1eaa36c58777c1612681115018755299a5d7346b9127df3cf15668c8996cdb90",
+        "raw_hash": "sha256:c33be39b3e6461bd355893cc2d34c9c2ad44bda365994519fc0382c98d3b2244",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3722,6 +3765,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3773,7 +3817,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "raw_hash": "sha256:baebe7e5246c2bbb7821d6ce9e287677909128d743d3b2b573c236e229c1cf54",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3807,6 +3851,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3858,7 +3903,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "raw_hash": "sha256:baebe7e5246c2bbb7821d6ce9e287677909128d743d3b2b573c236e229c1cf54",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3892,6 +3937,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -3943,7 +3989,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "raw_hash": "sha256:baebe7e5246c2bbb7821d6ce9e287677909128d743d3b2b573c236e229c1cf54",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -3977,6 +4023,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -4028,7 +4075,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:bbeb76cadea4f158fa6d95a3907689337b598f70c32d462d29687d330e6211c1",
+        "raw_hash": "sha256:baebe7e5246c2bbb7821d6ce9e287677909128d743d3b2b573c236e229c1cf54",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -4062,6 +4109,7 @@
           "status": "changed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -4113,7 +4161,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "raw_hash": "sha256:5cb387d63d83138998cf04c279063174bad839d1d575ff6cf3c4e6ea8280b56e",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -4147,6 +4195,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -4198,7 +4247,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "raw_hash": "sha256:5cb387d63d83138998cf04c279063174bad839d1d575ff6cf3c4e6ea8280b56e",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -4232,6 +4281,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -4283,7 +4333,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "raw_hash": "sha256:5cb387d63d83138998cf04c279063174bad839d1d575ff6cf3c4e6ea8280b56e",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -4317,6 +4367,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
@@ -4368,7 +4419,7 @@
           "segments": [],
           "stations": []
         },
-        "raw_hash": "sha256:57f896bc35cddf3bd3631e0a1b95d25c46051ec1b14ee249d7e2e644340ba3b4",
+        "raw_hash": "sha256:5cb387d63d83138998cf04c279063174bad839d1d575ff6cf3c4e6ea8280b56e",
         "source": "borough-buddy-plan",
         "valid_from": "2026-12-12T14:30:00-05:00",
         "valid_to": "2026-12-12T15:31:00-05:00",
@@ -4402,6 +4453,7 @@
           "status": "confirmed",
           "suggested_activity": null,
           "update_reason": "A checked route change requires a new plan review.",
+          "update_source": "Re-planned after a replayed elevator report, checked as verified. MTA elevator feed, as of 13:08 ET on Dec 12: disagrees with the report.",
           "venue": {
             "kind": "plaza",
             "lat": 40.498,
