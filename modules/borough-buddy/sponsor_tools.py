@@ -6,6 +6,7 @@ Matching and plan decisions never call a model.
 """
 import json
 import os
+import re
 
 
 def _tag_bedrock_client(client):
@@ -123,7 +124,13 @@ def suggest_activity_bedrock(choices, *, model_id=None, client=None):
     if reply.get("stopReason") != "end_turn":
         return None
     try:
-        result = json.loads(reply["output"]["message"]["content"][0]["text"])
+        text = reply["output"]["message"]["content"][0]["text"]
+        if not isinstance(text, str):
+            return None
+        text = text.strip()
+        # Nova can wrap the JSON in one Markdown block despite the JSON-only prompt.
+        fenced = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.+)\r?\n```", text, flags=re.DOTALL)
+        result = json.loads(fenced.group(1) if fenced else text)
     except (KeyError, TypeError, IndexError, ValueError):
         return None
     if not isinstance(result, dict) or set(result) != {"index"}:

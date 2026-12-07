@@ -43,7 +43,10 @@ class CloudRuntimeTests(unittest.TestCase):
         self.assertEqual(suggest_activity_bedrock(options, client=client, model_id="fixture"), "chess")
         self.assertEqual(client.request["requestMetadata"]["module"], "borough-buddy")
         self.assertNotIn("toolConfig", client.request)
-        for client.output in ('{"index":true}', '{"index":2}', '{"index":1,"approve":true}', "accept"):
+        client.output = '```json\n{"index":0}\n```'
+        self.assertEqual(suggest_activity_bedrock(options, client=client, model_id="fixture"), "board games")
+        for client.output in ('{"index":true}', '{"index":2}', '{"index":1,"approve":true}', "accept",
+                              '```json\n{"index":1}\n```\napproved'):
             self.assertIsNone(suggest_activity_bedrock(options, client=client, model_id="fixture"))
 
     def test_cloud_catalog_rechecked_and_model_cannot_confirm(self):
