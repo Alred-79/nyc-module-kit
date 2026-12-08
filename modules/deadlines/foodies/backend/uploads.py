@@ -17,9 +17,12 @@ FIXTURE_TYPE = "application/x-scout-fixture"
 def extract_fields(lines):
     # Select only labeled fields. The operator can transcribe everything else manually.
     text = "\n".join(lines)
-    code = re.search(r"\b(?:violation(?:\s+code)?|code)\s*[:#-]?\s*(\d{1,2}[A-Z])\b", text, re.I)
+    code = re.search(r"\b(?:violation(?:\s+code)?|code)\s*[:#-]?\s*(\d{1,2}[A-Z]|O\d[A-Z])\b", text, re.I)
     date = re.search(r"\b(?:inspection\s+date|date)\s*[:#-]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})\b", text, re.I)
-    return {"code": code.group(1).upper() if code else "", "date": date.group(1) if date else "",
+    suggested_code = code.group(1).upper() if code else ""
+    if suggested_code.startswith("O"):
+        suggested_code = "0" + suggested_code[1:]
+    return {"code": suggested_code, "date": date.group(1) if date else "",
             "text": "", "requires_confirmation": True}
 
 
