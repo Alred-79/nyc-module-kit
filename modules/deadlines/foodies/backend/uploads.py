@@ -1,5 +1,7 @@
 """Consent-based inspection image intake. Only candidate codes and dates leave OCR."""
 import re
+import subprocess
+import threading
 import time
 from uuid import uuid4
 
@@ -21,7 +23,9 @@ def extract_fields(lines):
             "text": "", "requires_confirmation": True}
 
 
-def mount_uploads(app, store, identity, mode, bucket, s3, textract, budget):
+def mount_uploads(app, store, identity, mode, bucket, s3, budget):
+    ocr_slots = threading.BoundedSemaphore(2)
+
     def record(pk, upload_id):
         rev, entry = store.get(pk, "upload#" + upload_id)
         if not entry or entry["expires"] <= time.time():
@@ -32,7 +36,7 @@ def mount_uploads(app, store, identity, mode, bucket, s3, textract, budget):
     def authorize(upload: Upload, pk: str = Depends(identity)):
         if (mode == "fixture") != (upload.content_type == FIXTURE_TYPE):
             raise HTTPException(422, "Fixture mode accepts the synthetic notice. Live mode accepts JPEG or PNG.")
-        if mode == "live" and not textract:
+        if mode == "live" and not s3:
             raise HTTPException(503, "Document processing is disabled. Enter the notice code manually.")
         budget(pk, "uploads", 20)
         upload_id = uuid4().hex
@@ -62,6 +66,8 @@ def mount_uploads(app, store, identity, mode, bucket, s3, textract, budget):
             fields = extract_fields(["Violation code: 05D", "Inspection date: 2026-12-04"])
             fields["text"] = "Synthetic notice: handwashing facilities unavailable."
         else:
+            if not s3:
+                raise HTTPException(503, "Document processing is disabled. Enter the notice code manually.")
             try:
                 obj = s3.get_object(Bucket=bucket, Key=entry["key"])
             except ClientError as exc:
@@ -80,9 +86,15 @@ def mount_uploads(app, store, identity, mode, bucket, s3, textract, budget):
                 if len(data) != entry["size"] or not data.startswith(signature):
                     raise HTTPException(422, "Invalid image")
                 budget(pk, "ocr", 20)
-                result = textract.detect_document_text(Document={"Bytes": data})
-                fields = extract_fields(b["Text"] for b in result["Blocks"] if b["BlockType"] == "LINE")
-            except (BotoCoreError, ClientError):
+                with ocr_slots:
+                    result = subprocess.run(
+                        ["prlimit", "--as=402653184", "--cpu=8", "--",
+                         "tesseract", "stdin", "stdout", "-l", "eng", "--psm", "11"],
+                        input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                        check=True, timeout=10, env={"OMP_THREAD_LIMIT": "1"},
+                    )
+                fields = extract_fields(result.stdout.decode("utf-8", "replace").splitlines())
+            except (BotoCoreError, ClientError, OSError, subprocess.SubprocessError):
                 raise HTTPException(422, "OCR unavailable. Enter the finding manually.") from None
             finally:
                 s3.delete_object(Bucket=bucket, Key=entry["key"])
@@ -99,6 +111,6 @@ def mount_uploads(app, store, identity, mode, bucket, s3, textract, budget):
     @app.delete("/v1/uploads/{upload_id}", status_code=204)
     def delete(upload_id: str, pk: str = Depends(identity)):
         _, entry = record(pk, upload_id)
-        if mode == "live":
+        if mode == "live" and s3:
             s3.delete_object(Bucket=bucket, Key=entry["key"])
         store.delete(pk, "upload#" + upload_id)

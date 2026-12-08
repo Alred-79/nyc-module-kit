@@ -30,7 +30,7 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
     mode = "live" if local_public else mode or os.getenv("SCOUT_MODE", "fixture")
     region = os.getenv("AWS_REGION", "us-east-2")
     bucket = os.getenv("SCOUT_UPLOAD_BUCKET")
-    s3 = textract = None
+    s3 = None
     planner_options = {}
     if local_public or mode == "fixture":
         if (os.getenv("ECS_CONTAINER_METADATA_URI_V4") or os.getenv("ECS_CONTAINER_METADATA_URI")
@@ -49,11 +49,10 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
         table = os.environ["SCOUT_TABLE"]
         store = DynamoStore(lambda: boto3.session.Session(region_name=region).resource(
             "dynamodb", config=config).Table(table))
-        if bucket and os.getenv("SCOUT_TEXTRACT", "1") == "1":
+        if bucket and os.getenv("SCOUT_OCR", "0") == "1":
             # The regional endpoint keeps browser uploads from following an S3 redirect.
             s3 = boto3.client("s3", region_name=region, endpoint_url=f"https://s3.{region}.amazonaws.com",
                               config=config)
-            textract = boto3.client("textract", region_name=region, config=config)
     else:
         raise RuntimeError("SCOUT_MODE must be fixture or live")
     worker = Worker(store, mode, planner_options=planner_options)
@@ -282,7 +281,7 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
         store.put(pk, "obs#" + obs_id, {**value, "id": obs_id, "expires": int(body.expires_at.timestamp())}, 0)
         return {"id": obs_id, **value}
 
-    mount_uploads(app, store, identity, mode, bucket, s3, textract, budget)
+    mount_uploads(app, store, identity, mode, bucket, s3, budget)
     return app
 
 

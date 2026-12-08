@@ -265,10 +265,6 @@ Resources:
                 Resource: !Ref BedrockResources
               - !If
                 - OCR
-                - {Effect: Allow, Action: 'textract:DetectDocumentText', Resource: '*'}
-                - !Ref AWS::NoValue
-              - !If
-                - OCR
                 - Effect: Allow
                   Action: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject']
                   Resource: !Sub '${Uploads.Arn}/uploads/*'
@@ -455,7 +451,7 @@ Resources:
             - {Name: AWS_REGION, Value: !Ref 'AWS::Region'}
             - {Name: SCOUT_TABLE, Value: !Ref Records}
             - {Name: SCOUT_UPLOAD_BUCKET, Value: !Ref Uploads}
-            - {Name: SCOUT_TEXTRACT, Value: !Ref EnableOCR}
+            - {Name: SCOUT_OCR, Value: !Ref EnableOCR}
             - {Name: SCOUT_CORS_ORIGINS, Value: !Ref BrowserOrigin}
             - {Name: COGNITO_POOL_ID, Value: !Ref Users}
             - {Name: COGNITO_CLIENT_ID, Value: !Ref Client}
