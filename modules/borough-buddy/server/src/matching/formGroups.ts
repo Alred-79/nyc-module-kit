@@ -26,6 +26,7 @@ import type { CandidateGroup, MatchProfile } from './types';
 import { createPlannerModel } from '../agent/model';
 import { randomId } from '../ids';
 import { planEvent, type PlanningGroup } from '../agent/planner';
+import type { EventRecommendation } from '../agent/recommendation';
 
 export const MIN_OPTED_IN = 15;
 
@@ -166,9 +167,16 @@ export async function formNewGroups(
 // Agentic group formation
 // ============================================================================
 
-/** The model can rank an already validated cohort, but cannot choose its members. */
+/**
+ * What the model may return. It picks one prevalidated cohort by index and may suggest a
+ * friendly name and a one-line reason. It can never choose or edit members.
+ */
 export const AgenticGroupDraftSchema = z.object({
   candidateIndex: z.number().int().nonnegative().describe('Index of one prevalidated cohort.'),
+  name: z.string().trim().min(1).max(60).optional()
+    .describe('Short friendly group name based on the shared interests. No personal details.'),
+  reason: z.string().trim().min(1).max(200).optional()
+    .describe('One sentence on why this cohort fits, using only the aggregate facts given.'),
 }).strict();
 export type AgenticGroupDraft = z.infer<typeof AgenticGroupDraftSchema>;
 
@@ -179,28 +187,73 @@ blocks, rounded meeting area, compatibility scores, and accessibility needs. You
 receive names, member IDs, addresses, individual schedules, or personal text.
 
 Choose the candidate index with the best combination of shared interests, compatible
-time, proximity, and accessibility. Return only its index. Do not create or edit a cohort,
-choose members, pick a venue, or approve or publish an event.`;
+time, proximity, and accessibility. Also give it a short friendly name (at most 60
+characters, based on the shared interests) and a one-sentence reason (at most 200
+characters) that uses only the facts given. Do not create or edit a cohort, choose
+members, pick a venue, or approve or publish an event.`;
 
-async function rankGroupsWithAgent(candidates: PlannedGroup[]): Promise<number | null> {
-  if (candidates.length === 0) return null;
+/** Asks the model to choose. Returns its raw structured answer; the server validates it. */
+export type CohortRanker = (context: ReturnType<typeof buildAgenticContext>) => Promise<unknown>;
 
+const modelRanker: CohortRanker = async (context) => {
   const agent = createDeepAgent({
     model: createPlannerModel(),
     tools: [],
     systemPrompt: AGENTIC_SYSTEM_PROMPT,
     responseFormat: toolStrategy(AgenticGroupDraftSchema),
   });
-
-  const context = buildAgenticContext(candidates);
   const result = await agent.invoke({
     messages: [{ role: 'user', content: JSON.stringify(context) }],
   });
+  return (result as { structuredResponse?: unknown }).structuredResponse;
+};
 
-  const draft = (result as { structuredResponse?: unknown }).structuredResponse;
-  const parsed = AgenticGroupDraftSchema.safeParse(draft);
-  if (!parsed.success || parsed.data.candidateIndex >= candidates.length) return null;
-  return parsed.data.candidateIndex;
+/** Keep model-written names plain: letters, digits, spaces and light punctuation only. */
+const SAFE_TEXT = /^[\p{L}\p{N} '&,.!?:()-]+$/u;
+
+export interface CohortChoice {
+  candidate: PlannedGroup;
+  name: string;
+  reason: string | null;
+  chosenBy: 'agent' | 'matcher';
+}
+
+/**
+ * Pick one of the matcher's rule-passing cohorts. The ranker sees only aggregate facts.
+ * Any failure, timeout, bad index or unsafe text falls back to the matcher's choice
+ * (its best-scoring cohort and a name built from shared interests).
+ */
+export async function chooseCohort(
+  candidates: PlannedGroup[],
+  log: string[],
+  rank: CohortRanker = modelRanker,
+  now = new Date(),
+): Promise<CohortChoice | null> {
+  const fallback = candidates[0];
+  if (!fallback) return null;
+  const matcherChoice: CohortChoice = {
+    candidate: fallback,
+    name: groupName(fallback),
+    reason: null,
+    chosenBy: 'matcher',
+  };
+
+  let raw: unknown;
+  try {
+    raw = await rank(buildAgenticContext(candidates, now));
+  } catch {
+    log.push('Agent ranking failed; matcher choice used.');
+    return matcherChoice;
+  }
+  const parsed = AgenticGroupDraftSchema.safeParse(raw);
+  const candidate = parsed.success ? candidates[parsed.data.candidateIndex] : undefined;
+  if (!parsed.success || !candidate) {
+    log.push('Agent ranking was invalid; matcher choice used.');
+    return matcherChoice;
+  }
+  const name = parsed.data.name && SAFE_TEXT.test(parsed.data.name) ? parsed.data.name : groupName(candidate);
+  const reason = parsed.data.reason && SAFE_TEXT.test(parsed.data.reason) ? parsed.data.reason : null;
+  return { candidate, name, reason, chosenBy: 'agent' };
 }
 
 export interface AgenticFormOptions {
@@ -208,18 +261,27 @@ export interface AgenticFormOptions {
   minOptedIn?: number;
   /** Let an all-demo pool skip the 15-person rule; never use for a real pilot. */
   allowDemoExemption?: boolean;
+  /** Swap the model ranker (tests, or a different model). */
+  rank?: CohortRanker;
+  /** Swap the event planner (tests). Defaults to the agent planner. */
+  plan?: (group: PlanningGroup, eventId: string) => Promise<EventRecommendation>;
 }
 
 export interface AgenticFormedGroup {
   groupId: string;
   name: string;
+  /** One sentence from the agent on why the group fits, or null when the matcher chose. */
+  reason: string | null;
+  chosenBy: 'agent' | 'matcher';
   memberIds: string[];
   eventCreated: boolean;
 }
 
 /**
- * The deterministic matcher selects members. The model may rank only those eligible
- * cohorts using aggregate context, after which the existing event planner drafts a meetup.
+ * The deterministic matcher selects members and enforces every hard rule. The model may
+ * only choose between, name and explain those cohorts using aggregate context; then the
+ * existing event planner drafts a meetup. If either model fails, the matcher's group is
+ * still saved (without a meetup) so the event can be planned again later.
  */
 export async function formGroupsAgentic(
   prisma: PrismaClient,
@@ -235,7 +297,7 @@ export async function formGroupsAgentic(
         meetupInviteConsent: true,
         ageEligible22To35: true,
       },
-      include: { interests: { select: { id: true } } },
+      include: { interests: true },
     }),
     prisma.group.findMany({ select: { members: { select: { userId: true } } } }),
     prisma.place.findMany({ select: { id: true } }),
@@ -251,39 +313,33 @@ export async function formGroupsAgentic(
     minOptedIn,
   });
   const log = [...plan.log];
-  if (plan.groups.length === 0) return { groups: [], log };
 
-  let selectedIndex = 0;
-  try {
-    const ranked = await rankGroupsWithAgent(plan.groups);
-    if (ranked !== null) selectedIndex = ranked;
-    else log.push('Agent ranking unavailable; deterministic candidate selected.');
-  } catch {
-    log.push('Agent ranking failed; deterministic candidate selected.');
+  const choice = await chooseCohort(plan.groups, log, options.rank);
+  if (!choice) return { groups: [], log };
+
+  // Re-check the chosen members against the loaded rows before writing anything.
+  const usersById = new Map(users.map((user) => [user.id, user] as const));
+  const memberIds = choice.candidate.memberIds;
+  if (memberIds.some((id) => !usersById.has(id))) {
+    log.push('A chosen member is no longer eligible; nothing was stored.');
+    return { groups: [], log };
   }
 
-  const candidate = plan.groups[selectedIndex] ?? plan.groups[0]!;
-  const memberIds = candidate.memberIds;
-  const name = groupName(candidate);
+  const { name, reason, chosenBy } = choice;
   const groupId = randomId('grp');
   const eventId = randomId('mtg');
 
+  let meetupData: Parameters<PrismaClient['meetup']['create']>[0]['data'] | null = null;
   try {
-    const usersById = new Map(users.map((user) => [user.id, user] as const));
     const groupForPlanning: PlanningGroup = {
       id: groupId,
       name,
       hasUnreadMessages: false,
-      members: memberIds.map((userId) => {
-        const user = usersById.get(userId);
-        if (!user) throw new Error('cohort_member_missing');
-        return { groupId, userId, user };
-      }),
+      members: memberIds.map((userId) => ({ groupId, userId, user: usersById.get(userId)! })),
       meetups: [],
     };
-    const draft = await planEvent(groupForPlanning, eventId);
+    const draft = await (options.plan ?? planEvent)(groupForPlanning, eventId);
 
-    // Find the place
     const place = await prisma.place.findUnique({
       where: { id: draft.venueId },
       include: { interests: true },
@@ -298,38 +354,43 @@ export async function formGroupsAgentic(
     if (startsAt.getTime() <= Date.now()) {
       throw new Error('Planner returned time in the past');
     }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.group.create({
-        data: {
-          id: groupId,
-          name,
-          members: { create: memberIds.map((userId) => ({ userId })) },
-        },
-      });
-      await tx.meetup.create({
-        data: {
-          id: eventId,
-          groupId,
-          title: draft.title,
-          activitySummary: draft.activitySummary,
-          icebreakers: JSON.stringify(draft.icebreakers),
-          venueId: place.id,
-          startsAtIso: startsAt,
-          endsAtIso: endsAt,
-          status: draft.status,
-          isFollowUpOffer: false,
-          interests: { connect: place.interests.map(({ id }) => ({ id })) },
-        },
-      });
-    });
-
-    log.push(`A group of ${memberIds.length} was formed and a meetup proposal was stored.`);
-    return { groups: [{ groupId, name, memberIds, eventCreated: true }], log };
+    meetupData = {
+      id: eventId,
+      groupId,
+      title: draft.title,
+      activitySummary: draft.activitySummary,
+      icebreakers: JSON.stringify(draft.icebreakers),
+      venueId: place.id,
+      startsAtIso: startsAt,
+      endsAtIso: endsAt,
+      status: draft.status,
+      isFollowUpOffer: false,
+      interests: { connect: place.interests.map(({ id }) => ({ id })) },
+    };
   } catch {
-    log.push('Event planning or persistence failed; no group or meetup was stored.');
-    return { groups: [], log };
+    log.push('Event planning failed; the group is saved without a meetup.');
   }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.group.create({
+      data: {
+        id: groupId,
+        name,
+        members: { create: memberIds.map((userId) => ({ userId })) },
+      },
+    });
+    if (meetupData) await tx.meetup.create({ data: meetupData });
+  });
+
+  log.push(
+    meetupData
+      ? `A group of ${memberIds.length} was formed and a meetup proposal was stored.`
+      : `A group of ${memberIds.length} was formed; plan its meetup with /getEventRecommendations.`,
+  );
+  return {
+    groups: [{ groupId, name, reason, chosenBy, memberIds, eventCreated: meetupData !== null }],
+    log,
+  };
 }
 
 function groupName(g: CandidateGroup): string {
