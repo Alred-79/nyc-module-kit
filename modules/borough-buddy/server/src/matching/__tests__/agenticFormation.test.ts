@@ -129,6 +129,7 @@ describe('formGroupsAgentic', () => {
     assert.equal(r.groups.length, 1);
     assert.equal(r.groups[0]!.eventCreated, true);
     assert.equal(r.groups[0]!.name, 'Coffee crew');
+    assert.equal(r.groups[0]!.plannedBy, 'agent');
     assert.equal(writes.groups.length, 1);
     assert.equal(writes.meetups.length, 1);
   });
@@ -145,6 +146,32 @@ describe('formGroupsAgentic', () => {
     assert.equal(writes.groups.length, 1);
     assert.equal(writes.meetups.length, 0);
     assert.ok(r.log.some((l) => l.includes('saved without a meetup')));
+  });
+
+  it('uses the rule-based planner when the agent planner fails, if one is given', async () => {
+    const { prisma, writes } = fakePrisma();
+    const r = await formGroupsAgentic(prisma, {
+      rank: async () => { throw new Error('down'); },
+      plan: async () => { throw new Error('down'); },
+      fallbackPlan: async (_g, eventId) => goodDraft(eventId),
+    });
+    assert.equal(r.groups[0]!.chosenBy, 'matcher');
+    assert.equal(r.groups[0]!.plannedBy, 'rules');
+    assert.equal(r.groups[0]!.eventCreated, true);
+    assert.equal(writes.meetups.length, 1);
+    assert.ok(r.log.some((l) => l.includes('trying the rule-based planner')));
+  });
+
+  it('checks the rule-based draft like any other', async () => {
+    const { prisma, writes } = fakePrisma();
+    const r = await formGroupsAgentic(prisma, {
+      rank: async () => ({ candidateIndex: 0 }),
+      plan: async () => { throw new Error('down'); },
+      fallbackPlan: async (_g, eventId) => ({ ...goodDraft(eventId), venueId: 'made_up' }),
+    });
+    assert.equal(r.groups[0]!.eventCreated, false);
+    assert.equal(r.groups[0]!.plannedBy, null);
+    assert.equal(writes.meetups.length, 0);
   });
 
   it('rejects a meetup at a place the planner invented', async () => {

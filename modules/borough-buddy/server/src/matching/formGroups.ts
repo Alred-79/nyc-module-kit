@@ -265,6 +265,11 @@ export interface AgenticFormOptions {
   rank?: CohortRanker;
   /** Swap the event planner (tests). Defaults to the agent planner. */
   plan?: (group: PlanningGroup, eventId: string) => Promise<EventRecommendation>;
+  /**
+   * Optional deterministic planner used when the agent planner fails or is not configured
+   * (e.g. planEventByRules). Its draft goes through the same checks before it is saved.
+   */
+  fallbackPlan?: (group: PlanningGroup, eventId: string) => Promise<EventRecommendation>;
 }
 
 export interface AgenticFormedGroup {
@@ -275,6 +280,10 @@ export interface AgenticFormedGroup {
   chosenBy: 'agent' | 'matcher';
   memberIds: string[];
   eventCreated: boolean;
+  /** Who drafted the stored meetup, or null when no meetup was stored. */
+  plannedBy: 'agent' | 'rules' | null;
+  /** The stored meetup's id, or null. */
+  meetupId: string | null;
 }
 
 /**
@@ -329,46 +338,60 @@ export async function formGroupsAgentic(
   const groupId = randomId('grp');
   const eventId = randomId('mtg');
 
+  const groupForPlanning: PlanningGroup = {
+    id: groupId,
+    name,
+    hasUnreadMessages: false,
+    members: memberIds.map((userId) => ({ groupId, userId, user: usersById.get(userId)! })),
+    meetups: [],
+  };
   let meetupData: Parameters<PrismaClient['meetup']['create']>[0]['data'] | null = null;
-  try {
-    const groupForPlanning: PlanningGroup = {
-      id: groupId,
-      name,
-      hasUnreadMessages: false,
-      members: memberIds.map((userId) => ({ groupId, userId, user: usersById.get(userId)! })),
-      meetups: [],
-    };
-    const draft = await (options.plan ?? planEvent)(groupForPlanning, eventId);
+  let plannedBy: 'agent' | 'rules' | null = null;
+  const planners: ['agent' | 'rules', (g: PlanningGroup, id: string) => Promise<EventRecommendation>][] = [
+    ['agent', options.plan ?? planEvent],
+  ];
+  if (options.fallbackPlan) planners.push(['rules', options.fallbackPlan]);
 
-    const place = await prisma.place.findUnique({
-      where: { id: draft.venueId },
-      include: { interests: true },
-    });
-    if (!place) throw new Error('Planner chose unknown place');
+  for (const [planner, plan] of planners) {
+    try {
+      const draft = await plan(groupForPlanning, eventId);
 
-    const startsAt = new Date(draft.startsAtIso);
-    const endsAt = new Date(draft.endsAtIso);
-    if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt.getTime() <= startsAt.getTime()) {
-      throw new Error('Planner returned invalid time range');
+      const place = await prisma.place.findUnique({
+        where: { id: draft.venueId },
+        include: { interests: true },
+      });
+      if (!place) throw new Error('Planner chose unknown place');
+
+      const startsAt = new Date(draft.startsAtIso);
+      const endsAt = new Date(draft.endsAtIso);
+      if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt.getTime() <= startsAt.getTime()) {
+        throw new Error('Planner returned invalid time range');
+      }
+      if (startsAt.getTime() <= Date.now()) {
+        throw new Error('Planner returned time in the past');
+      }
+      meetupData = {
+        id: eventId,
+        groupId,
+        title: draft.title,
+        activitySummary: draft.activitySummary,
+        icebreakers: JSON.stringify(draft.icebreakers),
+        venueId: place.id,
+        startsAtIso: startsAt,
+        endsAtIso: endsAt,
+        status: draft.status,
+        isFollowUpOffer: false,
+        interests: { connect: place.interests.map(({ id }) => ({ id })) },
+      };
+      plannedBy = planner;
+      break;
+    } catch {
+      log.push(
+        planner === 'agent' && options.fallbackPlan
+          ? 'Agent event planning failed; trying the rule-based planner.'
+          : 'Event planning failed; the group is saved without a meetup.',
+      );
     }
-    if (startsAt.getTime() <= Date.now()) {
-      throw new Error('Planner returned time in the past');
-    }
-    meetupData = {
-      id: eventId,
-      groupId,
-      title: draft.title,
-      activitySummary: draft.activitySummary,
-      icebreakers: JSON.stringify(draft.icebreakers),
-      venueId: place.id,
-      startsAtIso: startsAt,
-      endsAtIso: endsAt,
-      status: draft.status,
-      isFollowUpOffer: false,
-      interests: { connect: place.interests.map(({ id }) => ({ id })) },
-    };
-  } catch {
-    log.push('Event planning failed; the group is saved without a meetup.');
   }
 
   await prisma.$transaction(async (tx) => {
@@ -388,7 +411,16 @@ export async function formGroupsAgentic(
       : `A group of ${memberIds.length} was formed; plan its meetup with /getEventRecommendations.`,
   );
   return {
-    groups: [{ groupId, name, reason, chosenBy, memberIds, eventCreated: meetupData !== null }],
+    groups: [{
+      groupId,
+      name,
+      reason,
+      chosenBy,
+      memberIds,
+      eventCreated: meetupData !== null,
+      plannedBy,
+      meetupId: meetupData ? eventId : null,
+    }],
     log,
   };
 }
