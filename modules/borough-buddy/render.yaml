@@ -1,14 +1,39 @@
+# Render Blueprint for the Borough Buddy API (Express + Prisma) on Render Postgres.
+# In Render: New > Blueprint, pick this repo and branch, and set the Blueprint path to
+# modules/borough-buddy/render.yaml. Steps and notes: DEPLOY.md.
+# No secrets live here: DATABASE_URL comes from the Render database, and the optional
+# model keys are entered in the Render dashboard (sync: false).
+databases:
+  - name: borough-buddy-db
+    plan: free
+    databaseName: borough_buddy
+    user: borough_buddy
+
 services:
   - type: web
-    runtime: static
-    name: borough-buddy-demo
-    rootDir: modules/borough-buddy/mobile
-    buildCommand: pnpm install --frozen-lockfile && EXPO_PUBLIC_API_MODE=mock pnpm exec expo export --platform web
-    staticPublishPath: dist
+    name: borough-buddy-api
+    runtime: node
+    plan: free
+    rootDir: modules/borough-buddy/server
+    buildCommand: npx --yes pnpm@10.28.0 install --frozen-lockfile --prod=false && npm run render:build
+    startCommand: npm run render:start
+    healthCheckPath: /health
     buildFilter:
       paths:
-        - modules/borough-buddy/**
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
+        - modules/borough-buddy/server/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: borough-buddy-db
+          property: connectionString
+      # Optional: a planner model. Without one the agent steps fall back to rules.
+      - key: BOROUGH_BUDDY_BEDROCK_MODEL
+        sync: false
+      - key: AWS_BEARER_TOKEN_BEDROCK
+        sync: false
+      - key: AWS_REGION
+        value: us-east-2
+      - key: OPENROUTER_API_KEY
+        sync: false

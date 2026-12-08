@@ -16,7 +16,7 @@
     "db:reset": "prisma db push --force-reset && pnpm db:seed",
     "test": "tsx --test 'src/**/*.test.ts'",
     "db:schema:postgres": "node scripts/postgres-schema.mjs",
-    "render:build": "pnpm db:schema:postgres && prisma generate --schema prisma/schema.postgres.prisma",
+    "render:build": "node scripts/postgres-schema.mjs && prisma generate --schema prisma/schema.postgres.prisma",
     "render:start": "prisma db push --skip-generate --schema prisma/schema.postgres.prisma && tsx scripts/seed-if-empty.ts && tsx src/index.ts"
   },
   "prisma": {
