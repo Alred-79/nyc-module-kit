@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Network and container registry for the Foodies phone pilot.
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.84.0.0/20
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: !Ref 'AWS::StackName'}]
+  Internet:
+    Type: AWS::EC2::InternetGateway
+  Attach:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Network, InternetGatewayId: !Ref Internet}
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Network}
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: Attach
+    Properties: {RouteTableId: !Ref PublicRoutes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Internet}
+  PublicA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, AvailabilityZone: !Select [0, !GetAZs ''], CidrBlock: 10.84.0.0/24}
+  PublicB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, AvailabilityZone: !Select [1, !GetAZs ''], CidrBlock: 10.84.1.0/24}
+  RouteA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicA, RouteTableId: !Ref PublicRoutes}
+  RouteB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicB, RouteTableId: !Ref PublicRoutes}
+  InternalA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, AvailabilityZone: !Select [0, !GetAZs ''], CidrBlock: 10.84.2.0/24}
+  InternalB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Network, AvailabilityZone: !Select [1, !GetAZs ''], CidrBlock: 10.84.3.0/24}
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: {ScanOnPush: true}
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the latest five pilot images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+Outputs:
+  Vpc: {Value: !Ref Network}
+  PublicSubnets: {Value: !Join [',', [!Ref PublicA, !Ref PublicB]]}
+  PrivateSubnets: {Value: !Join [',', [!Ref InternalA, !Ref InternalB]]}
+  RepositoryName: {Value: !Ref Repository}
+  RepositoryArn: {Value: !GetAtt Repository.Arn}
+  RepositoryUri: {Value: !GetAtt Repository.RepositoryUri}

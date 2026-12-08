@@ -1,0 +1,28 @@
+{
+  "version":"synthetic-shifts-2",
+  "retrieved_at":"2026-12-08T16:55:00-05:00",
+  "observation_at":"2026-12-08T16:45:00-05:00",
+  "observation_expires_at":"2026-12-08T19:45:00-05:00",
+  "forecast_window":"2026-12-08T17:00:00-05:00/2026-12-08T19:00:00-05:00",
+  "station_window":"2026-12-01T17:00:00-05:00/2026-12-01T19:00:00-05:00",
+  "listings_date":"2026-12-01",
+  "fields":["station_entries","pedestrian_count","fixed_listings","mobile_listings","observed_trucks","vegetarian_listings","precipitation_pct"],
+  "weather":"Light rain",
+  "rows":{
+    "bryant-park":[3940,null,28,2,5,3,65],
+    "grand-central":[5700,null,47,3,2,5,65],
+    "fifth-avenue":[3940,null,38,null,4,4,65],
+    "livingston":[1040,null,24,null,1,1,65],
+    "schermerhorn":[2420,null,33,null,3,2,65],
+    "jay-street":[2420,null,37,1,3,2,65],
+    "jackson-avenue":[740,null,11,null,2,1,65],
+    "hunters-point":[890,null,13,null,2,1,65],
+    "vernon-boulevard":[1850,null,27,null,4,2,65],
+    "third-avenue":[1230,null,19,null,3,1,65],
+    "brook-avenue":[620,null,14,null,1,0,65],
+    "alexander-avenue":[1230,null,24,null,2,2,65],
+    "richmond-terrace":[null,470,14,null,1,1,65],
+    "stuyvesant-place":[null,380,8,null,2,1,65],
+    "bay-street":[null,430,10,null,null,0,65]
+  }
+}

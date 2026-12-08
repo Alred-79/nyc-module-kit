@@ -1,0 +1,11 @@
+.foodies-live-map { flex:1; width:100%; height:100%; min-height:230px; background:#ede8dc; z-index:0; font-family:DMSans,Arial,sans-serif; }
+.foodies-live-map .leaflet-tile-pane { filter:saturate(.55); }
+.foodies-pin { display:grid; place-items:center; width:34px; height:34px; border:2px solid white; border-radius:50% 50% 50% 4px; transform:rotate(-45deg); background:#254633; box-shadow:0 2px 5px #2225; color:white; }
+.foodies-pin span { transform:rotate(45deg); font:700 14px DMBold,Arial,sans-serif; }
+.foodies-pin.selected { background:#c53a2a; }
+.foodies-pin.blocked { background:#f4d99c; color:#382e18; }
+.foodies-pin-label { text-align:center; font:700 12px DMBold,Arial,sans-serif; color:#283722; line-height:1.4; padding:3px 7px; }
+.foodies-pin-label strong { display:block; color:#ad3223; font-size:11px; }
+.foodies-map-control { position:absolute; z-index:1; top:12px; left:50%; transform:translateX(-50%); background:#fffdfa; border:1px solid #aeb4a2; border-radius:20px; padding:8px 15px; color:#211f1c; font:700 13px DMBold,Arial,sans-serif; cursor:pointer; box-shadow:0 2px 6px #24241a22; }
+.foodies-map-legend,.foodies-map-failure { position:absolute; z-index:1; left:12px; bottom:22px; padding:4px 8px; border:1px solid #c6c7b7; border-radius:5px; font:700 11px DMBold,Arial,sans-serif; color:#283722; background:#fffdf9f2; }
+.foodies-map-failure { bottom:47px; }

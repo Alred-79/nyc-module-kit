@@ -1,0 +1,122 @@
+[
+  {
+    "id": "bryant-park",
+    "name": "Bryant Park South",
+    "latitude": 40.752884,
+    "longitude": -73.983434,
+    "area": "Midtown",
+    "borough": "Manhattan"
+  },
+  {
+    "id": "grand-central",
+    "name": "Grand Central East",
+    "latitude": 40.751148,
+    "longitude": -73.977407,
+    "area": "Midtown",
+    "borough": "Manhattan"
+  },
+  {
+    "id": "fifth-avenue",
+    "name": "Fifth Avenue",
+    "latitude": 40.752514,
+    "longitude": -73.981598,
+    "area": "Midtown",
+    "borough": "Manhattan"
+  },
+  {
+    "id": "livingston",
+    "name": "Livingston Street",
+    "latitude": 40.69103,
+    "longitude": -73.989413,
+    "area": "Downtown Brooklyn",
+    "borough": "Brooklyn"
+  },
+  {
+    "id": "schermerhorn",
+    "name": "Schermerhorn Street",
+    "latitude": 40.689878,
+    "longitude": -73.988302,
+    "area": "Downtown Brooklyn",
+    "borough": "Brooklyn"
+  },
+  {
+    "id": "jay-street",
+    "name": "Jay Street",
+    "latitude": 40.691848,
+    "longitude": -73.987318,
+    "area": "Downtown Brooklyn",
+    "borough": "Brooklyn"
+  },
+  {
+    "id": "jackson-avenue",
+    "name": "Jackson Avenue",
+    "latitude": 40.744667,
+    "longitude": -73.948524,
+    "area": "Long Island City",
+    "borough": "Queens"
+  },
+  {
+    "id": "hunters-point",
+    "name": "Hunters Point Avenue",
+    "latitude": 40.742531,
+    "longitude": -73.949232,
+    "area": "Long Island City",
+    "borough": "Queens"
+  },
+  {
+    "id": "vernon-boulevard",
+    "name": "Vernon Boulevard",
+    "latitude": 40.742737,
+    "longitude": -73.95411,
+    "area": "Long Island City",
+    "borough": "Queens"
+  },
+  {
+    "id": "third-avenue",
+    "name": "Third Avenue",
+    "latitude": 40.811088,
+    "longitude": -73.927296,
+    "area": "Mott Haven",
+    "borough": "Bronx"
+  },
+  {
+    "id": "brook-avenue",
+    "name": "Brook Avenue",
+    "latitude": 40.807562,
+    "longitude": -73.919216,
+    "area": "Mott Haven",
+    "borough": "Bronx"
+  },
+  {
+    "id": "alexander-avenue",
+    "name": "Alexander Avenue",
+    "latitude": 40.810061,
+    "longitude": -73.925144,
+    "area": "Mott Haven",
+    "borough": "Bronx"
+  },
+  {
+    "id": "richmond-terrace",
+    "name": "Richmond Terrace",
+    "latitude": 40.646396,
+    "longitude": -74.078811,
+    "area": "St. George",
+    "borough": "Staten Island"
+  },
+  {
+    "id": "stuyvesant-place",
+    "name": "Stuyvesant Place",
+    "latitude": 40.644082,
+    "longitude": -74.077766,
+    "area": "St. George",
+    "borough": "Staten Island"
+  },
+  {
+    "id": "bay-street",
+    "name": "Bay Street",
+    "latitude": 40.639662,
+    "longitude": -74.075505,
+    "area": "St. George",
+    "borough": "Staten Island"
+  }
+]

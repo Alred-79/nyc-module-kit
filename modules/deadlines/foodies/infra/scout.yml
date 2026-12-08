@@ -1,0 +1,503 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Foodies API, identity, evidence storage and inference in Ohio.
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  PublicSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Two or more public subnets in different AZs, with Internet Gateway routes.
+  AccessMode:
+    Type: String
+    Default: custom-domain
+    AllowedValues: [custom-domain, cloudfront]
+  PrivateSubnets:
+    Type: String
+    Default: ''
+    Description: For cloudfront mode, comma-separated private ALB subnet IDs matching both task AZs.
+  CloudFrontPrefixListId:
+    Type: String
+    Default: ''
+    Description: Regional ID of com.amazonaws.global.cloudfront.origin-facing (IPv4).
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: Issued regional ACM certificate for your custom-domain API hostname.
+  Image:
+    Type: String
+    Description: Full URI of the linux/amd64 container image in private ECR.
+  RepositoryArn:
+    Type: String
+    Description: ARN of the ECR repository containing Image.
+  BedrockModelId:
+    Type: String
+    Description: Tool-capable Converse model ID or inference profile ID enabled for this account.
+  BedrockResources:
+    Type: CommaDelimitedList
+    Description: Exact invokable ARNs (include destination foundation-model ARNs for an inference profile).
+  BrowserOrigin:
+    Type: String
+    Default: ''
+    Description: HTTPS origin of the optional web client.
+  AlarmTopicArn:
+    Type: String
+    Default: ''
+    Description: Optional regional SNS topic for alarm notifications.
+  WeatherUserAgent:
+    Type: String
+    Description: Application name and a monitored operator contact for requests to api.weather.gov.
+  SocrataSecretArn:
+    Type: String
+    Default: ''
+    Description: Optional Secrets Manager ARN containing the Socrata app token as a plain string.
+  EnableOCR:
+    Type: String
+    AllowedValues: ['0', '1']
+    Default: '0'
+  MapKeyExpiry:
+    Type: String
+    Default: ''
+    Description: Optional UTC expiry for a public, map-render-only Amazon Location key. Empty disables it.
+Rules:
+  PhoneNetwork:
+    RuleCondition: !Equals [!Ref AccessMode, cloudfront]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref PrivateSubnets, '']]
+        AssertDescription: Supply two private ALB subnets for the VPC origin.
+      - Assert: !Not [!Equals [!Ref CloudFrontPrefixListId, '']]
+        AssertDescription: Supply the CloudFront origin-facing prefix list in Ohio.
+  CustomCertificate:
+    RuleCondition: !Equals [!Ref AccessMode, custom-domain]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref CertificateArn, '']]
+        AssertDescription: Supply the regional API hostname certificate.
+  Ohio:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', us-east-2]
+        AssertDescription: Deploy this application in us-east-2.
+Conditions:
+  IsPhone: !Equals [!Ref AccessMode, cloudfront]
+  UsePrivateSubnets: !And [!Condition IsPhone, !Not [!Equals [!Ref PrivateSubnets, '']]]
+  HasBrowserAccess: !Or [!Condition IsPhone, !Condition HasBrowser]
+  HasBrowser: !Not [!Equals [!Ref BrowserOrigin, '']]
+  HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, '']]
+  HasToken: !Not [!Equals [!Ref SocrataSecretArn, '']]
+  OCR: !Equals [!Ref EnableOCR, '1']
+  Maps: !Not [!Equals [!Ref MapKeyExpiry, '']]
+Resources:
+  Records:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+        - {AttributeName: qpk, AttributeType: S}
+        - {AttributeName: due, AttributeType: N}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      GlobalSecondaryIndexes:
+        - IndexName: queue
+          KeySchema:
+            - {AttributeName: qpk, KeyType: HASH}
+            - {AttributeName: due, KeyType: RANGE}
+          Projection: {ProjectionType: KEYS_ONLY}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+  Snapshots:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration: {Status: Enabled}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  Uploads:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: ExpireRaw, Status: Enabled, Prefix: 'uploads/', ExpirationInDays: 1}
+      CorsConfiguration: !If
+        - HasBrowserAccess
+        - CorsRules:
+            - AllowedHeaders: ['*']
+              AllowedMethods: [POST]
+              AllowedOrigins:
+                - !If [IsPhone, !Sub 'https://${PhoneDistribution.DomainName}', !Ref 'AWS::NoValue']
+                - !If [HasBrowser, !Ref BrowserOrigin, !Ref 'AWS::NoValue']
+              MaxAge: 300
+        - !Ref AWS::NoValue
+  Users:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      UserPoolTier: LITE
+      UsernameConfiguration: {CaseSensitive: false}
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Users
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AccessTokenValidity: 1
+      IdTokenValidity: 1
+      TokenValidityUnits: {AccessToken: hours, IdToken: hours, RefreshToken: days}
+  MapKey:
+    Type: AWS::Location::APIKey
+    Condition: Maps
+    Properties:
+      KeyName: !Sub '${AWS::StackName}-render'
+      ExpireTime: !Ref MapKeyExpiry
+      Restrictions:
+        AllowActions: ['geo-maps:GetTile']
+        AllowResources: [!Sub 'arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default']
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+  WorkerErrorFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '?job_failed ?queue_poll_failed ?lease_renewal_failed ?explanation_unavailable ?comparison_unavailable'
+      MetricTransformations:
+        - MetricNamespace: !Sub 'CurbsideScout/${AWS::StackName}'
+          MetricName: WorkerErrors
+          MetricValue: '1'
+          DefaultValue: 0
+  WorkerErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Worker processing, lease, queue or explanation failed.
+      Namespace: !Sub 'CurbsideScout/${AWS::StackName}'
+      MetricName: WorkerErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref 'AWS::NoValue']
+  ApiErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The HTTP target returned server errors.
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+        - {Name: LoadBalancer, Value: !GetAtt Balancer.LoadBalancerFullName}
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref 'AWS::NoValue']
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: pull-and-log
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: 'ecr:GetAuthorizationToken', Resource: '*'}
+              - Effect: Allow
+                Action: ['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer', 'ecr:BatchCheckLayerAvailability']
+                Resource: !Ref RepositoryArn
+              - Effect: Allow
+                Action: ['logs:CreateLogStream', 'logs:PutLogEvents']
+                Resource: !GetAtt Logs.Arn
+              - !If
+                - HasToken
+                - {Effect: Allow, Action: 'secretsmanager:GetSecretValue', Resource: !Ref SocrataSecretArn}
+                - !Ref AWS::NoValue
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: operate-scout
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:Query']
+                Resource: [!GetAtt Records.Arn, !Sub '${Records.Arn}/index/queue']
+              - Effect: Allow
+                Action: ['bedrock:InvokeModel', 'bedrock:GetInferenceProfile']
+                Resource: !Ref BedrockResources
+              - !If
+                - OCR
+                - {Effect: Allow, Action: 'textract:DetectDocumentText', Resource: '*'}
+                - !Ref AWS::NoValue
+              - !If
+                - OCR
+                - Effect: Allow
+                  Action: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject']
+                  Resource: !Sub '${Uploads.Arn}/uploads/*'
+                - !Ref AWS::NoValue
+  Cluster:
+    Type: AWS::ECS::Cluster
+  LoadBalancerGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Foodies API ingress
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - !If
+          - IsPhone
+          - {IpProtocol: tcp, FromPort: 80, ToPort: 80, SourcePrefixListId: !Ref CloudFrontPrefixListId}
+          - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  TaskGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: App reachable only from the load balancer
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8000
+          ToPort: 8000
+          SourceSecurityGroupId: !Ref LoadBalancerGroup
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: !If [IsPhone, internal, internet-facing]
+      LoadBalancerAttributes:
+        - {Key: idle_timeout.timeout_seconds, Value: '135'}
+      Type: application
+      Subnets: !If [UsePrivateSubnets, !Split [',', !Ref PrivateSubnets], !Ref PublicSubnets]
+      SecurityGroups: [!Ref LoadBalancerGroup]
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 8000
+      Protocol: HTTP
+      TargetType: ip
+      VpcId: !Ref Vpc
+      HealthCheckPath: /health
+      TargetGroupAttributes:
+        - {Key: deregistration_delay.timeout_seconds, Value: '30'}
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Balancer
+      Port: !If [IsPhone, 80, 443]
+      Protocol: !If [IsPhone, HTTP, HTTPS]
+      SslPolicy: !If [IsPhone, !Ref 'AWS::NoValue', ELBSecurityPolicy-TLS13-1-2-2021-06]
+      Certificates: !If [IsPhone, !Ref 'AWS::NoValue', [{CertificateArn: !Ref CertificateArn}]]
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Targets}]
+  PhoneAssets:
+    Type: AWS::S3::Bucket
+    Condition: IsPhone
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  PhoneAssetAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: IsPhone
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-phone'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  PhoneApiOrigin:
+    Type: AWS::CloudFront::VpcOrigin
+    Condition: IsPhone
+    DependsOn: Listener
+    Properties:
+      VpcOriginEndpointConfig:
+        Arn: !Ref Balancer
+        Name: !Sub '${AWS::StackName}-api'
+        HTTPPort: 80
+        OriginProtocolPolicy: http-only
+  PhoneRoutes:
+    Type: AWS::CloudFront::Function
+    Condition: IsPhone
+    Properties:
+      Name: !Sub '${AWS::StackName}-routes'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serve Expo Router paths through the web entry point.
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var path = request.uri;
+          if (!path.startsWith('/assets/') && !path.startsWith('/_expo/') &&
+              path.lastIndexOf('.') <= path.lastIndexOf('/')) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+  PhoneDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: IsPhone
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub '${AWS::StackName} Expo and private API'
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        ViewerCertificate: {CloudFrontDefaultCertificate: true}
+        Origins:
+          - Id: web
+            DomainName: !GetAtt PhoneAssets.RegionalDomainName
+            OriginAccessControlId: !GetAtt PhoneAssetAccess.Id
+            S3OriginConfig: {OriginAccessIdentity: ''}
+          - Id: api
+            DomainName: !GetAtt Balancer.DNSName
+            VpcOriginConfig:
+              VpcOriginId: !GetAtt PhoneApiOrigin.Id
+              OriginReadTimeout: 120
+        DefaultCacheBehavior:
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt PhoneRoutes.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /v1/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - PathPattern: /health
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+        CustomErrorResponses:
+          - {ErrorCode: 403, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 404, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 500, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 502, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 503, ErrorCachingMinTTL: 0}
+          - {ErrorCode: 504, ErrorCachingMinTTL: 0}
+  PhoneAssetPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: IsPhone
+    Properties:
+      Bucket: !Ref PhoneAssets
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${PhoneAssets.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${PhoneDistribution}'
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: '512'
+      Memory: '2048'
+      TaskRoleArn: !GetAtt AppRole.Arn
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: api
+          Essential: true
+          Image: !Ref Image
+          PortMappings: [{ContainerPort: 8000, Protocol: tcp}]
+          Environment:
+            - {Name: SCOUT_MODE, Value: live}
+            - {Name: AWS_REGION, Value: !Ref 'AWS::Region'}
+            - {Name: SCOUT_TABLE, Value: !Ref Records}
+            - {Name: SCOUT_UPLOAD_BUCKET, Value: !Ref Uploads}
+            - {Name: SCOUT_TEXTRACT, Value: !Ref EnableOCR}
+            - {Name: SCOUT_CORS_ORIGINS, Value: !Ref BrowserOrigin}
+            - {Name: COGNITO_POOL_ID, Value: !Ref Users}
+            - {Name: COGNITO_CLIENT_ID, Value: !Ref Client}
+            - {Name: BEDROCK_MODEL_ID, Value: !Ref BedrockModelId}
+            - {Name: NWS_USER_AGENT, Value: !Ref WeatherUserAgent}
+          Secrets: !If
+            - HasToken
+            - [{Name: SOCRATA_APP_TOKEN, ValueFrom: !Ref SocrataSecretArn}]
+            - !Ref AWS::NoValue
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref Logs
+              awslogs-region: !Ref 'AWS::Region'
+              awslogs-stream-prefix: scout
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: Listener
+    Properties:
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref Task
+      DesiredCount: 1
+      LaunchType: FARGATE
+      HealthCheckGracePeriodSeconds: 90
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker: {Enable: true, Rollback: true}
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          SecurityGroups: [!Ref TaskGroup]
+          Subnets: !Ref PublicSubnets
+      LoadBalancers:
+        - {ContainerName: api, ContainerPort: 8000, TargetGroupArn: !Ref Targets}
+Outputs:
+  WebBucket: {Condition: IsPhone, Value: !Ref PhoneAssets}
+  DistributionId: {Condition: IsPhone, Value: !Ref PhoneDistribution}
+  PhoneUrl: {Condition: IsPhone, Value: !Sub 'https://${PhoneDistribution.DomainName}'}
+  LoadBalancerDNS: {Value: !GetAtt Balancer.DNSName}
+  ApiLogs: {Value: !Ref Logs}
+  EcsCluster: {Value: !Ref Cluster}
+  EcsService: {Value: !GetAtt Service.Name}
+  PoolId: {Value: !Ref Users}
+  ClientId: {Value: !Ref Client}
+  SnapshotsBucket: {Value: !Ref Snapshots}
+  MapKeyName: {Condition: Maps, Value: !Ref MapKey}

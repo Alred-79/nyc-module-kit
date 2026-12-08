@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Foodies",
+    "slug": "foodies",
+    "scheme": [
+      "foodies",
+      "curbsidescout"
+    ],
+    "version": "1.0.0",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "org.blueprint.curbside",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "org.blueprint.curbside"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "expo-document-picker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Find the nearest NYC pilot area using your foreground location."
+        }
+      ],
+      "@maplibre/maplibre-react-native"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "icon": "./assets/icon.png"
+  }
+}

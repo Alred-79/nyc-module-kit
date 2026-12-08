@@ -1,0 +1,17 @@
+[
+  {"id":"bryant-park","name":"Bryant Park South","street":"W 40th St between Fifth and Sixth","area":"Midtown","borough":"Manhattan","latitude":40.752884,"longitude":-73.983434,"station":"42 St–Bryant Park","station_id":"609"},
+  {"id":"grand-central","name":"Grand Central East","street":"E 41st St between Park and Lexington","area":"Midtown","borough":"Manhattan","latitude":40.751148,"longitude":-73.977407,"station":"Grand Central–42 St","station_id":"610"},
+  {"id":"fifth-avenue","name":"Fifth Avenue","street":"Fifth Ave between 40th and 41st","area":"Midtown","borough":"Manhattan","latitude":40.752514,"longitude":-73.981598,"station":"42 St–Bryant Park","station_id":"609"},
+  {"id":"livingston","name":"Livingston Street","street":"Livingston St near Boerum Pl","area":"Downtown Brooklyn","borough":"Brooklyn","latitude":40.69103,"longitude":-73.989413,"station":"Borough Hall","station_id":"620"},
+  {"id":"schermerhorn","name":"Schermerhorn Street","street":"Schermerhorn St near Smith St","area":"Downtown Brooklyn","borough":"Brooklyn","latitude":40.689878,"longitude":-73.988302,"station":"Jay St–MetroTech","station_id":"636"},
+  {"id":"jay-street","name":"Jay Street","street":"Jay St between Fulton and Willoughby","area":"Downtown Brooklyn","borough":"Brooklyn","latitude":40.691848,"longitude":-73.987318,"station":"Jay St–MetroTech","station_id":"636"},
+  {"id":"jackson-avenue","name":"Jackson Avenue","street":"Jackson Ave near 21st St","area":"Long Island City","borough":"Queens","latitude":40.744667,"longitude":-73.948524,"station":"21 St","station_id":"282"},
+  {"id":"hunters-point","name":"Hunters Point Avenue","street":"49th Ave near 21st St","area":"Long Island City","borough":"Queens","latitude":40.742531,"longitude":-73.949232,"station":"Hunters Point Av","station_id":"463"},
+  {"id":"vernon-boulevard","name":"Vernon Boulevard","street":"Vernon Blvd near 50th Ave","area":"Long Island City","borough":"Queens","latitude":40.742737,"longitude":-73.95411,"station":"Vernon Blvd–Jackson Av","station_id":"464"},
+  {"id":"third-avenue","name":"Third Avenue","street":"Third Ave near E 138th St","area":"Mott Haven","borough":"Bronx","latitude":40.811088,"longitude":-73.927296,"station":"3 Av–138 St","station_id":"377"},
+  {"id":"brook-avenue","name":"Brook Avenue","street":"Brook Ave near E 138th St","area":"Mott Haven","borough":"Bronx","latitude":40.807562,"longitude":-73.919216,"station":"Brook Av","station_id":"376"},
+  {"id":"alexander-avenue","name":"Alexander Avenue","street":"Alexander Ave near E 138th St","area":"Mott Haven","borough":"Bronx","latitude":40.810061,"longitude":-73.925144,"station":"3 Av–138 St","station_id":"377"},
+  {"id":"richmond-terrace","name":"Richmond Terrace","street":"Richmond Terrace at Stuyvesant Pl","area":"St. George","borough":"Staten Island","latitude":40.646396,"longitude":-74.078811,"station":null,"station_id":null},
+  {"id":"stuyvesant-place","name":"Stuyvesant Place","street":"Stuyvesant Pl near Wall St","area":"St. George","borough":"Staten Island","latitude":40.644082,"longitude":-74.077766,"station":null,"station_id":null},
+  {"id":"bay-street","name":"Bay Street","street":"Bay St near Slosson Ter","area":"St. George","borough":"Staten Island","latitude":40.639662,"longitude":-74.075505,"station":null,"station_id":null}
+]
