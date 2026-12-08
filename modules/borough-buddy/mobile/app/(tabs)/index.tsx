@@ -81,7 +81,7 @@ export default function HomeScreen() {
             {me.data?.firstName ? `Hi, ${me.data.firstName}` : 'Hi, neighbor'}
           </AppText>
           <AppText variant="caption" tone="muted">
-            East Village pilot · free public places only
+            New Brunswick pilot · free public places only
           </AppText>
         </View>
         <Button

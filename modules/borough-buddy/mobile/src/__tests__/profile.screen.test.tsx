@@ -53,10 +53,10 @@ describe('Profile editing', () => {
     );
 
     await fireEvent.press(screen.getByTestId('profile-area-edit'));
-    await fireEvent.press(screen.getByTestId('area-cooper_square'));
+    await fireEvent.press(screen.getByTestId('area-feaster_park'));
     await fireEvent.press(screen.getByTestId('profile-area-save'));
     await waitFor(() =>
-      expect(screen.getByTestId('profile-area-summary')).toHaveTextContent('Cooper Square'),
+      expect(screen.getByTestId('profile-area-summary')).toHaveTextContent('Near Feaster Park'),
     );
 
     await simulateReload();
@@ -65,7 +65,7 @@ describe('Profile editing', () => {
     expect(await screen.findByTestId('profile-walk-summary')).toHaveTextContent('Up to 20 min');
     expect(screen.getByTestId('profile-interests-summary')).toHaveTextContent(/Board games/);
     expect(screen.getByTestId('profile-availability-summary')).toHaveTextContent(/Monday evening/);
-    expect(screen.getByTestId('profile-area-summary')).toHaveTextContent('Cooper Square');
+    expect(screen.getByTestId('profile-area-summary')).toHaveTextContent('Near Feaster Park');
   }, 20_000);
 
   it('uses the onboarding rules and does not save invalid edits', async () => {
@@ -104,8 +104,8 @@ describe('Profile editing', () => {
     const devonRow = await screen.findByTestId(`block-${devon}`);
     expect(within(devonRow).getByText('Devon')).toBeOnTheScreen();
 
-    // Devon lives "Around Tompkins Square" and is free Thursday evenings; Maya is neither.
-    expect(screen.queryByText(/Around Tompkins Square/)).toBeNull();
+    // Devon lives in "Fifth Ward" and is free Thursday evenings; Maya is neither.
+    expect(screen.queryByText(/Fifth Ward/)).toBeNull();
     expect(screen.queryByText(/Thursday evening/)).toBeNull();
     expect(screen.queryByText(/demo\.boroughbuddy\.test/)).toBeNull();
     expect(screen.queryByTestId(`block-${maya}`)).toBeNull();

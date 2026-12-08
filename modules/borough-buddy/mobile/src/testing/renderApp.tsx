@@ -56,7 +56,7 @@ export async function signUpNewUser(email: string) {
 export const onboardedAnswers: UpdateProfileInput = {
   firstName: 'Ana',
   ageEligible22To35: true,
-  area: 'st_marks',
+  area: 'college_avenue',
   interests: ['board_games', 'photography'],
   availability: [{ day: 'sat', block: 'morning' }],
   currentHobbies: 'Reading and hiking',

@@ -25,7 +25,7 @@ describe('onboarding screens', () => {
     await screen.findByTestId('onboarding-neighborhood');
     await pressContinue();
     expect(await screen.findByText('Pick the area closest to you.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByTestId('area-st_marks'));
+    await fireEvent.press(screen.getByTestId('area-college_avenue'));
     await pressContinue();
 
     // 3. Interests
@@ -92,7 +92,7 @@ describe('onboarding screens', () => {
     expect(await screen.findByText('Not enough people nearby yet')).toBeOnTheScreen();
     expect(await api.getMe()).toMatchObject({
       firstName: 'Ana',
-      area: 'st_marks',
+      area: 'college_avenue',
       interests: ['board_games', 'photography'],
       availability: [{ day: 'sat', block: 'morning' }],
       currentHobbies: 'Reading and hiking',

@@ -52,7 +52,7 @@ describe('logger', () => {
     const out = sanitizeLogFields({
       email: 'maya@example.com',
       firstName: 'Maya',
-      area: 'alphabet_city',
+      area: 'downtown',
       availability: [{ day: 'sat' }],
       accessToken: 'secret',
       homeLat: 40.72,

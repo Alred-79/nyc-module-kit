@@ -55,7 +55,7 @@ export default function IdentityStep() {
           render={({ field }) => (
             <SwitchRow
               label="I’m between 22 and 35"
-              description="The East Village pilot is for renters aged 22–35. We never ask for or show your exact age."
+              description="The New Brunswick pilot is for renters aged 22–35. We never ask for or show your exact age."
               value={field.value}
               onValueChange={field.onChange}
               testID="onboarding-age-eligible"

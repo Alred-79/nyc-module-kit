@@ -10,12 +10,12 @@ const IsoDateTime = z.iso.datetime({ offset: true });
 // ---------- Enums & primitives ----------
 
 export const NeighborhoodAreaSchema = z.enum([
-  'alphabet_city',
-  'tompkins_square',
-  'st_marks',
-  'astor_place',
-  'cooper_square',
-  'east_village_north',
+  'downtown',
+  'fifth_ward',
+  'college_avenue',
+  'riverfront',
+  'feaster_park',
+  'buccleuch',
 ]);
 export type NeighborhoodArea = z.infer<typeof NeighborhoodAreaSchema>;
 
@@ -274,12 +274,12 @@ export const personalizationLabels = {
 export type PersonalizationField = keyof typeof personalizationQuestions;
 
 export const neighborhoodAreaLabels: Record<NeighborhoodArea, string> = {
-  alphabet_city: 'Alphabet City',
-  tompkins_square: 'Around Tompkins Square',
-  st_marks: 'St. Marks Place',
-  astor_place: 'Astor Place',
-  cooper_square: 'Cooper Square',
-  east_village_north: 'North East Village (11th–14th St)',
+  downtown: 'Downtown',
+  fifth_ward: 'Fifth Ward',
+  college_avenue: 'College Avenue',
+  riverfront: 'Raritan riverfront',
+  feaster_park: 'Near Feaster Park',
+  buccleuch: 'Near Buccleuch Park',
 };
 
 export const interestLabels: Record<InterestTag, string> = {
