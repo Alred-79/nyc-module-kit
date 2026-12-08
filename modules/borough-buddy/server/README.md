@@ -43,19 +43,26 @@ pnpm dev          # http://localhost:8000 (watch mode)
 
 ## Environment
 
-`.env` (already provided; see `.env.example`):
+Copy `.env.example` to `.env` (never commit `.env`; it is git-ignored):
 
 ```
 DATABASE_URL="file:./dev.db"
 PORT=8000
+# Planner model, optional. AWS Bedrock is used when a model id and AWS credentials are set:
+BOROUGH_BUDDY_BEDROCK_MODEL=""   # e.g. us.amazon.nova-lite-v1:0
+AWS_BEARER_TOKEN_BEDROCK=""      # or AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, or AWS_PROFILE
+AWS_REGION="us-east-2"
+# Otherwise OpenRouter:
 OPENROUTER_API_KEY=""
 OPENROUTER_MODEL="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
 ```
 
 `DATABASE_URL` is resolved relative to `prisma/`, so the database lives at `prisma/dev.db`.
-`OPENROUTER_API_KEY` is required by `POST /getEventRecommendations`; without it that route returns
-`503`. `OPENROUTER_MODEL` defaults to `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`; set it
-to any tool-calling model slug that your OpenRouter guardrails allow.
+The planner agents (Deep Agents) use **AWS Bedrock** when `BOROUGH_BUDDY_BEDROCK_MODEL` and AWS
+credentials are set; every Bedrock call carries `requestMetadata.module=borough-buddy`. Otherwise
+they use OpenRouter (`OPENROUTER_API_KEY`, any tool-calling `OPENROUTER_MODEL`). With neither,
+`POST /getEventRecommendations` returns `503`, and `POST /groups/form` with `agent: true` falls
+back to the matcher's choice and the rule-based planner.
 
 To use Postgres instead: change `provider` in `prisma/schema.prisma` to `postgresql`, point
 `DATABASE_URL` at your server, and run `pnpm db:push` again. User interests, event tags, and place
@@ -173,6 +180,12 @@ Past groupmates may join a fresh mix, but an entire existing group is never recr
   group the caller is in and include its id, shared tags/slots, candidate place ids and size.
   With `persist: true`, plan that event afterwards with
   `POST /getEventRecommendations { groupId }`.
+- `POST /groups/form` `{ "agent": true }` runs the same matcher, then the agent may only
+  choose, name and explain one of the rule-passing cohorts and draft its first meetup. If a
+  model fails or none is configured, the matcher's top cohort and the rule-based planner
+  (`src/agent/rulesPlanner.ts`) are used. The group is saved; the server log says who decided.
+- Demo data: `pnpm db:seed && pnpm db:seed:neighbours` adds 10 made-up neighbours with no
+  groups, so the pool reaches 15 and a fresh group forms with Maya.
 - The model receives only group size, shared interest tags and shared day-parts. The server
   attaches event/group IDs and lifecycle state after validating the model response.
 - `pnpm test` runs the tests, including a parity check against `matching.py` output.
