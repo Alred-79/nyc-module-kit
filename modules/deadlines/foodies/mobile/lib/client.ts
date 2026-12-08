@@ -229,13 +229,14 @@ export async function runJob(
   request: Shift | Finding,
   stage: (s: string) => void
 ): Promise<Report> {
-  stage('Queueing request…');
-  const { id } = await requestApi<{ id: string }>(
+  stage(kind === 'compliance' ? 'Checking NYC guidance…' : 'Queueing request…');
+  const { id, status } = await requestApi<{ id: string; status: string }>(
     '/v1/' + kind + '-jobs',
     'POST',
     request,
     { 'Idempotency-Key': randomUUID() }
   );
+  if (status === 'completed') return requestApi('/v1/reports/' + id);
   for (let i = 0; i < 160; i++) {
     const job = await requestApi<{
       status: string;

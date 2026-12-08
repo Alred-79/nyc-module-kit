@@ -112,7 +112,7 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
             return {"count": count + 1, "expires": (hour + 2) * 3600}
         change(store, pk, f"budget#{action}#{hour}", increment)
 
-    def submit(pk, kind, payload, key):
+    def submit(pk, kind, payload, key, *, prepare=None):
         stable = json.dumps(payload, sort_keys=True, ensure_ascii=False)
         digest = hashlib.sha256(stable.encode()).hexdigest()
         job_id = hashlib.sha256(key.encode()).hexdigest()[:32] if key else uuid4().hex
@@ -122,10 +122,14 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
             job = {"id": job_id, "kind": kind, "request": payload, "digest": digest,
                    "created_at": timestamp(), "status": "queued", "stage": "Queued",
                    "report_id": None, "error": None, "due": int(time.time())}
+            if prepare:
+                job.update(facts=prepare(), status="completed", stage="Checklist guidance ready", report_id=job_id)
+                job.pop("due")
             try:
                 store.put(pk, sk, job, 0)
-                worker.wake.set()
-                return {"id": job_id, "status": "queued"}
+                if job["status"] == "queued":
+                    worker.wake.set()
+                return {"id": job_id, "status": job["status"]}
             except Conflict:
                 pass
         job = store.get(pk, sk)[1]
@@ -152,7 +156,14 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
                 raise HTTPException(404, "Upload not found")
             if "fields" not in entry:
                 raise HTTPException(409, "Extract the upload and confirm its fields first")
-        return submit(pk, "compliance", payload, key)
+        if mode != "live":
+            return submit(pk, "compliance", payload, key)
+        from .domain import compliance as match_finding
+
+        def prepare():
+            return {**match_finding(payload, mode=mode), "planner": {"source": "rules"}}
+
+        return submit(pk, "compliance", payload, key, prepare=prepare)
 
     def owned_job(pk, job_id):
         job = store.get(pk, "job#" + job_id)[1]
@@ -269,7 +280,7 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
         store.put(pk, "obs#" + obs_id, {**value, "id": obs_id, "expires": int(body.expires_at.timestamp())}, 0)
         return {"id": obs_id, **value}
 
-    mount_uploads(app, store, identity, mode, bucket, s3, textract)
+    mount_uploads(app, store, identity, mode, bucket, s3, textract, budget)
     return app
 
 

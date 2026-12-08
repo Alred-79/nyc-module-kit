@@ -1046,6 +1046,8 @@ def compliance(finding, mode="fixture"):
         return report
     lookup = code or TEXT_FINDINGS.get(text.casefold(), text.upper())
     lookup = lookup.removeprefix("0")
+    if lookup == "5D+":
+        lookup = "5D"
     if lookup not in FINDINGS:
         report.update(
             status="unknown",

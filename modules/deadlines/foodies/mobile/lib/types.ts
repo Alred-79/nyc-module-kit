@@ -91,7 +91,7 @@ export type Candidate = {
   restriction_evidence_ids?: string[];
 };
 export type PlannerSource = {
-  source: 'bedrock' | 'fixture' | 'fallback';
+  source: 'bedrock' | 'fixture' | 'fallback' | 'rules';
   model_id?: string;
   region?: string;
   request_id?: string;

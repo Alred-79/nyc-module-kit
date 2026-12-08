@@ -21,7 +21,7 @@ def extract_fields(lines):
             "text": "", "requires_confirmation": True}
 
 
-def mount_uploads(app, store, identity, mode, bucket, s3, textract):
+def mount_uploads(app, store, identity, mode, bucket, s3, textract, budget):
     def record(pk, upload_id):
         rev, entry = store.get(pk, "upload#" + upload_id)
         if not entry or entry["expires"] <= time.time():
@@ -34,6 +34,7 @@ def mount_uploads(app, store, identity, mode, bucket, s3, textract):
             raise HTTPException(422, "Fixture mode accepts the synthetic notice. Live mode accepts JPEG or PNG.")
         if mode == "live" and not textract:
             raise HTTPException(503, "Document processing is disabled. Enter the notice code manually.")
+        budget(pk, "uploads", 20)
         upload_id = uuid4().hex
         key = f"uploads/{pk}/{upload_id}"
         post = {}
@@ -78,6 +79,7 @@ def mount_uploads(app, store, identity, mode, bucket, s3, textract):
                 signature = b"\xff\xd8\xff" if entry["type"] == "image/jpeg" else b"\x89PNG\r\n\x1a\n"
                 if len(data) != entry["size"] or not data.startswith(signature):
                     raise HTTPException(422, "Invalid image")
+                budget(pk, "ocr", 20)
                 result = textract.detect_document_text(Document={"Bytes": data})
                 fields = extract_fields(b["Text"] for b in result["Blocks"] if b["BlockType"] == "LINE")
             except (BotoCoreError, ClientError):
