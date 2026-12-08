@@ -3,7 +3,7 @@
     "name": "Borough Buddy",
     "slug": "borough-buddy",
     "scheme": "boroughbuddy",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,9 +13,14 @@
       "backgroundColor": "#FBF7F0"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.boroughbuddy.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.boroughbuddy.app",
       "adaptiveIcon": {
         "backgroundColor": "#FBF7F0",
         "foregroundImage": "./assets/android-icon-foreground.png",
