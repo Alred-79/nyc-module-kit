@@ -76,8 +76,8 @@ export default function SignInScreen() {
       <View style={styles.hero}>
         <AppText variant="display">Borough Buddy</AppText>
         <AppText tone="muted">
-          Meet a small group of neighbors who live a short walk away, at free public places in the
-          East Village.
+          Meet a small group of neighbors who live a short walk away, at free public places in New
+          Brunswick, NJ.
         </AppText>
       </View>
 
@@ -162,7 +162,7 @@ export default function SignInScreen() {
         <>
           <SectionHeader
             title="Try a demo resident"
-            subtitle="Made-up East Village neighbors for the hackathon demo."
+            subtitle="Made-up New Brunswick neighbors for the hackathon demo."
           />
           {demoAccounts.isLoading ? <LoadingState message="Loading demo residents…" /> : null}
           {demoAccounts.isError ? <ErrorState onRetry={() => demoAccounts.refetch()} /> : null}

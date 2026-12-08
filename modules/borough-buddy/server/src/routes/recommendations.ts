@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { plannerModelConfigured } from '../agent/model';
 import { planEvent } from '../agent/planner';
 import { requireUser } from '../auth';
 import { prisma } from '../db';
@@ -21,7 +22,7 @@ router.post(
 
     if (!parsed.success) throw badRequest('groupId is required.');
 
-    if (!process.env.OPENROUTER_API_KEY) {
+    if (!plannerModelConfigured()) {
       throw serviceUnavailable('The event planner is not configured.');
     }
 

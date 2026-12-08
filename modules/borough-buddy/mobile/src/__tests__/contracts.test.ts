@@ -71,7 +71,7 @@ describe('seed data', () => {
 
   it('includes every required venue type and no coordinates', () => {
     const types = new Set(VENUES.map((v) => v.type));
-    for (const type of ['park', 'plaza', 'pops', 'community_garden', 'library'] as const) {
+    for (const type of ['park', 'community_garden', 'library'] as const) {
       expect(types.has(type)).toBe(true);
     }
     const keys = collectKeys(VENUES);
@@ -162,7 +162,7 @@ describe('contract rules', () => {
         id: 'usr_a',
         firstName: 'Ana',
         sharedInterests: [],
-        area: 'st_marks',
+        area: 'college_avenue',
       }).success,
     ).toBe(false);
   });

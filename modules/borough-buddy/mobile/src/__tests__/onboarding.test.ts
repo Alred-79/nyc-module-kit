@@ -14,7 +14,7 @@ const answered = {
   ...empty,
   firstName: 'Ana',
   ageEligible22To35: true,
-  area: 'st_marks' as const,
+  area: 'college_avenue' as const,
   interests: ['board_games' as const, 'photography' as const],
   availability: [{ day: 'sat' as const, block: 'morning' as const }],
   currentHobbies: 'Reading and hiking',

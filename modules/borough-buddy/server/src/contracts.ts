@@ -11,12 +11,12 @@ const IsoDateTime = z.iso.datetime({ offset: true });
 // ---------- Enums & primitives ----------
 
 export const NeighborhoodAreaSchema = z.enum([
-  'alphabet_city',
-  'tompkins_square',
-  'st_marks',
-  'astor_place',
-  'cooper_square',
-  'east_village_north',
+  'downtown',
+  'fifth_ward',
+  'college_avenue',
+  'riverfront',
+  'feaster_park',
+  'buccleuch',
 ]);
 export type NeighborhoodArea = z.infer<typeof NeighborhoodAreaSchema>;
 

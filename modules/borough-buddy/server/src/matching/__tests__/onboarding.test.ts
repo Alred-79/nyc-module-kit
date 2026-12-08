@@ -10,7 +10,7 @@ function user(id: string, over: Partial<MatchableUser> & { isDemo?: boolean } = 
     ageEligible22To35: true,
     onboardingCompleted: true,
     meetupInviteConsent: true,
-    area: 'tompkins_square',
+    area: 'fifth_ward',
     availability: JSON.stringify([{ day: 'sat', block: 'morning' }, { day: 'sun', block: 'morning' }]),
     preferredGroupSize: 6,
     maxWalkMinutes: 10,

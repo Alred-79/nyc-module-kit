@@ -1,6 +1,6 @@
 # Borough Buddy — mobile app
 
-Expo (managed) + Expo Router app for the East Village pilot: sign-up, one-question-per-screen
+Expo (managed) + Expo Router app for the New Brunswick, NJ pilot: sign-up, one-question-per-screen
 onboarding, Home with meetup invitations, meetup and venue details, Groups/Messages shells, and Profile with preferences,
 privacy and safety controls. It runs standalone against a typed mock backend, and switches to a
 real API with one env flag.
@@ -174,7 +174,7 @@ Screen tests render the real `app/` routes via `src/testing/renderApp.tsx`. `jes
 - **Pausing invitations** hides the whole Home feed in the mock, including meetups the user had
   already accepted. Whether accepted meetups should stay visible is an open product question.
 - **Verified on web only** (desktop and a 390×844 viewport). Not yet run on a device or in Expo Go.
-- 8 seeded venues vs the spec's 15–25; Stuyvesant Square Park is just outside the East Village.
+- 8 seeded venues (the curator-verified New Brunswick places from `../venues.json`) vs the spec's 15–25.
 - Tabs are text-only (no icon set installed). Single-choice chips are announced as checkboxes.
 - Onboarding keeps its resume pointer on the device, not the backend.
 - Mock IDs and tokens aren't UUIDv7 or cryptographically random.

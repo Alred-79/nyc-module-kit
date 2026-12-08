@@ -143,7 +143,7 @@ describe('privacy of mock payloads', () => {
       sanitizeLogFields({
         userId: 'usr_maya',
         email: 'maya@example.com',
-        area: 'alphabet_city',
+        area: 'downtown',
         availability: [{ day: 'sat', block: 'morning' }],
         details: 'report text',
         blockedUserId: 'usr_devon',

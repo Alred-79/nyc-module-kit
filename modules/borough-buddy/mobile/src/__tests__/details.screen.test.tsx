@@ -17,8 +17,8 @@ it('opens the meetup from Home, records an explicit RSVP, and shows the public v
   expect(await screen.findByText('You’re going')).toBeOnTheScreen();
   expect((await api.getMeetupById(id)).userRsvpStatus).toBe('accepted');
 
-  await fireEvent.press(screen.getByRole('link', { name: /Venue: Tompkins Square Park/ }));
-  expect(await screen.findByText('Tompkins Square Park', { exact: true })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('link', { name: /Venue: Kossuth Park/ }));
+  expect(await screen.findByText('Kossuth Park', { exact: true })).toBeOnTheScreen();
   expect(screen.getByText('Free · Outdoors')).toBeOnTheScreen();
 });
 

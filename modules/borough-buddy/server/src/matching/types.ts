@@ -78,4 +78,9 @@ export interface MatchOptions {
   eligibleGroup?: (candidate: CandidateGroup, final: boolean) => boolean;
   /** Pairs of ids that must not be placed together (e.g. a block or active conflict). */
   forbiddenPairs?: Iterable<readonly [string, string]>;
+  /**
+   * Build this person's group first (when they asked for a group). Default order starts
+   * with the people who have the fewest options. Hard rules and scoring are unchanged.
+   */
+  seedFirst?: string;
 }

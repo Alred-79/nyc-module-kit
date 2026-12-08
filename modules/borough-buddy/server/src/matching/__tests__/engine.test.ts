@@ -179,3 +179,19 @@ describe('parity with matching.py', () => {
     );
   });
 });
+
+describe('seedFirst', () => {
+  it("builds the requesting person's group first, so they are not the one left out", () => {
+    // Five identical people, groups capped at 4: one person must sit out.
+    const people = ['a', 'b', 'c', 'd', 'e'].map((id) => person(id, { maxGroupSize: 4 }));
+    const inAGroup = (groups: ReturnType<typeof findCandidateGroups>, id: string) =>
+      groups.some((g) => g.memberIds.includes(id));
+    const plain = findCandidateGroups(people);
+    const seeded = findCandidateGroups(people, { seedFirst: 'e' });
+    assert.equal(plain.length, 1);
+    assert.equal(inAGroup(plain, 'e'), false);
+    assert.equal(seeded.length, 1);
+    assert.equal(inAGroup(seeded, 'e'), true);
+    assert.equal(seeded[0]!.memberIds.length, 4);
+  });
+});

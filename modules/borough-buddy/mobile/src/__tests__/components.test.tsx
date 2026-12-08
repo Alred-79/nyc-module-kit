@@ -105,7 +105,7 @@ describe('GroupCard', () => {
       <GroupCard
         group={{
           id: 'grp_1',
-          name: 'Tompkins Morning Crew',
+          name: 'Sunday Morning Crew',
           members: ['Maya', 'Devon', 'Priya', 'Lucas'].map((firstName, i) => ({
             id: `usr_${i}`,
             firstName,
@@ -117,7 +117,7 @@ describe('GroupCard', () => {
         }}
       />,
     );
-    expect(screen.getByText('Tompkins Morning Crew')).toBeOnTheScreen();
+    expect(screen.getByText('Sunday Morning Crew')).toBeOnTheScreen();
     expect(screen.getByText('Coffee walks')).toBeOnTheScreen();
     expect(screen.getByText('1 meetup together')).toBeOnTheScreen();
     expect(screen.getByText('New messages')).toBeOnTheScreen();

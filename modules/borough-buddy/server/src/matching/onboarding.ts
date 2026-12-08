@@ -11,7 +11,7 @@
  *   access   -> accessibility needs become hard venue requirements
  *   size     -> preferredGroupSize is the largest group the person will join
  *
- * The home point is the centre of the user's public East Village area (the server
+ * The home point is the centre of the user's public New Brunswick area (the server
  * stores no coordinates, and never a street address), so the matcher's 500 m
  * meeting-area rounding cannot reveal anything about where anyone lives.
  */
@@ -24,15 +24,16 @@ export const WALK_METRES_PER_MINUTE = 80; // same pace as onboarding.py
 
 /**
  * Approximate public centre points of the pilot areas (NeighborhoodAreaSchema).
- * Landmark-level only: Tompkins Square Park, Astor Place, etc.
+ * Landmark-level only, taken from the curator-verified public venues in ../venues.json
+ * (library, Kossuth Park, Zimmerli, Boyd Park, Feaster Park, Buccleuch Park).
  */
 export const AREA_POINTS: Record<string, LatLon> = {
-  alphabet_city: { lat: 40.7245, lon: -73.9785 },
-  tompkins_square: { lat: 40.7265, lon: -73.9815 },
-  st_marks: { lat: 40.7290, lon: -73.9870 },
-  astor_place: { lat: 40.7298, lon: -73.9912 },
-  cooper_square: { lat: 40.7275, lon: -73.9910 },
-  east_village_north: { lat: 40.7310, lon: -73.9840 },
+  downtown: { lat: 40.4916, lon: -74.4457 },
+  fifth_ward: { lat: 40.4957, lon: -74.4544 },
+  college_avenue: { lat: 40.4988, lon: -74.4485 },
+  riverfront: { lat: 40.4905, lon: -74.4363 },
+  feaster_park: { lat: 40.4846, lon: -74.4428 },
+  buccleuch: { lat: 40.5048, lon: -74.4596 },
 };
 
 export const ACCESSIBILITY_NEEDS = ['step-free', 'low-sensory', 'hearing-support', 'nearby-restroom'] as const;

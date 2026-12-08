@@ -23,7 +23,7 @@ export default function NeighborhoodStep() {
   return (
     <OnboardingFrame
       step="neighborhood"
-      title="Roughly where in the East Village do you live?"
+      title="Roughly where in New Brunswick do you live?"
       subtitle="Pick the closest area. We use it to keep meetups a short walk away."
       onContinue={handleSubmit(save)}
       saving={saving}

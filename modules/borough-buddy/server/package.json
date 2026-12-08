@@ -11,14 +11,19 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:neighbours": "tsx prisma/seed-neighbours.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma db push --force-reset && pnpm db:seed",
-    "test": "tsx --test 'src/**/*.test.ts'"
+    "test": "tsx --test 'src/**/*.test.ts'",
+    "db:schema:postgres": "node scripts/postgres-schema.mjs",
+    "render:build": "node scripts/postgres-schema.mjs && prisma generate --schema prisma/schema.postgres.prisma",
+    "render:start": "prisma db push --skip-generate --schema prisma/schema.postgres.prisma && tsx scripts/seed-if-empty.ts && tsx src/index.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@langchain/aws": "1.5.3",
     "@langchain/core": "^1.5.2",
     "@langchain/openai": "^1.8.6",
     "@prisma/client": "^6.19.3",
