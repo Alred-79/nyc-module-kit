@@ -17,7 +17,8 @@ import { formGroupsAgentic, formNewGroups } from '../matching/formGroups';
  *
  * agent: true runs the same matcher, then lets the agent choose, name and explain one of
  * the rule-passing cohorts and draft its first meetup. Any model failure falls back to the
- * matcher's choice and the rule-based planner. This mode always saves the group.
+ * matcher's choice and the rule-based planner. Only cohorts that include the caller are
+ * considered. This mode always saves the group.
  *
  * The response never lists other people's ids, homes, schedules or blocks: only each new
  * group's id, name, shared tags, shared slots, scores, candidate places, size, and
@@ -41,6 +42,7 @@ router.post(
     if (parsed.data.agent) {
       const result = await formGroupsAgentic(prisma, {
         allowDemoExemption: parsed.data.demo ?? false,
+        forMemberId: user.id,
         fallbackPlan: (group, eventId) => planEventByRules(group, eventId),
       });
       // The log holds counts and decisions only (no ids or profile data).

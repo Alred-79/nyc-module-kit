@@ -47,6 +47,8 @@ export interface PlanInput {
   /** Let an all-demo pool skip the min-pool rule. Logged when used. */
   allowDemoExemption?: boolean;
   minOptedIn?: number;
+  /** Build this resident's group first (see MatchOptions.seedFirst). */
+  seedFirst?: string;
 }
 
 export interface PlannedGroup extends CandidateGroup {
@@ -91,6 +93,7 @@ export function planNewGroups(input: PlanInput): PlanResult {
   }
 
   const groups = findCandidateGroups(profiles, {
+    seedFirst: input.seedFirst,
     eligibleGroup: (candidate, final) => {
       if (placesFor(candidate.accessibilityNeeds, input.places).length === 0) return false;
       if (!final) return true;
@@ -270,6 +273,12 @@ export interface AgenticFormOptions {
    * (e.g. planEventByRules). Its draft goes through the same checks before it is saved.
    */
   fallbackPlan?: (group: PlanningGroup, eventId: string) => Promise<EventRecommendation>;
+  /**
+   * When a resident asks for a group, the matcher builds their group first, and only
+   * cohorts that include them are offered to the agent. Membership still comes from the
+   * matcher's hard rules and scores.
+   */
+  forMemberId?: string;
 }
 
 export interface AgenticFormedGroup {
@@ -320,10 +329,19 @@ export async function formGroupsAgentic(
     places: places.map((place) => ({ id: place.id, supports: [] })),
     allowDemoExemption: options.allowDemoExemption,
     minOptedIn,
+    seedFirst: options.forMemberId,
   });
   const log = [...plan.log];
 
-  const choice = await chooseCohort(plan.groups, log, options.rank);
+  let cohorts = plan.groups;
+  if (options.forMemberId) {
+    cohorts = plan.groups.filter((group) => group.memberIds.includes(options.forMemberId!));
+    if (cohorts.length === 0) {
+      log.push('No rule-passing cohort includes the requesting resident; nothing was stored.');
+      return { groups: [], log };
+    }
+  }
+  const choice = await chooseCohort(cohorts, log, options.rank);
   if (!choice) return { groups: [], log };
 
   // Re-check the chosen members against the loaded rows before writing anything.

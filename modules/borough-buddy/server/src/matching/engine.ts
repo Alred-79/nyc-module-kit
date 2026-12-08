@@ -265,7 +265,10 @@ export function findCandidateGroups(residents: MatchProfile[], options: MatchOpt
   const groups: CandidateGroup[] = [];
   // Start with the people who have the fewest options, so they are not left out.
   const seeds = [...pool].sort(
-    (a, b) => friends.get(a.id)!.length - friends.get(b.id)!.length || byId(a, b),
+    (a, b) =>
+      Number(b.id === options.seedFirst) - Number(a.id === options.seedFirst) ||
+      friends.get(a.id)!.length - friends.get(b.id)!.length ||
+      byId(a, b),
   );
   for (const seed of seeds) {
     if (taken.has(seed.id)) continue;

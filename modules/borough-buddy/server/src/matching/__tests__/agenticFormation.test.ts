@@ -18,7 +18,7 @@ function user(id: string) {
     onboardingCompleted: true,
     meetupInviteConsent: true,
     notificationsEnabled: true,
-    area: 'tompkins_square',
+    area: 'fifth_ward',
     availability: JSON.stringify([{ day: 'sat', block: 'morning' }, { day: 'sun', block: 'morning' }]),
     preferredGroupSize: 6,
     maxWalkMinutes: 10,
@@ -182,6 +182,24 @@ describe('formGroupsAgentic', () => {
     });
     assert.equal(r.groups[0]!.eventCreated, false);
     assert.equal(writes.meetups.length, 0);
+  });
+
+  it('only offers cohorts that include the requesting resident', async () => {
+    const { prisma, writes } = fakePrisma();
+    const r = await formGroupsAgentic(prisma, {
+      forMemberId: 'u15',
+      rank: async () => ({ candidateIndex: 0 }),
+      plan: async (_g, eventId) => goodDraft(eventId),
+    });
+    assert.ok(r.groups[0]!.memberIds.includes('u15'));
+    assert.equal(writes.groups.length, 1);
+  });
+
+  it('stores nothing when no cohort includes the requesting resident', async () => {
+    const { prisma, writes } = fakePrisma();
+    const r = await formGroupsAgentic(prisma, { forMemberId: 'nobody', rank: async () => ({ candidateIndex: 0 }) });
+    assert.equal(r.groups.length, 0);
+    assert.equal(writes.groups.length, 0);
   });
 
   it('forms nothing below the 15-person minimum, whatever the model says', async () => {
