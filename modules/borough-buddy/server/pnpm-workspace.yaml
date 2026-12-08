@@ -1,0 +1,9 @@
+packages:
+  - .
+
+# pnpm blocks build scripts by default; these need theirs to work.
+allowBuilds:
+  esbuild: true
+  prisma: true
+  '@prisma/client': true
+  '@prisma/engines': true
