@@ -1,8 +1,8 @@
 # Borough Buddy Server
 
 REST API backend for the Borough Buddy Expo app in [`../mobile`](../mobile). It implements the
-same endpoints the mobile app already calls in `EXPO_PUBLIC_API_MODE=remote`, backed by a Prisma
-database instead of the on-device mock.
+endpoints the mobile app calls at `EXPO_PUBLIC_API_URL`, backed by a Prisma database (SQLite
+locally, Postgres when hosted). To host it on Render, see [`../DEPLOY.md`](../DEPLOY.md).
 
 Authentication is **mocked** for now: no email is sent, any one-time code verifies, and sessions
 are opaque bearer tokens stored in the database. This is intentionally not production auth.

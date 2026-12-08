@@ -23,6 +23,10 @@ This implementation follows the approved [Borough Buddy spec](../../specs/boroug
 - `draft_member_counter(plan_id, version, request)` privately previews phrases like “busy until 3” or “start at 3 pm” for a signed-in participant. Borough Buddy parses the request locally and checks the shared window, plan version and venue rules. The host can wire `Service(counter_writer=draft_friendly_message)` for optional Bedrock copy using only the proposed group time and public venue. The resident must explicitly submit the structured counter through `respond`; model text cannot submit, approve or change it.
 - E2B generates its own 20–1,000 made-up residents and runs the actual matcher source in a fresh sandbox with public traffic disabled. It caps the run at 300 seconds, validates the small summary returned, and destroys the sandbox in `finally`.
 
+## Deploy
+
+Hosting the API on Render and building the iOS app with EAS: [`DEPLOY.md`](DEPLOY.md).
+
 ## Run and verify
 
 ```bash
