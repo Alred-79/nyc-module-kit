@@ -50,7 +50,9 @@ def create_app(*, mode=None, db_path=None, start_worker=True, local_public=False
         store = DynamoStore(lambda: boto3.session.Session(region_name=region).resource(
             "dynamodb", config=config).Table(table))
         if bucket and os.getenv("SCOUT_TEXTRACT", "1") == "1":
-            s3 = boto3.client("s3", region_name=region, config=config)
+            # The regional endpoint keeps browser uploads from following an S3 redirect.
+            s3 = boto3.client("s3", region_name=region, endpoint_url=f"https://s3.{region}.amazonaws.com",
+                              config=config)
             textract = boto3.client("textract", region_name=region, config=config)
     else:
         raise RuntimeError("SCOUT_MODE must be fixture or live")
