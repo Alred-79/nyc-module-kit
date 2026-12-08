@@ -11,6 +11,7 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:neighbours": "tsx prisma/seed-neighbours.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma db push --force-reset && pnpm db:seed",
     "test": "tsx --test 'src/**/*.test.ts'"
