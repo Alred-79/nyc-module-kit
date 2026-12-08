@@ -20,7 +20,8 @@ const findPlacesInDb: PlaceFinder = (interest) =>
   prisma.place.findMany({
     where: { interests: { some: { id: interest } } },
     select: { id: true, name: true },
-    orderBy: { name: 'asc' },
+    // Closest public place first.
+    orderBy: [{ approxWalkMinutes: 'asc' }, { name: 'asc' }],
   });
 
 const nameInterestInDb: InterestNamer = async (interest) =>
