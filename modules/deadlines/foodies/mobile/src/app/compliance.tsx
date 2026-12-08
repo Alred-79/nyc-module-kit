@@ -116,6 +116,12 @@ export default function Compliance() {
     if (file) {
       if (!ticket.url || !ticket.fields || !/^https:\/\//.test(ticket.url))
         throw Error('A secure upload address was unavailable.');
+      const endpoint = new URL(ticket.url);
+      // Older API tasks may return S3's global hostname during deployment.
+      endpoint.hostname = endpoint.hostname.replace(
+        /\.s3\.amazonaws\.com$/,
+        '.s3.' + (process.env.EXPO_PUBLIC_AWS_REGION || 'us-east-2') + '.amazonaws.com'
+      );
       const form = new FormData();
       for (const [k, v] of Object.entries(ticket.fields)) form.append(k, v);
       if (Platform.OS === 'web') {
@@ -127,7 +133,7 @@ export default function Compliance() {
           name: 'notice',
           type: file.mimeType,
         } as unknown as Blob);
-      const sent = await fetch(ticket.url, { method: 'POST', body: form });
+      const sent = await fetch(endpoint.toString(), { method: 'POST', body: form });
       if (!sent.ok)
         throw Error('The image upload failed. Delete it or try again.');
     }
