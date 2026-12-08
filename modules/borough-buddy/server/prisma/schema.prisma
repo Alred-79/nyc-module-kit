@@ -125,7 +125,7 @@ model Place {
   address           String
   description       String
   type              String  @default("public_space")
-  neighborhoodLabel String  @default("East Village")
+  neighborhoodLabel String  @default("New Brunswick")
   approxWalkMinutes Int     @default(10)
   isIndoor          Boolean @default(false)
   accessibilityNote String?
